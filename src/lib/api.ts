@@ -198,6 +198,8 @@ export const placeEngine = (area: Area | null) => invoke<void>("place_engine", {
 export const getSnapshot = () => invoke<PlayerSnapshot>("get_snapshot");
 export const getQueue = () => invoke<Queue>("get_queue");
 
+/** Yüklenememiş siteyi yeniden açar; site zaten hazırsa bir şey yapmaz. */
+export const reopenEngine = () => invoke<void>("reopen_engine");
 export const getSettings = () => invoke<Settings>("get_settings");
 export const getShortcuts = () => invoke<ShortcutInfo[]>("get_shortcuts");
 export const saveSettings = (settings: Settings) => invoke<void>("save_settings", { settings });

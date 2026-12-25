@@ -190,6 +190,16 @@ fn navigate_home(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// Bağlantı yokken ya da bir hata yüzünden yüklenemeyen siteyi yeniden açar.
+pub fn reopen(app: &AppHandle) -> Result<()> {
+    let state = app.state::<EngineState>();
+    if state.snapshot().content_ready || state.lock().sign_in != SignIn::Idle {
+        return Ok(());
+    }
+    tracing::info!("site hazır değil, yeniden açılıyor");
+    navigate_home(app)
+}
+
 /// Motoru, sitenin kendi oturum açma adresine götürür. Parola yalnızca Google'ın sayfasına yazılır.
 pub fn sign_in(app: &AppHandle) -> Result<()> {
     let state = app.state::<EngineState>();

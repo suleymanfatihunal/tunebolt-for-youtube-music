@@ -44,6 +44,7 @@ pub fn run() -> Result<()> {
             commands::sign_out,
             commands::get_account,
             commands::place_engine,
+            commands::reopen_engine,
             commands::get_settings,
             commands::get_shortcuts,
             commands::save_settings,

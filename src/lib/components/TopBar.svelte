@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { mdiAccountCircle, mdiArrowLeft, mdiClose, mdiHistory, mdiMagnify } from "@mdi/js";
+  import { mdiAccountCircle, mdiArrowLeft, mdiClose, mdiDotsVertical, mdiHistory, mdiMagnify } from "@mdi/js";
   import { removeSearch, searchHistory, searchSuggestions } from "../api";
   import { sized } from "../format";
-  import { accountMenu } from "../menus";
+  import { accountMenu, appMenu } from "../menus";
   import { player } from "../state/player.svelte";
   import { router } from "../state/router.svelte";
   import { ui } from "../state/ui.svelte";
@@ -124,9 +124,12 @@
       </ul>
     {/if}
   </div>
-  {#if player.ready && !player.snapshot.loggedIn}
-    <button class="pill filled" disabled={openingSignIn} onclick={signIn}>{openingSignIn ? "Açılıyor…" : "Oturum aç"}</button>
-  {:else if player.snapshot.loggedIn}
+  {#if !player.loggedIn}
+    <div class="signed-out">
+      <button class="icon-button" title="Ayarlar" aria-label="Ayarlar" aria-haspopup="menu" onclick={(event) => ui.openMenu(event, appMenu())}><Icon path={mdiDotsVertical} /></button>
+      {#if player.ready}<button class="pill filled" disabled={openingSignIn} onclick={signIn}>{openingSignIn ? "Açılıyor…" : "Oturum aç"}</button>{/if}
+    </div>
+  {:else}
     <button class="icon-button account" aria-label="Hesap" aria-haspopup="menu" onclick={openAccountMenu}>
       {#if player.account?.photo}<img src={sized(player.account.photo, 64)} alt="" />{:else}<Icon path={mdiAccountCircle} size={32} />{/if}
     </button>
@@ -137,11 +140,12 @@
   header { position: absolute; z-index: 3; inset: 0 12px auto 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--nav-height); padding: 0 var(--gutter); transition: background 0.2s; }
   .scrolled { background: var(--bg); box-shadow: 0 1px var(--divider); }
   .back { position: absolute; left: calc((var(--gutter) - 40px) / 2); }
-  .box { position: relative; display: flex; align-items: center; width: min(480px, 100%); height: 42px; padding-left: 16px; border: 1px solid var(--outline); border-radius: 8px; background: rgb(255 255 255 / 0.15); color: var(--text-2); }
+  .box { position: relative; display: flex; align-items: center; width: min(480px, 100%); height: 42px; padding-left: 16px; border: 1px solid var(--outline); border-radius: 8px; background: rgb(var(--ink) / 0.15); color: var(--text-2); }
   .box:focus-within { background: var(--surface); }
   .box.open { border-radius: 8px 8px 0 0; }
   input { flex: 1; min-width: 0; height: 100%; padding: 0 16px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; user-select: text; }
-  input::placeholder { color: rgb(255 255 255 / 0.5); }
+  input::placeholder { color: rgb(var(--ink) / 0.5); }
+  .signed-out { display: flex; align-items: center; gap: 8px; }
   .account { width: 40px; height: 40px; }
   .account img { width: 32px; height: 32px; border-radius: 50%; }
   ul { position: absolute; top: 100%; left: -1px; right: -1px; margin: 0; padding: 8px 0; list-style: none; border: 1px solid var(--outline); border-top: 0; border-radius: 0 0 8px 8px; background: var(--surface); }

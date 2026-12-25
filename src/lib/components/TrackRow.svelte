@@ -54,7 +54,7 @@
   img { width: 100%; height: 100%; }
   .index { color: var(--text-3); font-size: 16px; font-weight: 500; }
   .rank { flex: none; width: 40px; color: var(--text); text-align: center; }
-  .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); opacity: 0; }
+  .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; opacity: 0; }
   .album .overlay { background: var(--bg); }
   .row:hover .overlay, .current .overlay, .lead:focus-visible .overlay { opacity: 1; }
   .text { display: grid; flex: 1; gap: 3px; min-width: 0; justify-items: start; }
@@ -66,12 +66,12 @@
   .row:hover .tools, .tools:focus-within { width: auto; opacity: 1; }
   .duration { color: var(--text-2); }
   .compact { padding: 0; }
-  .table { height: 49px; border-bottom: 1px solid rgb(255 255 255 / 0.1); }
+  .table { height: 49px; border-bottom: 1px solid rgb(var(--ink) / 0.1); }
   .table .lead { width: 32px; height: 32px; }
   .table .text { flex: 1.6; }
   .column { flex: 1; }
   .album { height: 68px; border-radius: 8px; }
   .album .title { font-size: 16px; }
   .album .duration { font-size: 16px; }
-  .album:hover { background: rgb(255 255 255 / 0.05); }
+  .album:hover { background: rgb(var(--ink) / 0.05); }
 </style>

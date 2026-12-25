@@ -1,5 +1,5 @@
 import {
-  mdiAccountMusic, mdiAlbum, mdiArrowDown, mdiArrowUp, mdiDelete, mdiHistory, mdiLogout, mdiPencil, mdiPlaylistMinus, mdiPlaylistPlay, mdiPlaylistPlus,
+  mdiAccountMusic, mdiAlbum, mdiArrowDown, mdiArrowUp, mdiCogOutline, mdiDelete, mdiHistory, mdiLogout, mdiPencil, mdiPlaylistMinus, mdiPlaylistPlay, mdiPlaylistPlus,
   mdiPlaylistRemove, mdiRadioTower, mdiShare, mdiShuffle, mdiThumbUp, mdiThumbUpOutline,
 } from "@mdi/js";
 import type { Item, PageHeader, QueueItem, TextRun } from "./api";
@@ -89,9 +89,15 @@ export function currentMenu(): MenuEntry[] {
 
 export function accountMenu(): MenuEntry[] {
   return [
-    { label: "Geçmiş", icon: mdiHistory, run: () => router.browse("FEmusic_history") },
     { label: "Oturumu kapat", icon: mdiLogout, run: () => player.signOut() },
+    { label: "Geçmiş", icon: mdiHistory, run: () => router.browse("FEmusic_history") },
+    ...appMenu(),
   ];
+}
+
+/** Oturum açılmadan da kullanılabilenler. */
+export function appMenu(): MenuEntry[] {
+  return [{ label: "Ayarlar", icon: mdiCogOutline, run: () => (ui.dialog = { kind: "settings" }) }];
 }
 
 export function headerMenu(header: PageHeader, browseId: string): MenuEntry[] {

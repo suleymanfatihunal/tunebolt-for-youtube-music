@@ -99,6 +99,6 @@
   .album .actions { gap: 32px; margin: 24px 0; }
   .round { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--chip); }
   .round:hover { background: var(--hover-strong); }
-  .round.big { width: 64px; height: 64px; background: #fff; color: #030303; }
+  .round.big { width: 64px; height: 64px; background: var(--button); color: var(--button-text); }
   .round.big:hover { transform: scale(1.04); }
 </style>

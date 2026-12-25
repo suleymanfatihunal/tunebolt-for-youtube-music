@@ -4,10 +4,12 @@
   import EngineView from "./lib/components/EngineView.svelte";
   import Icon from "./lib/components/Icon.svelte";
   import Menu from "./lib/components/Menu.svelte";
+  import MiniView from "./lib/components/MiniView.svelte";
   import PageView from "./lib/components/PageView.svelte";
   import PlayerBar from "./lib/components/PlayerBar.svelte";
   import PlayerPage from "./lib/components/PlayerPage.svelte";
   import PlaylistDialog from "./lib/components/PlaylistDialog.svelte";
+  import SettingsDialog from "./lib/components/SettingsDialog.svelte";
   import SignInView from "./lib/components/SignInView.svelte";
   import SideNav from "./lib/components/SideNav.svelte";
   import TopBar from "./lib/components/TopBar.svelte";
@@ -21,9 +23,9 @@
   let collapsedByUser = $state(localStorage.getItem("menuCollapsed") === "1");
   let scrolled = $state(false);
   let online = $state(navigator.onLine);
-  let topBar: TopBar;
+  let topBar = $state<TopBar>();
   let session = $state(0);
-  let loggedIn: boolean | null = null;
+  let accountSeen: boolean | null = null;
   const collapsed = $derived(collapsedByUser || width < NARROW);
 
   onMount(() => {
@@ -33,13 +35,15 @@
   // Hesap değişince eski hesabın sayfaları atılır ve açık sayfa yeniden yüklenir.
   $effect(() => {
     if (!player.contentReady) return;
-    const now = player.snapshot.loggedIn;
-    if (loggedIn !== null && loggedIn !== now) {
-      forgetAll();
-      session += 1;
-    }
-    loggedIn = now;
-    untrack(() => player.loadAccount());
+    const now = player.loggedIn;
+    untrack(() => {
+      if (accountSeen !== null && accountSeen !== now) {
+        forgetAll();
+        session += 1;
+      }
+      accountSeen = now;
+      player.loadAccount();
+    });
   });
 
   function toggleMenu() {
@@ -65,7 +69,7 @@
     if (target.closest("input, textarea") || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === "/") {
       event.preventDefault();
-      topBar.focus();
+      topBar?.focus();
     } else if (event.key === " " && player.active && !target.closest("button, a")) {
       event.preventDefault();
       player.toggle();
@@ -75,6 +79,8 @@
 
 <svelte:window bind:innerWidth={width} bind:online onkeydown={onKey} onpointerover={onHover} />
 
+{#if ui.mini}<MiniView />
+{:else}
 <div class="app">
   <div class="upper">
     <SideNav {collapsed} onToggle={toggleMenu} />
@@ -94,9 +100,13 @@
   {#if player.active}<PlayerBar />{/if}
   {#if ui.toast}<div class="notice toast" role="status">{ui.toast}</div>{/if}
 </div>
+{/if}
 {#if player.snapshot.signingIn}<SignInView />{/if}
 <Menu />
-{#key ui.dialog}{#if ui.dialog}<PlaylistDialog dialog={ui.dialog} />{/if}{/key}
+{#key ui.dialog}
+  {#if ui.dialog?.kind === "settings"}<SettingsDialog />
+  {:else if ui.dialog}<PlaylistDialog dialog={ui.dialog} />{/if}
+{/key}
 
 <style>
   .app { display: flex; flex-direction: column; height: 100vh; }
@@ -105,5 +115,5 @@
   /* Sitedeki küçük oynatıcı gibi: klip ve reklam başka sayfadayken de görünür. */
   .mini { position: absolute; z-index: 2; right: 24px; bottom: 16px; height: 180px; aspect-ratio: 16 / 9; background: #000; box-shadow: 0 4px 22px 3px rgb(0 0 0 / 0.4); }
   .notice.toast { position: fixed; z-index: 30; bottom: 88px; }
-  .notice { position: absolute; z-index: 6; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px; border-radius: 4px; background: #f1f1f1; color: #0f0f0f; }
+  .notice { position: absolute; z-index: 6; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px; border-radius: 4px; background: var(--button); color: var(--button-text); }
 </style>

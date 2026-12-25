@@ -37,6 +37,7 @@
   const player = () => document.querySelector("#movie_player");
   const video = () => document.querySelector("video");
   const siteState = () => document.querySelector("ytmusic-player-queue")?.getState?.();
+  const isAdPlaying = () => siteState()?.player?.adPlaying === true;
   const isReady = () => typeof player()?.playVideo === "function" && !!siteState();
 
   const isContentReady = () => typeof app()?.networkManager?.fetch === "function";
@@ -51,10 +52,20 @@
     return button?.target?.videoId === videoId ? (button.likeStatus ?? null) : null;
   }
 
+  // Klip, ilk karesi gelene kadar yerini kapağa bırakır. İleri sarınca kapağa dönülmez.
+  let picturedId = null;
+  function hasPicture(videoId) {
+    const media = video();
+    if (media?.videoWidth && media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) picturedId = videoId;
+    return picturedId === videoId;
+  }
   // Şarkıda kapak, klipte ve reklamda video alanı görünür; hangisi olduğuna site karar verir.
   function isVideoShown() {
     const area = document.querySelector("ytmusic-player #song-video");
-    return !!area && !!player()?.getVideoData?.()?.video_id && getComputedStyle(area).display !== "none";
+    const videoId = player()?.getVideoData?.()?.video_id;
+    if (!area || !videoId || getComputedStyle(area).display === "none") return false;
+    // Reklamın düğmeleri görüntüyü beklemez.
+    return isAdPlaying() || hasPicture(videoId);
   }
   const versionSwitch = () => document.querySelector("ytmusic-av-toggle:not([toggle-disabled])");
 
@@ -70,7 +81,7 @@
       artist: meta?.artist || data?.author || null,
       artwork: artwork?.length ? artwork[artwork.length - 1].src : null,
       playing: !!media && !media.paused && !media.ended,
-      adPlaying: siteState()?.player?.adPlaying === true,
+      adPlaying: isAdPlaying(),
       position: finite(media?.currentTime),
       duration: finite(media?.duration),
       muted: player()?.isMuted?.() === true,
@@ -194,7 +205,7 @@
     const waited = Date.now() - pending.since;
     if (waited > GIVE_UP_AFTER_MS) return stopWaiting();
     // Reklam sırasında oynatıcıya dokunulmaz.
-    if (!isReady() || siteState()?.player?.adPlaying) return;
+    if (!isReady() || isAdPlaying()) return;
     const { target, before } = pending;
     const state = player().getPlayerState();
     if (state === 1 && loadedId() !== before && !pending.started) {
@@ -279,6 +290,9 @@
 
   // Oynatıcı arayüzde gösterilirken sayfanın kalanı gizlenir. Reklamın kendi düğmeleri olduğu gibi kalır.
   const STAGE = "data-ytm-stage";
+  const STAGE_WAIT_MS = 250;
+  let stageTurn = 0;
+  let stageTimer;
   const stageStyle = new CSSStyleSheet();
   stageStyle.replaceSync(`
     html[${STAGE}], html[${STAGE}] body { overflow: hidden !important; background: #000 !important; }
@@ -393,6 +407,18 @@
       stage(shown) {
         if (!document.adoptedStyleSheets.includes(stageStyle)) document.adoptedStyleSheets.push(stageStyle);
         document.documentElement.toggleAttribute(STAGE, shown);
+        clearTimeout(stageTimer);
+        const turn = ++stageTurn;
+        if (!shown) return;
+        const report = () => {
+          if (turn !== stageTurn) return;
+          stageTurn += 1;
+          clearTimeout(stageTimer);
+          window.__TAURI_INTERNALS__?.invoke("engine_staged").catch(() => {});
+        };
+        // İkinci karede yeni görünüm çizilmiştir; pencere görünmüyorken kare gelmez, süre beklenir.
+        requestAnimationFrame(() => requestAnimationFrame(report));
+        stageTimer = setTimeout(report, STAGE_WAIT_MS);
       },
       rememberLike(videoId, status) {
         givenLikes.set(videoId, status);

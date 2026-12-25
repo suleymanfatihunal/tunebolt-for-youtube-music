@@ -111,7 +111,7 @@
   header > div { flex: 1; min-width: 0; }
   h2 { font-size: var(--shelf-title); font-weight: 700; line-height: 1.2; }
   .small h2 { font-size: 22px; }
-  .strapline { margin-bottom: 2px; color: #aaa; }
+  .strapline { margin-bottom: 2px; color: var(--text-soft); }
   .arrow { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--outline); border-radius: 50%; }
   .arrow:hover:not(:disabled) { background: var(--hover); }
   .scroller { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
@@ -134,9 +134,9 @@
   .list.table .slot { contain-intrinsic-size: auto 49px; }
   .list.album .slot { padding-bottom: 8px; contain-intrinsic-size: auto 76px; }
   .all { margin-top: 16px; }
-  .top { display: grid; gap: 16px; padding-bottom: 16px; border-radius: 8px; background: rgb(255 255 255 / 0.08); }
+  .top { display: grid; gap: 16px; padding-bottom: 16px; border-radius: 8px; background: rgb(var(--ink) / 0.08); }
   .top > :global(.row) { padding: 0 16px; }
-  .top-main { display: flex; align-items: center; gap: 16px; padding: 24px 16px 16px; border-radius: 8px 8px 0 0; background: rgb(255 255 255 / 0.1); }
+  .top-main { display: flex; align-items: center; gap: 16px; padding: 24px 16px 16px; border-radius: 8px 8px 0 0; background: rgb(var(--ink) / 0.1); }
   .top-main img { width: 100px; height: 100px; border-radius: 4px; }
   .top-main.artist img { border-radius: 50%; }
   .top-main h3 { margin-bottom: 6px; font-size: 20px; font-weight: 700; }

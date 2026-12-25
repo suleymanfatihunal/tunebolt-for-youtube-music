@@ -20,6 +20,12 @@ pub enum AppError {
     SignInRequired,
     #[error("Değişiklik kaydedilmedi. Şarkı zaten listede olabilir ya da liste değişmiş olabilir.")]
     EditRejected,
+    #[error("{0} kısayolunu başka bir program kullanıyor")]
+    ShortcutTaken(&'static str),
+    #[error("Genel kısayollar kapatılamadı: {0}")]
+    Shortcut(String),
+    #[error("Bilgisayarla birlikte başlatma ayarlanamadı: {0}")]
+    Autostart(String),
     #[error("Pencere hatası: {0}")]
     Tauri(#[from] tauri::Error),
     #[error("Veri hatası: {0}")]

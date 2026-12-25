@@ -27,15 +27,15 @@
 </div>
 
 <style>
-  .episode { position: relative; display: grid; grid-template: "lead title" auto "detail detail" auto "meta meta" auto / 48px 1fr; column-gap: 16px; padding: 16px 8px 20px; border-bottom: 1px solid rgb(255 255 255 / 0.1); }
+  .episode { position: relative; display: grid; grid-template: "lead title" auto "detail detail" auto "meta meta" auto / 48px 1fr; column-gap: 16px; padding: 16px 8px 20px; border-bottom: 1px solid rgb(var(--ink) / 0.1); }
   .lead { position: relative; grid-area: lead; width: 48px; height: 48px; overflow: hidden; border-radius: 2px; }
   img { width: 100%; height: 100%; object-fit: cover; }
-  .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); opacity: 0; }
+  .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; opacity: 0; }
   .episode:hover .overlay, .current .overlay, .lead:focus-visible .overlay { opacity: 1; }
   .title, .detail { display: -webkit-box; overflow: hidden; font-size: 16px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .title { grid-area: title; align-self: center; font-weight: 500; text-align: left; }
-  .detail { grid-area: detail; margin-top: 8px; color: rgb(255 255 255 / 0.7); }
-  .meta { display: flex; grid-area: meta; min-width: 0; margin-top: 16px; color: #aaa; line-height: 1.4; }
+  .detail { grid-area: detail; margin-top: 8px; color: var(--text-2); }
+  .meta { display: flex; grid-area: meta; min-width: 0; margin-top: 16px; color: var(--text-soft); line-height: 1.4; }
   .duration { flex: none; white-space: pre; }
   .menu { position: absolute; top: 20px; right: 8px; background: var(--bg); opacity: 0; }
   .episode:hover .menu, .menu:focus-visible { opacity: 1; }

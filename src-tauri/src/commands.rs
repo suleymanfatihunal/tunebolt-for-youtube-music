@@ -5,13 +5,14 @@ use std::time::Duration;
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
-use crate::desktop::MediaControls;
+use crate::desktop::{MediaControls, notify, tray, window};
 use crate::engine::{self, EngineState};
 use crate::error::Result;
 use crate::model::content::{
     Account, LikeStatus, Lyrics, Page, PlayTarget, PlaylistEdit, PlaylistOption, Privacy, TrackTabs,
 };
 use crate::model::{Area, EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
+use crate::settings::{self, Settings};
 use crate::storage::Storage;
 use crate::ytm::{self, Requests};
 
@@ -44,8 +45,15 @@ pub fn engine_report(
     }
     if let Some(snapshot) = changed {
         media.update(&snapshot);
+        notify::track(&app, &snapshot);
+        tray::update(&app, &snapshot);
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn engine_staged(app: AppHandle) -> Result<()> {
+    engine::staged(&app)
 }
 
 #[tauri::command]
@@ -78,6 +86,21 @@ pub async fn get_account(app: AppHandle) -> Result<Account> {
 #[tauri::command]
 pub async fn place_engine(app: AppHandle, area: Option<Area>) -> Result<()> {
     engine::place(&app, area)
+}
+
+#[tauri::command]
+pub async fn get_settings(app: AppHandle) -> Settings {
+    settings::current(&app)
+}
+
+#[tauri::command]
+pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<()> {
+    settings::save(&app, &settings)
+}
+
+#[tauri::command]
+pub async fn set_mini(app: AppHandle, mini: bool) -> Result<()> {
+    window::set_mini(&app, mini)
 }
 
 #[tauri::command]

@@ -1,0 +1,48 @@
+<script lang="ts">
+  import { mdiArrowExpand, mdiPause, mdiPlay, mdiSkipNext, mdiSkipPrevious } from "@mdi/js";
+  import { sized } from "../format";
+  import { player } from "../state/player.svelte";
+  import { ui } from "../state/ui.svelte";
+  import EngineView from "./EngineView.svelte";
+  import Icon from "./Icon.svelte";
+  import LikeButtons from "./LikeButtons.svelte";
+  import SeekBar from "./SeekBar.svelte";
+
+  const s = $derived(player.shown);
+</script>
+
+<div class="mini">
+  <div class="stage">
+    {#if s.videoShown && !player.pending}<div class="video"><EngineView /></div>
+    {:else if s.artwork}<img src={sized(s.artwork, 640)} alt="" />{/if}
+  </div>
+  <div class="bar">
+    <SeekBar />
+    {#if player.error}<p class="error" role="alert">{player.error}</p>
+    {:else}
+      <div class="info"><b class="ellipsis">{s.title ?? "Çalan şarkı yok"}</b><span class="ellipsis">{s.adPlaying ? "Sponsorlu • " : ""}{s.artist}</span></div>
+    {/if}
+    <div class="controls">
+      <span class="side">{#if s.videoId && !s.adPlaying && !player.pending}<LikeButtons videoId={s.videoId} like={s.like} />{/if}</span>
+      <button class="icon-button" aria-label="Önceki" onclick={() => player.send({ kind: "previous" })}><Icon path={mdiSkipPrevious} size={28} /></button>
+      <button class="icon-button play" aria-label={s.playing ? "Duraklat" : "Oynat"} onclick={() => player.toggle()}><Icon path={s.playing ? mdiPause : mdiPlay} size={40} /></button>
+      <button class="icon-button" aria-label="Sonraki" onclick={() => player.send({ kind: "next" })}><Icon path={mdiSkipNext} size={28} /></button>
+      <span class="side end"><button class="icon-button" title="Mini oynatıcıyı kapat" aria-label="Mini oynatıcıyı kapat" onclick={() => ui.setMini(false)}><Icon path={mdiArrowExpand} /></button></span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .mini { display: flex; flex-direction: column; height: 100vh; background: var(--bar); }
+  .stage { display: grid; place-items: center; flex: 1; min-height: 0; background: #000; }
+  .stage img { width: 100%; height: 100%; min-height: 0; }
+  .video { width: 100%; aspect-ratio: 16 / 9; }
+  .bar { position: relative; padding: 16px 8px 8px; }
+  .info { display: grid; gap: 4px; padding: 0 8px 8px; text-align: center; color: var(--text-2); }
+  .error { padding: 0 8px 8px; text-align: center; }
+  b { color: var(--text); font-size: 16px; font-weight: 500; }
+  .controls { display: flex; align-items: center; justify-content: center; }
+  .play { width: 56px; height: 56px; }
+  .side { display: flex; flex: 1; }
+  .end { justify-content: flex-end; }
+</style>

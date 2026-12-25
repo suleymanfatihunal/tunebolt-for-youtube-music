@@ -27,8 +27,8 @@
 </button>
 
 <style>
-  button { width: 100%; height: 48px; padding: 0 12px; border-left: 6px solid transparent; border-radius: 8px; background: rgb(255 255 255 / 0.15); font-weight: 500; text-align: left; }
-  button:hover { background-color: rgb(255 255 255 / 0.2); }
+  button { width: 100%; height: 48px; padding: 0 12px; border-left: 6px solid transparent; border-radius: 8px; background: rgb(var(--ink) / 0.15); font-weight: 500; text-align: left; }
+  button:hover { background-color: rgb(var(--ink) / 0.2); }
   span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
   .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; height: 100%; min-height: 132px; padding: 24px; border: 0; border-radius: 16px; font-size: 24px; }
   @media (max-width: 1149px) {

@@ -31,6 +31,15 @@ export interface Account {
   photo: string | null;
 }
 
+export interface Settings {
+  theme: "dark" | "light" | "auto";
+  closeToTray: boolean;
+  alwaysOnTop: boolean;
+  notifications: boolean;
+  shortcuts: boolean;
+  autostart: boolean;
+}
+
 /** Ana pencerede, CSS pikseli olarak bir alan. */
 export interface Area {
   x: number;
@@ -181,6 +190,10 @@ export const getAccount = () => invoke<Account>("get_account");
 export const placeEngine = (area: Area | null) => invoke<void>("place_engine", { area });
 export const getSnapshot = () => invoke<PlayerSnapshot>("get_snapshot");
 export const getQueue = () => invoke<Queue>("get_queue");
+
+export const getSettings = () => invoke<Settings>("get_settings");
+export const saveSettings = (settings: Settings) => invoke<void>("save_settings", { settings });
+export const setMini = (mini: boolean) => invoke<void>("set_mini", { mini });
 
 export const getPage = (browseId: string, params: string | null = null) => invoke<Page>("get_page", { browseId, params });
 /** Sayfanın bilgisayarda saklanan son hali; YouTube Music yüklenmeden de okunur. */

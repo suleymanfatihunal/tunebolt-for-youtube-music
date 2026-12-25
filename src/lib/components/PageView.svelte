@@ -169,7 +169,7 @@
   .head + .body .chips { margin-top: 0; }
   .chips button { flex: none; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--chip); }
   .chips button:hover { background: var(--hover-strong); }
-  .chips button[aria-pressed="true"] { background: #fff; color: #030303; }
+  .chips button[aria-pressed="true"] { background: var(--button); color: var(--button-text); }
   .two-columns .head { display: flex; justify-content: center; margin-bottom: 32px; }
   @media (min-width: 1150px) {
     .two-columns { display: grid; grid-template-columns: 261px minmax(0, 1fr); gap: 40px; padding-inline: 60px; }

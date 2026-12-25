@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, PageLoadPayload, WebviewBuilder};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl, WebviewWindow};
 
+use crate::desktop::window::DARK;
 use crate::error::{AppError, Result};
 use crate::model::content::LikeStatus;
 use crate::model::{Area, EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
@@ -50,6 +51,8 @@ struct Inner {
     monitor: HealthMonitor,
     sign_in: SignIn,
     area: Option<Area>,
+    /// Sayfada yalnızca oynatıcı görünüyor.
+    staged: bool,
     account: Option<bool>,
 }
 
@@ -93,7 +96,7 @@ pub fn create(main: &WebviewWindow) -> Result<()> {
     let url: Url = HOME_URL.parse().map_err(|_| AppError::EngineUnavailable)?;
     let builder = WebviewBuilder::new(ENGINE_LABEL, WebviewUrl::External(url))
         .focused(false)
-        .background_color(crate::BACKGROUND)
+        .background_color(DARK)
         .on_page_load(on_page_load)
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(BRIDGE)
@@ -125,37 +128,67 @@ pub fn place(app: &AppHandle, area: Option<Area>) -> Result<()> {
     if area.is_some_and(|area| !area.is_valid()) {
         return Err(AppError::InvalidCommand);
     }
-    let (changed, at_google) = {
+    let (changed, at_google, staged) = {
         let state = app.state::<EngineState>();
         let mut inner = state.lock();
-        (std::mem::replace(&mut inner.area, area) != area, inner.sign_in == SignIn::AtGoogle)
+        let at_google = inner.sign_in == SignIn::AtGoogle;
+        inner.staged &= area.is_some() && !at_google;
+        (std::mem::replace(&mut inner.area, area) != area, at_google, inner.staged)
     };
     if !changed {
         return Ok(());
     }
     let engine = webview(app)?;
-    if at_google {
-        engine.set_bounds(bounds(area.unwrap_or(PARKED)))?;
-        if area.is_some() {
+    match area {
+        Some(area) if at_google => {
+            engine.set_bounds(bounds(area))?;
             engine.set_focus()?;
         }
-        return Ok(());
+        Some(area) if staged => engine.set_bounds(bounds(area))?,
+        // Sayfa yeni boyutunu ekran dışında alır; yalnızca oynatıcı kaldığında `staged` onu yerine getirir.
+        Some(area) => {
+            engine.set_bounds(bounds(Area { x: PARKED.x, y: PARKED.y, ..area }))?;
+            engine.eval("window.__ytmBridge?.stage(true)")?;
+        }
+        None => {
+            engine.set_bounds(bounds(PARKED))?;
+            if !at_google {
+                engine.eval("window.__ytmBridge?.stage(false)")?;
+            }
+            // Klavye, ekrandan çekilen oynatıcıda kalmasın.
+            if engine.window().is_focused()?
+                && let Some(ui) = app.get_webview("main")
+            {
+                ui.set_focus()?;
+            }
+        }
     }
-    // Önce görünüm değişir; sayfanın kalanı bir an bile görünmez.
-    engine.eval(format!("window.__ytmBridge?.stage({})", area.is_some()))?;
-    engine.set_bounds(bounds(area.unwrap_or(PARKED)))?;
-    // Klavye, ekrandan çekilen oynatıcıda kalmasın.
-    if area.is_none()
-        && engine.window().is_focused()?
-        && let Some(ui) = app.get_webview("main")
-    {
-        ui.set_focus()?;
+    Ok(())
+}
+
+/// Sayfada yalnızca oynatıcı kaldı; arayüz hâlâ istiyorsa ayrılan alana taşınır.
+pub fn staged(app: &AppHandle) -> Result<()> {
+    let area = {
+        let state = app.state::<EngineState>();
+        let mut inner = state.lock();
+        inner.staged = inner.area.is_some();
+        inner.area
+    };
+    if let Some(area) = area {
+        webview(app)?.set_bounds(bounds(area))?;
     }
     Ok(())
 }
 
 /// Arayüz, Google'ın oturum sayfası yüklenince ona yer açar; arada boş sayfa gösterilmez.
 fn on_page_load(engine: Webview, payload: PageLoadPayload<'_>) {
+    // Yeni yüklenen sitede sayfanın kalanı gizli değildir; oturumdan dönüşte de görünmemeli.
+    if payload.event() == PageLoadEvent::Started && payload.url().host_str() == Some("music.youtube.com") {
+        if let Err(error) = place(engine.app_handle(), None) {
+            tracing::error!(%error, "motor ekrandan çekilemedi");
+        }
+        return;
+    }
     let at_google = payload.url().host_str().is_some_and(|host| host.starts_with("accounts.google."));
     let state = engine.state::<EngineState>();
     if payload.event() != PageLoadEvent::Finished || !at_google || state.lock().sign_in != SignIn::Requested {
@@ -256,6 +289,12 @@ pub fn send(app: &AppHandle, command: &PlayerCommand) -> Result<()> {
     let json = serde_json::to_string(command)?;
     webview(app)?.eval(format!("window.__ytmBridge?.run({json})"))?;
     Ok(())
+}
+
+/// Çalıyorsa duraklatır, duruyorsa sürdürür.
+pub fn toggle(app: &AppHandle) -> Result<()> {
+    let playing = app.state::<EngineState>().snapshot().playing;
+    send(app, if playing { &PlayerCommand::Pause } else { &PlayerCommand::Play })
 }
 
 /// Beğeni, sitenin kendi düğmesine basmadan değiştiği için köprüye ayrıca bildirilir.

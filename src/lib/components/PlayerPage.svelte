@@ -118,9 +118,9 @@
   .page { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 36%, 520px); gap: 48px; padding: calc(var(--nav-height) + 24px) 48px 0; background: var(--bg); animation: rise 0.25s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes rise { from { transform: translateY(100%); } }
   .main { display: flex; flex-direction: column; align-items: center; gap: 16px; min-height: 0; padding-bottom: 24px; }
-  .versions { display: flex; flex: none; border-radius: 100px; background: rgb(255 255 255 / 0.1); }
+  .versions { display: flex; flex: none; border-radius: 100px; background: rgb(var(--ink) / 0.1); }
   .versions button { height: 36px; padding: 0 16px; border-radius: 100px; color: var(--text-2); font-weight: 500; }
-  .versions button:hover, .versions [aria-pressed="true"] { background: rgb(255 255 255 / 0.1); }
+  .versions button:hover, .versions [aria-pressed="true"] { background: rgb(var(--ink) / 0.1); }
   .versions [aria-pressed="true"] { color: var(--text); }
   .stage { display: grid; place-items: center; flex: 1; width: 100%; min-height: 0; container-type: size; }
   .video { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000 center / cover; }
@@ -133,11 +133,11 @@
   .open { display: flex; flex: 1; align-items: center; gap: 16px; min-width: 0; height: 100%; text-align: left; }
   .queue-row .icon-button { width: 32px; opacity: 0; }
   .queue-row:hover .icon-button, .queue-row .icon-button:focus-visible { opacity: 1; }
-  .queue-row { display: flex; align-items: center; height: 57px; padding-left: 8px; border-bottom: 1px solid rgb(255 255 255 / 0.1); content-visibility: auto; contain-intrinsic-size: auto 57px; }
+  .queue-row { display: flex; align-items: center; height: 57px; padding-left: 8px; border-bottom: 1px solid rgb(var(--ink) / 0.1); content-visibility: auto; contain-intrinsic-size: auto 57px; }
   .queue-row:hover, .queue-row.selected { background: var(--hover); }
   .thumb { position: relative; flex: none; width: 32px; height: 32px; }
   .thumb img { width: 100%; height: 100%; }
-  i { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); opacity: 0; }
+  i { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; opacity: 0; }
   .queue-row:hover i, .selected i { opacity: 1; }
   .text { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--text-2); }
   b { color: var(--text); font-weight: 500; }

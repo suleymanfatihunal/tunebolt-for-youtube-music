@@ -3,17 +3,21 @@
 //! - `YTM_TEST_CONTENT`: içerik isteklerini dener.
 //! - `YTM_TEST_VIDEO=<kimlik>`: şarkıyı sessizce açar, sonunda duraklatıp ses düzeyini geri verir.
 //! - `YTM_TEST_PLAY_SECONDS=<saniye>`: ölçüm için, duraklatmadan önce bu kadar çalar.
+//! - `YTM_TEST_DESKTOP`: ayarları, temayı ve mini pencereyi dener, sonra eski haline döndürür.
 //! - `YTM_TEST_CONTROLS`: ardından oynatıcı komutlarını, parça geçişini ve arayüzü dener.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use super::EngineState;
-use crate::error::Result;
+use crate::desktop::window;
+use crate::error::{AppError, Result};
 use crate::model::content::PlayTarget;
 use crate::model::{Area, PlayerCommand, PlayerSnapshot, Queue, RepeatMode};
+use crate::settings::{self, Settings, Theme};
 
 /// Motor hazır olunca bir kez çalışır.
 pub fn run_once(app: &AppHandle, ready: bool) {
@@ -26,12 +30,63 @@ pub fn run_once(app: &AppHandle, ready: bool) {
         if std::env::var_os("YTM_TEST_CONTENT").is_some() {
             crate::ytm::self_check(&app).await;
         }
+        if std::env::var_os("YTM_TEST_DESKTOP").is_some()
+            && let Err(error) = desktop(&app).await
+        {
+            tracing::error!(%error, "masaüstü denemesi yarıda kaldı");
+        }
         if let Ok(video_id) = std::env::var("YTM_TEST_VIDEO")
             && let Err(error) = play(&app, &video_id).await
         {
             tracing::error!(%error, "oynatma denemesi yarıda kaldı");
         }
     });
+}
+
+async fn desktop(app: &AppHandle) -> Result<()> {
+    let before = settings::current(app);
+    for theme in [Theme::Light, Theme::Auto, Theme::Dark, before.theme] {
+        settings::save(app, &Settings { theme, ..before.clone() })?;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        log(app, "tema kaydı", settings::current(app).theme == theme);
+        if let Some(ui) = app.get_webview("main") {
+            ui.eval_with_callback(
+                "({ light: matchMedia('(prefers-color-scheme: light)').matches, \
+                 background: getComputedStyle(document.body).backgroundColor })",
+                move |colors| tracing::info!(?theme, %colors, "tema denemesi"),
+            )?;
+        }
+    }
+
+    let registered = || app.global_shortcut().is_registered("ctrl+alt+space");
+    settings::save(app, &Settings { shortcuts: true, ..before.clone() })?;
+    log(app, "kısayolların açılması", registered());
+    settings::save(app, &Settings { shortcuts: false, ..before.clone() })?;
+    log(app, "kısayolların kapanması", !registered());
+
+    // Kullanıcının kendi kaydı varsa ona dokunulmaz.
+    if before.autostart {
+        tracing::info!("otomatik başlatma zaten açık, denenmedi");
+    } else {
+        settings::save(app, &Settings { autostart: true, ..before.clone() })?;
+        log(app, "otomatik başlatmanın açılması", settings::current(app).autostart);
+        settings::save(app, &before)?;
+        log(app, "otomatik başlatmanın kapanması", !settings::current(app).autostart);
+    }
+
+    let window = app.get_window("main").ok_or(AppError::EngineUnavailable)?;
+    let place = || -> Result<_> { Ok((window.inner_size()?, window.outer_position()?, window.is_always_on_top()?)) };
+    let normal = place()?;
+    window::set_mini(app, true)?;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let mini = place()?;
+    window::set_mini(app, false)?;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let restored = place()?;
+    tracing::info!(?normal, ?mini, ?restored, "mini pencere ayrıntısı");
+    log(app, "mini pencere", mini.0.width < normal.0.width && mini.2);
+    log(app, "mini pencereden dönüş", restored == normal);
+    Ok(())
 }
 
 async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
@@ -165,6 +220,8 @@ async fn controls(app: &AppHandle) -> Result<()> {
          const images = [...document.images]; \
          return { sections: count('main section'), images: images.length, \
          loaded: images.filter((image) => image.naturalWidth > 0).length, \
+         failedHosts: [...new Set(images.filter((image) => image.complete && image.src && !image.naturalWidth) \
+         .map((image) => new URL(image.src).host))], \
          playerBar: count('footer'), alerts: count('[role=alert]') }; })()",
         |counts| tracing::info!(%counts, "arayüz denemesi"),
     )?;
@@ -182,6 +239,13 @@ async fn video(app: &AppHandle) -> Result<()> {
     super::send(app, &PlayerCommand::PlayQueueItem { index, video_id: item.video_id })?;
     log(app, "geçiş düğmesi", wait(app, 15, |s, _| s.can_switch && s.playing && s.position > 1.0).await);
     let before = app.state::<EngineState>().snapshot();
+    // Klibin girişi şarkıda yoktur; site konumu bu eşlemeyle kaydırır.
+    super::webview(app)?.eval_with_callback(
+        "(() => { const { queue } = document.querySelector('ytmusic-player-queue').getState(); \
+         return queue.items.map((entry) => entry.playlistPanelVideoWrapperRenderer?.counterpart?.[0]?.segmentMap?.segment) \
+         .find((segments) => segments)?.slice(0, 3) ?? null; })()",
+        |segments| tracing::info!(%segments, "şarkı ile klip arasındaki kayma"),
+    )?;
     let video = !before.video_mode;
     super::send(app, &PlayerCommand::SetVideoMode { video })?;
     log(app, "diğer sürüme geçiş", wait(app, 15, |s, _| s.video_mode == video && s.playing).await);
@@ -193,7 +257,15 @@ async fn video(app: &AppHandle) -> Result<()> {
     tracing::info!(before = before.position, after = after.position, "geçişte konum");
 
     super::place(app, Some(Area { x: 100.0, y: 80.0, width: 640.0, height: 360.0 }))?;
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    let mut staged = false;
+    for _ in 0..20 {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        staged = app.state::<EngineState>().lock().staged;
+        if staged {
+            break;
+        }
+    }
+    log(app, "yalnızca oynatıcının görünmesi", staged);
     super::webview(app)?.eval_with_callback(
         "(() => { const box = (selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); \
          return r && [r.x, r.y, r.width, r.height].map(Math.round); }; const video = document.querySelector('video'); \

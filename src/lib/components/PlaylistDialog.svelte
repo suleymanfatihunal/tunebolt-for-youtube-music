@@ -4,11 +4,11 @@
   import { getPlaylistOptions, type PlaylistOption, type Privacy } from "../api";
   import { sized } from "../format";
   import { library } from "../state/library.svelte";
-  import { ui, type Dialog } from "../state/ui.svelte";
+  import { ui, type PlaylistDialog } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
 
-  let { dialog }: { dialog: Dialog } = $props();
+  let { dialog }: { dialog: PlaylistDialog } = $props();
   const initial = untrack(() => dialog);
   let title = $state(initial.kind === "edit" ? initial.title : "");
   let description = $state(initial.kind === "edit" ? initial.description : "");
@@ -99,9 +99,6 @@
 </dialog>
 
 <style>
-  dialog { width: min(480px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 12px; background: var(--bar); color: var(--text); box-shadow: 0 8px 40px rgb(0 0 0 / 0.6); }
-  dialog::backdrop { background: rgb(0 0 0 / 0.6); }
-  h2 { margin-bottom: 20px; font-size: 20px; }
   p { color: var(--text-2); line-height: 1.5; }
   label { display: grid; gap: 6px; margin-bottom: 16px; color: var(--text-2); font-size: 12px; }
   input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var(--outline); border-radius: 4px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; resize: none; user-select: text; }

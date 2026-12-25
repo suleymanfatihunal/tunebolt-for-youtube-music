@@ -17,8 +17,8 @@
   ];
   let playlists = $state.raw<Item[]>([]);
   const PLAYLISTS = "FEmusic_liked_playlists";
-  const signedIn = $derived(player.contentReady && player.snapshot.loggedIn);
-  const signedOut = $derived(player.ready && !player.snapshot.loggedIn);
+  const signedIn = $derived(player.contentReady && player.loggedIn);
+  const signedOut = $derived(player.ready && !player.loggedIn);
   const show = (page: Page) =>
     (playlists = page.shelves.flatMap((shelf) => shelf.items).filter((item) => item.kind === "playlist"));
 
@@ -73,7 +73,7 @@
   .playlist:hover { background: var(--hover-strong); }
   .playlist.active { background: var(--hover); }
   .detail { color: var(--text-2); font-size: 12px; font-weight: 400; }
-  .sign-in { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); height: 36px; margin: 0 16px 12px; border-radius: 18px; background: rgb(255 255 255 / 0.1); font-weight: 500; }
+  .sign-in { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); height: 36px; margin: 0 16px 12px; border-radius: 18px; background: rgb(var(--ink) / 0.1); font-weight: 500; }
   .sign-in:hover { background: var(--hover-strong); }
   p { margin: 0 16px; color: var(--text-3); font-size: 12px; line-height: 1.5; }
   .collapsed { width: 72px; padding: 0 4px; border-color: transparent; }

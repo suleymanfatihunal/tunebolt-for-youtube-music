@@ -17,6 +17,7 @@ class Player {
   pending = $state.raw<{ title: string; artist: string; artwork: string | null; from: string | null } | null>(null);
   ready = $derived(this.snapshot.ready);
   contentReady = $derived(this.snapshot.contentReady);
+  loggedIn = $derived(this.snapshot.loggedIn);
   error = $state<string | null>(null);
   account = $state.raw<Account | null>(null);
   /** Motor, siteyi açtığında bir oynatıcı hazırlar; şarkı seçilmeden çubuk gösterilmez. */
@@ -71,9 +72,9 @@ class Player {
   /** Hesap adı ve resmi alınamazsa menü yine de çalışır. */
   async loadAccount() {
     this.account = null;
-    if (!this.snapshot.loggedIn) return;
+    if (!this.loggedIn) return;
     const account = await getAccount().catch(() => null);
-    if (this.snapshot.loggedIn) this.account = account;
+    if (this.loggedIn) this.account = account;
   }
 
   /** Oynatıcı hâlâ yükleniyorsa komut, hazır olunca gönderilir. */

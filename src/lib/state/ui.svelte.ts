@@ -1,4 +1,6 @@
-/** Bütün uygulamada tek olan yüzeyler: bildirim, menü ve oynatma listesi penceresi. */
+import { setMini } from "../api";
+
+/** Bütün uygulamada tek olan yüzeyler: bildirim, menü ve iletişim penceresi. */
 export interface MenuHeader {
   title: string;
   detail: string | null;
@@ -11,11 +13,13 @@ export interface MenuEntry {
   run: () => void;
 }
 
-export type Dialog =
+export type PlaylistDialog =
   | { kind: "save"; videoId: string; title: string }
   | { kind: "create"; videoId: string | null }
   | { kind: "edit"; playlistId: string; title: string; description: string; privacy: "PUBLIC" | "UNLISTED" | "PRIVATE" }
   | { kind: "delete"; playlistId: string; title: string };
+
+export type Dialog = PlaylistDialog | { kind: "settings" };
 
 const TOAST_MS = 4000;
 
@@ -23,6 +27,8 @@ class Ui {
   toast = $state<string | null>(null);
   menu = $state.raw<{ x: number; y: number; entries: MenuEntry[]; header: MenuHeader | null } | null>(null);
   dialog = $state.raw<Dialog | null>(null);
+  /** Pencere, mini oynatıcı boyutunda. */
+  mini = $state(false);
   /** Arama önerileri açık. */
   searching = $state(false);
   /** Resmi oynatıcı arayüzün üstünde ayrı bir katmandır; altında kalacak bir yüzey açılınca çekilir. */
@@ -33,6 +39,15 @@ class Ui {
     this.toast = message;
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => (this.toast = null), TOAST_MS);
+  }
+
+  async setMini(mini: boolean) {
+    try {
+      await setMini(mini);
+      this.mini = mini;
+    } catch (error) {
+      this.notify(String(error));
+    }
   }
 
   /** Düğmeden açılırsa düğmenin altında, sağ tıkla açılırsa imlecin yanında çıkar. */

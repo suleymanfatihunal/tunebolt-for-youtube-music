@@ -188,6 +188,25 @@
   const WAITING_STATES = new Set([-1, 2, 5]); // başlamadı, duraklatıldı, sıraya alındı
   let pending = null;
 
+  // Geç başlayan şarkıda sürenin nerede geçtiği görülsün diye tutulur. Adresler değil, yalnızca süreler yazılır.
+  const NETWORK_KEPT = 50;
+  const NETWORK_WAIT_MS = 1500;
+  const network = [];
+  new PerformanceObserver((list) => {
+    for (const { name, startTime, responseStart, responseEnd } of list.getEntries()) {
+      const kind = name.includes("/youtubei/v1/player?") ? "bilgi" : name.includes(".googlevideo.com/") ? "ses" : null;
+      if (kind) network.push({ kind, start: startTime, reply: responseStart || responseEnd });
+    }
+    network.splice(0, network.length - NETWORK_KEPT);
+  }).observe({ type: "resource", buffered: true });
+  function describeStart(since) {
+    const from = since - performance.timeOrigin;
+    const info = network.find(({ kind, start }) => kind === "bilgi" && start >= from);
+    const audio = network.find(({ kind, start }) => kind === "ses" && start >= (info?.reply ?? from));
+    const span = (entry) => (entry ? `${Math.round(entry.start - from)}-${Math.round(entry.reply - from)}` : "?");
+    return `bilgi ${span(info)}, ses ${span(audio)}`;
+  }
+
   const loadedId = () => player()?.getVideoData?.()?.video_id || null;
   function expectPlayback(target = null) {
     stopWaiting();
@@ -208,11 +227,15 @@
     if (waited > GIVE_UP_AFTER_MS) return stopWaiting();
     // Reklam sırasında oynatıcıya dokunulmaz.
     if (!isReady() || isAdPlaying()) return;
-    const { target, before } = pending;
+    const { target, before, since } = pending;
     const state = player().getPlayerState();
     if (state === 1 && loadedId() !== before && !pending.started) {
       pending.started = true;
-      report({ snapshot: snapshot(), notice: `şarkı ${waited} ms içinde başladı` });
+      // Ağ kayıtları istek bitince gelir.
+      setTimeout(
+        () => report({ snapshot: snapshot(), notice: `şarkı ${waited} ms içinde başladı (${describeStart(since)})` }),
+        NETWORK_WAIT_MS,
+      );
     }
     const loaded = state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
     if (waited < (loaded ? NUDGE_LOADED_AFTER_MS : NUDGE_AFTER_MS)) return;

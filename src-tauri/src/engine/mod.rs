@@ -51,8 +51,6 @@ struct Inner {
     monitor: HealthMonitor,
     sign_in: SignIn,
     area: Option<Area>,
-    /// Sayfada yalnızca oynatıcı kaldı ve motor ayrılan alanda duruyor.
-    staged: bool,
     account: Option<bool>,
 }
 
@@ -128,51 +126,25 @@ pub fn place(app: &AppHandle, area: Option<Area>) -> Result<()> {
     if area.is_some_and(|area| !area.is_valid()) {
         return Err(AppError::InvalidCommand);
     }
-    let (changed, at_google, staged) = {
+    let (changed, at_google) = {
         let state = app.state::<EngineState>();
         let mut inner = state.lock();
-        let at_google = inner.sign_in == SignIn::AtGoogle;
-        inner.staged &= area.is_some() && !at_google;
-        (std::mem::replace(&mut inner.area, area) != area, at_google, inner.staged)
+        (std::mem::replace(&mut inner.area, area) != area, inner.sign_in == SignIn::AtGoogle)
     };
     if !changed {
         return Ok(());
     }
     let engine = webview(app)?;
-    match area {
-        Some(area) if at_google => {
-            engine.set_bounds(bounds(area))?;
+    engine.set_bounds(bounds(area.unwrap_or(PARKED)))?;
+    if area.is_some() {
+        if at_google {
             engine.set_focus()?;
         }
-        Some(area) if staged => engine.set_bounds(bounds(area))?,
-        // Sayfa yeni boyutunu ekran dışında alır; yalnızca oynatıcı kaldığında `staged` onu yerine getirir.
-        Some(area) => {
-            engine.set_bounds(bounds(Area { x: PARKED.x, y: PARKED.y, ..area }))?;
-            engine.eval("window.__ytmBridge?.stage()")?;
-        }
-        None => {
-            engine.set_bounds(bounds(PARKED))?;
-            // Klavye, ekrandan çekilen oynatıcıda kalmasın.
-            if engine.window().is_focused()?
-                && let Some(ui) = app.get_webview("main")
-            {
-                ui.set_focus()?;
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Sayfada yalnızca oynatıcı kaldı; arayüz hâlâ istiyorsa ayrılan alana taşınır.
-pub fn staged(app: &AppHandle) -> Result<()> {
-    let area = {
-        let state = app.state::<EngineState>();
-        let mut inner = state.lock();
-        inner.staged = inner.area.is_some();
-        inner.area
-    };
-    if let Some(area) = area {
-        webview(app)?.set_bounds(bounds(area))?;
+    } else if engine.window().is_focused()?
+        && let Some(ui) = app.get_webview("main")
+    {
+        // Klavye, ekrandan çekilen oynatıcıda kalmasın.
+        ui.set_focus()?;
     }
     Ok(())
 }

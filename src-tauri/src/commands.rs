@@ -53,11 +53,6 @@ pub fn engine_report(
 }
 
 #[tauri::command]
-pub async fn engine_staged(app: AppHandle) -> Result<()> {
-    engine::staged(&app)
-}
-
-#[tauri::command]
 pub fn player_command(app: AppHandle, command: PlayerCommand) -> Result<()> {
     engine::send(&app, &command)
 }

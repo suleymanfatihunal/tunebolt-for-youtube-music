@@ -5,7 +5,6 @@ fn main() {
         "engine_report",
         "engine_response",
         "engine_queue",
-        "engine_staged",
         "player_command",
         "sign_in",
         "cancel_sign_in",

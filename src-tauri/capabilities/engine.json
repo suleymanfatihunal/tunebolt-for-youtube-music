@@ -5,5 +5,5 @@
   "webviews": ["engine"],
   "local": false,
   "remote": { "urls": ["https://music.youtube.com/*"] },
-  "permissions": ["allow-engine-report", "allow-engine-response", "allow-engine-queue", "allow-engine-staged"]
+  "permissions": ["allow-engine-report", "allow-engine-response", "allow-engine-queue"]
 }

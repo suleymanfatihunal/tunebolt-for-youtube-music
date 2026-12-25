@@ -15,7 +15,7 @@ use super::EngineState;
 use crate::desktop::{shortcuts, window};
 use crate::error::{AppError, Result};
 use crate::model::content::PlayTarget;
-use crate::model::{Area, PlayerCommand, PlayerSnapshot, Queue, RepeatMode};
+use crate::model::{PlayerCommand, PlayerSnapshot, Queue, RepeatMode};
 use crate::settings::{self, Settings, Theme};
 
 /// Motor hazır olunca bir kez çalışır.
@@ -256,16 +256,9 @@ async fn video(app: &AppHandle) -> Result<()> {
     let after = app.state::<EngineState>().snapshot();
     tracing::info!(before = before.position, after = after.position, "geçişte konum");
 
-    super::place(app, Some(Area { x: 100.0, y: 80.0, width: 640.0, height: 360.0 }))?;
-    let mut staged = false;
-    for _ in 0..20 {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        staged = app.state::<EngineState>().lock().staged;
-        if staged {
-            break;
-        }
-    }
-    log(app, "yalnızca oynatıcının görünmesi", staged);
+    // Oynatıcı sayfası kapalıyken arayüz klibi sağ alttaki küçük oynatıcıda gösterir.
+    let placed = || app.state::<EngineState>().lock().area.is_some();
+    log(app, "klibin arayüze yerleşmesi", wait(app, 5, |_, _| placed()).await);
     super::webview(app)?.eval_with_callback(
         "(() => { const box = (selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); \
          return r && [r.x, r.y, r.width, r.height].map(Math.round); }; const video = document.querySelector('video'); \
@@ -274,7 +267,6 @@ async fn video(app: &AppHandle) -> Result<()> {
         |layout| tracing::info!(%layout, "yerleşim denemesi"),
     )?;
     tokio::time::sleep(Duration::from_secs(4)).await;
-    super::place(app, None)?;
     super::send(app, &PlayerCommand::SetVideoMode { video: before.video_mode })?;
     log(app, "önceki sürüme dönüş", wait(app, 15, |s, _| s.video_mode == before.video_mode && s.playing).await);
     Ok(())

@@ -108,6 +108,11 @@ async fn controls(app: &AppHandle) -> Result<()> {
         super::send(app, &PlayerCommand::PlayQueueItem { index, video_id: item.video_id.clone() })?;
         let jumped = wait(app, 15, |s, _| is_target(&s.video_id) && s.playing).await;
         log(app, "kuyrukta atlama", jumped);
+        let marked = wait(app, 5, |_, q| {
+            let playing = q.selected.and_then(|at| q.items.iter().chain(&q.automix).nth(at));
+            playing.is_some_and(|playing| playing.video_id == item.video_id)
+        });
+        log(app, "çalan satırın işaretlenmesi", marked.await);
         let state = app.state::<EngineState>();
         let (current, after) = (state.snapshot().video_id, state.queue());
         tracing::info!(

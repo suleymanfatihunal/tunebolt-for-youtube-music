@@ -71,13 +71,24 @@
     };
   }
 
+  // Satır işareti şarkı değişince geç güncelleniyor; çalan şarkı başka sıradaysa o esas alınır.
+  function selectedIndex(queue) {
+    const marked = queueRows().findIndex(isSelected);
+    const playing = player()?.getVideoData?.()?.video_id;
+    const entries = [...queue.items, ...queue.automixItems].map(queueItem);
+    const isPlaying = (item) => !!playing && (item?.videoId === playing || item?.counterpartId === playing);
+    if (isPlaying(entries[marked])) return marked;
+    const found = entries.findIndex(isPlaying);
+    if (found >= 0) return found;
+    return marked >= 0 ? marked : null;
+  }
+
   // Kuyruk büyük olabilir; yalnızca değişince gönderilir. Sitenin durum nesneleri yerinde değiştirilmez.
   let lastQueue = [];
   function sendQueue() {
     const queue = siteState()?.queue;
     if (!queue) return;
-    const marked = queueRows().findIndex(isSelected);
-    const selected = marked >= 0 ? marked : null;
+    const selected = selectedIndex(queue);
     const current = [queue.items, queue.automixItems, selected, queue.repeatMode, queue.shuffleEnabled];
     if (current.every((value, i) => value === lastQueue[i])) return;
     lastQueue = current;

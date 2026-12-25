@@ -126,16 +126,18 @@ pub fn place(app: &AppHandle, area: Option<Area>) -> Result<()> {
     if area.is_some_and(|area| !area.is_valid()) {
         return Err(AppError::InvalidCommand);
     }
-    let (changed, at_google) = {
+    let (before, at_google) = {
         let state = app.state::<EngineState>();
         let mut inner = state.lock();
-        (std::mem::replace(&mut inner.area, area) != area, inner.sign_in == SignIn::AtGoogle)
+        (std::mem::replace(&mut inner.area, area), inner.sign_in == SignIn::AtGoogle)
     };
-    if !changed {
+    if before == area {
         return Ok(());
     }
     let engine = webview(app)?;
-    engine.set_bounds(bounds(area.unwrap_or(PARKED)))?;
+    // Çekilirken boyutu korunur; aynı alana dönünce sayfa yeniden yerleşmez.
+    let parked = Area { x: PARKED.x, y: PARKED.y, ..before.unwrap_or(PARKED) };
+    engine.set_bounds(bounds(area.unwrap_or(parked)))?;
     if area.is_some() {
         if at_google {
             engine.set_focus()?;

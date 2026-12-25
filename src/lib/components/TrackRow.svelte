@@ -13,7 +13,7 @@
 
   function activate() {
     if (item.kind !== "track" && item.link) router.browse(item.link.browseId, item.link.params);
-    else player.open(item);
+    else player.openItem(item);
   }
 </script>
 

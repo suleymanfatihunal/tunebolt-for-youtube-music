@@ -13,7 +13,7 @@
 
   function open() {
     if (item.link) router.browse(item.link.browseId, item.link.params);
-    else if (playable) player.open(item);
+    else if (playable) player.openItem(item);
   }
 </script>
 
@@ -23,7 +23,7 @@
       <img src={sized(item.thumbnail, 360)} alt="" loading="lazy" decoding="async" />
     </button>
     {#if playable && item.kind !== "artist"}
-      <button class="play" aria-label={`${item.title} çal`} onclick={() => player.open(item)}><Icon path={mdiPlay} size={28} /></button>
+      <button class="play" aria-label={`${item.title} çal`} onclick={() => player.openItem(item)}><Icon path={mdiPlay} size={28} /></button>
     {/if}
   </div>
   <button class="title" onclick={open}>{item.title}</button>

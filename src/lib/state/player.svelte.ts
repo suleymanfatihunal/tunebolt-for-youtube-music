@@ -1,6 +1,6 @@
 import {
   getQueue, getSnapshot, isEngineReady, onQueue, onSnapshot, playerCommand,
-  type PlayerCommand, type PlayerSnapshot, type PlayTarget, type Queue,
+  type Item, type PlayerCommand, type PlayerSnapshot, type PlayTarget, type Queue,
 } from "../api";
 
 const EMPTY: PlayerSnapshot = {
@@ -36,6 +36,12 @@ class Player {
   open(target: PlayTarget) {
     const { videoId, playlistId, params } = target;
     return this.send({ kind: "open", videoId, playlistId, params });
+  }
+
+  /** Tek şarkı kendi radyosuyla açılır; yalnız kimlikle açılınca site kuyruğu bazen boş bırakıyor. */
+  openItem(item: Item) {
+    const radio = item.kind === "track" && item.videoId ? `RDAMVM${item.videoId}` : null;
+    return this.open({ videoId: item.videoId, playlistId: item.playlistId ?? radio });
   }
 
   toggle() {

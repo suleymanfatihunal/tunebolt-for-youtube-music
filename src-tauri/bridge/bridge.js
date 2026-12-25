@@ -95,22 +95,76 @@
   }
   const clickBar = (selector) => click(document.querySelector(`ytmusic-player-bar ${selector}`));
 
+  // Pencere gizliyken site bazen şarkıyı yükleyip başlatmıyor ya da gezinme olayını kaçırıyor.
+  // Kullanıcı çalma istediyse kısa bir süre izlenir ve gerekirse sitenin oynatıcısına yeniden söylenir.
+  const NUDGE_AFTER_MS = 2000;
+  const RETRY_AFTER_MS = 5000;
+  const GIVE_UP_AFTER_MS = 15000;
+  const WAITING_STATES = new Set([-1, 2, 5]); // başlamadı, duraklatıldı, sıraya alındı
+  let pending = null;
+
+  const loadedId = () => player()?.getVideoData?.()?.video_id || null;
+  function expectPlayback(target = null) {
+    pending = { since: Date.now(), before: loadedId(), target, retried: false };
+  }
+
+  function ensurePlayback() {
+    if (!pending || !isReady()) return;
+    const waited = Date.now() - pending.since;
+    if (waited > GIVE_UP_AFTER_MS) pending = null;
+    // Reklam sırasında oynatıcıya dokunulmaz.
+    if (!pending || waited < NUDGE_AFTER_MS || siteState()?.player?.adPlaying) return;
+    const state = player().getPlayerState();
+    const { target, before } = pending;
+    const missed = !!target?.videoId && loadedId() === before && before !== target.videoId;
+    const detail = `durum ${state}, hazırlık ${video()?.readyState}, ${waited} ms`;
+    if (missed) {
+      if (waited < RETRY_AFTER_MS || pending.retried) return;
+      pending.retried = true;
+      navigate(target);
+      report({ ready: true, snapshot: snapshot(), error: `şarkı açılmadı, yeniden istendi (${detail})` });
+    } else if (WAITING_STATES.has(state)) {
+      player().playVideo();
+      report({ ready: true, snapshot: snapshot(), error: `çalma başlamadı, yeniden istendi (${detail})` });
+    }
+  }
+
+  // Sitenin kendi gezinme olayı; kuyruk ve otomatik oynatma böylece sitede kalır.
+  function navigate(target) {
+    const endpoint = target.videoId ? { watchEndpoint: target } : { watchPlaylistEndpoint: target };
+    app().dispatchEvent(new CustomEvent("yt-navigate", { bubbles: true, composed: true, detail: { endpoint } }));
+  }
+
   const commands = {
-    play: () => player().playVideo(),
-    pause: () => player().pauseVideo(),
-    next: () => clickBar(".next-button"),
-    previous: () => clickBar(".previous-button"),
+    play: () => {
+      expectPlayback();
+      player().playVideo();
+    },
+    pause: () => {
+      pending = null;
+      player().pauseVideo();
+    },
+    next: () => {
+      expectPlayback();
+      clickBar(".next-button");
+    },
+    previous: () => {
+      expectPlayback();
+      clickBar(".previous-button");
+    },
     seek: ({ seconds }) => player().seekTo(seconds, true),
     setVolume: ({ volume }) => player().setVolume(volume),
     toggleMute: () => (player().isMuted() ? player().unMute() : player().mute()),
     toggleShuffle: () => clickBar(".shuffle"),
     cycleRepeat: () => clickBar(".repeat"),
-    playQueueItem: ({ index }) => click(queueRows()[index]?.querySelector("ytmusic-play-button-renderer")),
-    // Sitenin kendi gezinme olayı; kuyruk ve otomatik oynatma böylece sitede kalır.
+    playQueueItem: ({ index }) => {
+      expectPlayback();
+      click(queueRows()[index]?.querySelector("ytmusic-play-button-renderer"));
+    },
     open: ({ videoId, playlistId, params }) => {
       const target = Object.fromEntries(Object.entries({ videoId, playlistId, params }).filter(([, value]) => value));
-      const endpoint = videoId ? { watchEndpoint: target } : { watchPlaylistEndpoint: target };
-      app().dispatchEvent(new CustomEvent("yt-navigate", { bubbles: true, composed: true, detail: { endpoint } }));
+      expectPlayback(target);
+      navigate(target);
     },
   };
 
@@ -143,5 +197,8 @@
   for (const type of ["play", "pause", "ended", "seeked", "volumechange", "loadedmetadata"]) {
     document.addEventListener(type, send, true);
   }
-  setInterval(send, HEARTBEAT_MS);
+  setInterval(() => {
+    send();
+    ensurePlayback();
+  }, HEARTBEAT_MS);
 })();

@@ -38,7 +38,7 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
     let target = PlayTarget { video_id: Some(video_id.into()), ..Default::default() };
     super::send(app, &PlayerCommand::Open { target })?;
     let opened = wait(app, 20, |s, _| s.video_id.as_deref() == Some(video_id) && s.playing && !s.ad_playing).await;
-    log("şarkı açma", opened);
+    log(app, "şarkı açma", opened);
     if opened && std::env::var_os("YTM_TEST_CONTROLS").is_some() {
         controls(app).await?;
     }
@@ -46,13 +46,13 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
 }
 
 async fn controls(app: &AppHandle) -> Result<()> {
-    log("kuyruk", wait(app, 10, |_, q| q.selected.is_some() && q.items.len() + q.automix.len() > 3).await);
+    log(app, "kuyruk", wait(app, 10, |_, q| q.selected.is_some() && q.items.len() + q.automix.len() > 3).await);
 
     let muted = app.state::<EngineState>().snapshot().muted;
     super::send(app, &PlayerCommand::ToggleMute)?;
-    log("sessize alma", wait(app, 5, |s, _| s.muted != muted).await);
+    log(app, "sessize alma", wait(app, 5, |s, _| s.muted != muted).await);
     super::send(app, &PlayerCommand::ToggleMute)?;
-    log("sesi geri açma", wait(app, 5, |s, _| s.muted == muted).await);
+    log(app, "sesi geri açma", wait(app, 5, |s, _| s.muted == muted).await);
 
     // Üç adım tekrar ayarını, iki adım karıştırmayı başladığı hale döndürür.
     for _ in 0..3 {
@@ -62,25 +62,25 @@ async fn controls(app: &AppHandle) -> Result<()> {
             RepeatMode::One => RepeatMode::None,
         };
         super::send(app, &PlayerCommand::CycleRepeat)?;
-        log("tekrar", wait(app, 5, |_, q| q.repeat == expected).await);
+        log(app, "tekrar", wait(app, 5, |_, q| q.repeat == expected).await);
     }
     for _ in 0..2 {
         let shuffle = app.state::<EngineState>().queue().shuffle;
         super::send(app, &PlayerCommand::ToggleShuffle)?;
-        log("karıştırma", wait(app, 5, |_, q| q.shuffle != shuffle).await);
+        log(app, "karıştırma", wait(app, 5, |_, q| q.shuffle != shuffle).await);
     }
 
     super::send(app, &PlayerCommand::Pause)?;
-    log("duraklatma", wait(app, 5, |s, _| !s.playing).await);
+    log(app, "duraklatma", wait(app, 5, |s, _| !s.playing).await);
     super::send(app, &PlayerCommand::Play)?;
-    log("sürdürme", wait(app, 5, |s, _| s.playing).await);
+    log(app, "sürdürme", wait(app, 5, |s, _| s.playing).await);
 
     let queue = app.state::<EngineState>().queue();
     let index = queue.selected.unwrap_or(0) + 2;
     let expected = queue.items.iter().chain(&queue.automix).nth(index).and_then(|item| item.video_id.clone());
     super::send(app, &PlayerCommand::PlayQueueItem { index })?;
     let jumped = expected.is_some() && wait(app, 15, |s, _| s.video_id == expected && s.playing).await;
-    log("kuyrukta atlama", jumped);
+    log(app, "kuyrukta atlama", jumped);
     if !jumped {
         let state = app.state::<EngineState>();
         let (current, queue) = (state.snapshot().video_id, state.queue());
@@ -90,12 +90,12 @@ async fn controls(app: &AppHandle) -> Result<()> {
 
     let previous = app.state::<EngineState>().snapshot().video_id;
     super::send(app, &PlayerCommand::Next)?;
-    log("sonraki", wait(app, 15, |s, _| s.video_id != previous && s.playing && s.duration > 0.0).await);
+    log(app, "sonraki", wait(app, 15, |s, _| s.video_id != previous && s.playing && s.duration > 0.0).await);
 
     let snapshot = app.state::<EngineState>().snapshot();
     super::send(app, &PlayerCommand::Seek { seconds: snapshot.duration - 8.0 })?;
     let advanced = wait(app, 40, |s, _| s.video_id != snapshot.video_id && s.playing && s.position > 1.0).await;
-    log("kendiliğinden geçiş", advanced);
+    log(app, "kendiliğinden geçiş", advanced);
 
     if let Some(id) = app.state::<EngineState>().snapshot().video_id {
         let tabs = crate::ytm::track_tabs(app, &id).await?;
@@ -133,10 +133,11 @@ async fn wait(app: &AppHandle, seconds: u32, done: impl Fn(&PlayerSnapshot, &Que
     false
 }
 
-fn log(step: &str, ok: bool) {
+fn log(app: &AppHandle, step: &str, ok: bool) {
     if ok {
         tracing::info!(step, "deneme geçti");
     } else {
-        tracing::error!(step, "deneme başarısız");
+        let PlayerSnapshot { playing, ad_playing, position, duration, .. } = app.state::<EngineState>().snapshot();
+        tracing::error!(step, playing, ad_playing, position, duration, "deneme başarısız");
     }
 }

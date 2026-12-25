@@ -4,6 +4,8 @@ pub mod content;
 
 use serde::{Deserialize, Serialize};
 
+use content::PlayTarget;
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerSnapshot {
@@ -16,7 +18,39 @@ pub struct PlayerSnapshot {
     pub position: f64,
     pub duration: f64,
     pub volume: u8,
+    pub muted: bool,
     pub logged_in: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RepeatMode {
+    All,
+    One,
+    #[default]
+    #[serde(other)]
+    None,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueItem {
+    pub video_id: Option<String>,
+    pub title: String,
+    pub artist: String,
+    pub thumbnail: Option<String>,
+    pub duration: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Queue {
+    pub items: Vec<QueueItem>,
+    /// Otomatik oynatmanın ekleyeceği şarkılar.
+    pub automix: Vec<QueueItem>,
+    pub selected: Option<usize>,
+    pub repeat: RepeatMode,
+    pub shuffle: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -44,9 +78,23 @@ pub enum PlayerCommand {
     Pause,
     Next,
     Previous,
-    Seek { seconds: f64 },
-    SetVolume { volume: u8 },
-    Open { video_id: String },
+    Seek {
+        seconds: f64,
+    },
+    SetVolume {
+        volume: u8,
+    },
+    Open {
+        #[serde(flatten)]
+        target: PlayTarget,
+    },
+    ToggleShuffle,
+    CycleRepeat,
+    ToggleMute,
+    /// Kuyruktaki (sonra otomatik oynatmadaki) sıraya atlar.
+    PlayQueueItem {
+        index: usize,
+    },
 }
 
 impl PlayerCommand {
@@ -55,8 +103,13 @@ impl PlayerCommand {
         match self {
             Self::Seek { seconds } => seconds.is_finite() && *seconds >= 0.0,
             Self::SetVolume { volume } => *volume <= 100,
-            Self::Open { video_id } => {
-                video_id.len() == 11 && video_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            Self::Open { target } => {
+                let is_id = |id: &String| {
+                    !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                };
+                (target.video_id.is_some() || target.playlist_id.is_some())
+                    && target.video_id.as_ref().is_none_or(|id| id.len() == 11 && is_id(id))
+                    && target.playlist_id.as_ref().is_none_or(is_id)
             }
             _ => true,
         }
@@ -67,19 +120,39 @@ impl PlayerCommand {
 mod tests {
     use super::*;
 
+    fn open(video_id: Option<&str>, playlist_id: Option<&str>) -> PlayerCommand {
+        let target =
+            PlayTarget { video_id: video_id.map(Into::into), playlist_id: playlist_id.map(Into::into), params: None };
+        PlayerCommand::Open { target }
+    }
+
+    #[test]
+    fn unknown_repeat_modes_fall_back_to_off() {
+        let parse = |text: &str| serde_json::from_str::<RepeatMode>(text).ok();
+        assert_eq!((parse("\"ONE\""), parse("\"NEW\"")), (Some(RepeatMode::One), Some(RepeatMode::None)));
+    }
+
     #[test]
     fn commands_use_the_bridge_wire_format() {
-        let json = serde_json::to_value(PlayerCommand::Open { video_id: "OW666AK0_YA".into() }).ok();
-        assert_eq!(json, Some(serde_json::json!({"kind": "open", "videoId": "OW666AK0_YA"})));
+        let json = serde_json::to_value(open(Some("OW666AK0_YA"), Some("RDAMVM"))).ok();
+        let expected =
+            serde_json::json!({"kind": "open", "videoId": "OW666AK0_YA", "playlistId": "RDAMVM", "params": null});
+        assert_eq!(json, Some(expected));
+        // Arayüz boş alanları göndermeyebilir.
+        let parsed: Option<PlayerCommand> = serde_json::from_str(r#"{"kind":"open","videoId":"OW666AK0_YA"}"#).ok();
+        assert_eq!(parsed, Some(open(Some("OW666AK0_YA"), None)));
         let json = serde_json::to_value(PlayerCommand::SetVolume { volume: 40 }).ok();
         assert_eq!(json, Some(serde_json::json!({"kind": "setVolume", "volume": 40})));
     }
 
     #[test]
     fn rejects_out_of_range_values() {
-        assert!(!PlayerCommand::Open { video_id: "a\");x(\"".into() }.is_valid());
+        assert!(!open(Some("a\");x(\""), None).is_valid());
         assert!(!PlayerCommand::Seek { seconds: f64::NAN }.is_valid());
         assert!(!PlayerCommand::SetVolume { volume: 101 }.is_valid());
-        assert!(PlayerCommand::Open { video_id: "OW666AK0_YA".into() }.is_valid());
+        assert!(!open(None, None).is_valid());
+        assert!(!open(Some("OW666AK0_YA"), Some("bad id")).is_valid());
+        assert!(open(Some("OW666AK0_YA"), None).is_valid());
+        assert!(open(None, Some("OLAK5uy_x")).is_valid());
     }
 }

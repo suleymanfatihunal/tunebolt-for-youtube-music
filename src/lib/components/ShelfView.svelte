@@ -1,0 +1,107 @@
+<script lang="ts">
+  import { mdiChevronLeft, mdiChevronRight } from "@mdi/js";
+  import type { Shelf } from "../api";
+  import { sized } from "../format";
+  import { router } from "../state/router.svelte";
+  import Card from "./Card.svelte";
+  import Icon from "./Icon.svelte";
+  import Runs from "./Runs.svelte";
+  import TrackRow from "./TrackRow.svelte";
+
+  let { shelf, listVariant = "compact" }: { shelf: Shelf; listVariant?: "compact" | "table" | "album" } = $props();
+  let scroller = $state<HTMLDivElement>();
+  let atStart = $state(true);
+  let atEnd = $state(false);
+
+  const rows = $derived(shelf.layout === "rowCarousel");
+  const carousel = $derived(rows || shelf.layout === "carousel");
+
+  const top = $derived(shelf.items.at(0));
+
+  function update() {
+    if (!scroller) return;
+    atStart = scroller.scrollLeft < 2;
+    atEnd = scroller.scrollLeft + scroller.clientWidth > scroller.scrollWidth - 2;
+  }
+  const page = (direction: 1 | -1) => scroller?.scrollBy({ left: direction * scroller.clientWidth, behavior: "smooth" });
+
+  $effect(() => {
+    if (!scroller) return;
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  });
+</script>
+
+<section>
+  {#if shelf.title}
+    <header>
+      <div>
+        {#if shelf.strapline}<p class="strapline">{shelf.strapline}</p>{/if}
+        <h2>{shelf.title}</h2>
+      </div>
+      {#if shelf.more && carousel}
+        <button class="pill outlined" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>Daha fazla</button>
+      {/if}
+      {#if carousel && !(atStart && atEnd)}
+        <button class="arrow" aria-label="Önceki" disabled={atStart} onclick={() => page(-1)}><Icon path={mdiChevronLeft} /></button>
+        <button class="arrow" aria-label="Sonraki" disabled={atEnd} onclick={() => page(1)}><Icon path={mdiChevronRight} /></button>
+      {/if}
+    </header>
+  {/if}
+
+  {#if carousel}
+    <div class={["scroller", { rows }]} bind:this={scroller} onscroll={update}>
+      {#each shelf.items as item}
+        {#if rows}<TrackRow {item} variant="compact" />{:else}<Card {item} />{/if}
+      {/each}
+    </div>
+  {:else if shelf.layout === "grid"}
+    <div class="grid">{#each shelf.items as item}<Card {item} />{/each}</div>
+  {:else if shelf.layout === "topResult" && top}
+    <div class="top">
+      <div class={["top-main", { artist: top.kind === "artist" }]}>
+        <button aria-label={top.title} onclick={() => top.link && router.browse(top.link.browseId, top.link.params)}>
+          <img src={sized(top.thumbnail, 240)} alt="" />
+        </button>
+        <div>
+          <h3>{top.title}</h3>
+          <p>{#each top.columns as runs}<Runs {runs} />{/each}</p>
+        </div>
+      </div>
+      {#each shelf.items.slice(1) as item}<TrackRow {item} variant="compact" />{/each}
+    </div>
+  {:else}
+    <div class="list {listVariant}">{#each shelf.items as item}<div class="slot"><TrackRow {item} variant={listVariant} /></div>{/each}</div>
+    {#if shelf.more && shelf.title}
+      <button class="pill outlined all" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>Tümünü göster</button>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  section { margin-bottom: 56px; }
+  header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
+  header > div { flex: 1; min-width: 0; }
+  h2 { font-size: var(--shelf-title); font-weight: 700; line-height: 1.2; }
+  .strapline { margin-bottom: 2px; color: #aaa; }
+  .arrow { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--outline); border-radius: 50%; }
+  .arrow:hover:not(:disabled) { background: var(--hover); }
+  .scroller { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .scroller > :global(*) { flex: none; scroll-snap-align: start; }
+  .rows { display: grid; grid-template-rows: repeat(4, 48px); grid-auto-flow: column; grid-auto-columns: calc((100% - 50px) / 3); gap: 16px 25px; }
+  @media (max-width: 1149px) { .rows { grid-auto-columns: calc((100% - 25px) / 1.5); } }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); justify-content: space-between; gap: 32px 24px; }
+  .slot { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+  .list.compact .slot { padding: 8px 0; }
+  .list.table .slot { contain-intrinsic-size: auto 49px; }
+  .list.album .slot { padding-bottom: 8px; contain-intrinsic-size: auto 76px; }
+  .all { margin-top: 16px; }
+  .top { display: grid; gap: 16px; padding-bottom: 16px; border-radius: 8px; background: rgb(255 255 255 / 0.08); }
+  .top > :global(.row) { padding: 0 16px; }
+  .top-main { display: flex; align-items: center; gap: 16px; padding: 24px 16px 16px; border-radius: 8px 8px 0 0; background: rgb(255 255 255 / 0.1); }
+  .top-main img { width: 100px; height: 100px; border-radius: 4px; }
+  .top-main.artist img { border-radius: 50%; }
+  .top-main h3 { margin-bottom: 6px; font-size: 20px; font-weight: 700; }
+  .top-main p { color: var(--text-2); }
+</style>

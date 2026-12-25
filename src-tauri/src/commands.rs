@@ -8,15 +8,16 @@ use tauri::{AppHandle, State};
 use crate::desktop::MediaControls;
 use crate::engine::{self, EngineState};
 use crate::error::Result;
-use crate::model::content::Page;
-use crate::model::{EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot};
+use crate::model::content::{Lyrics, Page, TrackTabs};
+use crate::model::{EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
 use crate::storage::Storage;
 use crate::ytm::{self, Requests};
 
 /// Albüm ve sanatçı sayfaları nadiren değişir; kişisel sayfalar önbelleğe alınmaz.
 const PAGE_LIFETIME: Duration = Duration::from_secs(60 * 60);
 
-/// Motor sayfasının çağırabildiği iki komuttan biri; diğeri `engine_response`.
+// Motor sayfası yalnızca `engine_` ile başlayan komutları çağırabilir.
+
 #[tauri::command]
 pub fn engine_report(
     app: AppHandle,
@@ -118,4 +119,24 @@ pub fn search_history(storage: State<'_, Storage>) -> Result<Vec<String>> {
 #[tauri::command]
 pub fn remove_search(storage: State<'_, Storage>, query: String) -> Result<()> {
     storage.remove_search(&query)
+}
+
+#[tauri::command]
+pub fn engine_queue(app: AppHandle, queue: Queue) -> Result<()> {
+    engine::accept_queue(&app, queue)
+}
+
+#[tauri::command]
+pub fn get_queue(state: State<'_, EngineState>) -> Queue {
+    state.queue()
+}
+
+#[tauri::command]
+pub async fn get_track_tabs(app: AppHandle, video_id: String) -> Result<TrackTabs> {
+    ytm::track_tabs(&app, &video_id).await
+}
+
+#[tauri::command]
+pub async fn get_lyrics(app: AppHandle, browse_id: String) -> Result<Option<Lyrics>> {
+    ytm::lyrics(&app, &browse_id).await
 }

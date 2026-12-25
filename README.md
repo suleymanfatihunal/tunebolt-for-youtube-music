@@ -15,6 +15,6 @@ npm run tauri dev
 
 Testler: `cargo test` (`src-tauri` içinde) ve `npm run check`.
 
-Hata ayıklama derlemesinde arka plan denemesi için `YTM_TEST_HIDDEN`, `YTM_TEST_CONTENT` ve `YTM_TEST_VIDEO=<video kimliği>` ortam değişkenleri kullanılabilir.
+Hata ayıklama derlemesinde arka plan denemesi için `YTM_TEST_HIDDEN`, `YTM_TEST_CONTENT`, `YTM_TEST_VIDEO=<video kimliği>` ve `YTM_TEST_CONTROLS` ortam değişkenleri kullanılabilir.
 
 Günlükler: `%LOCALAPPDATA%\io.github.suleymanfatihunal.ytmdesktop\logs`. Ayrıntı düzeyi `YTM_LOG` ile değişir.

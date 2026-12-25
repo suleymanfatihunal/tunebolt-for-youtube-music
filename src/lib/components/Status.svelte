@@ -1,0 +1,15 @@
+<script lang="ts">
+  let { loading = false, message = null, onRetry }: { loading?: boolean; message?: string | null; onRetry?: () => void } = $props();
+</script>
+
+<div role="status">
+  {#if loading}<span class="spinner" aria-label="Yükleniyor"></span>{/if}
+  {#if message}<p>{message}</p>{/if}
+  {#if onRetry}<button class="pill filled" onclick={onRetry}>Yeniden dene</button>{/if}
+</div>
+
+<style>
+  div { display: grid; place-items: center; gap: 16px; min-height: 160px; padding: 48px 0; color: var(--text-2); font-size: 16px; text-align: center; }
+  .spinner { width: 40px; height: 40px; border: 4px solid var(--outline); border-top-color: var(--text); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+</style>

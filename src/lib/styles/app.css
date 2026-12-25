@@ -1,0 +1,67 @@
+@import "@fontsource-variable/roboto/wght.css";
+
+/* Değerler music.youtube.com'da ölçüldü (25 Aralık 2026, koyu tema). */
+:root {
+  color-scheme: dark;
+  --bg: #030303;
+  --bar: #212121;
+  --surface: #282828;
+  --text: #fff;
+  --text-2: rgb(255 255 255 / 0.7);
+  --text-3: #909090;
+  --divider: rgb(255 255 255 / 0.15);
+  --outline: rgb(255 255 255 / 0.2);
+  --chip: rgb(255 255 255 / 0.1);
+  --hover: rgb(255 255 255 / 0.1);
+  --hover-strong: rgb(255 255 255 / 0.2);
+  --button: #f1f1f1;
+  --button-text: #0f0f0f;
+  --red: #f03;
+  --nav-height: 64px;
+  --guide-width: 240px;
+  --player-height: 72px;
+  --gutter: 54px;
+  --shelf-title: 24px;
+  --card: 180px;
+}
+@media (min-width: 1150px) {
+  :root { --gutter: 98px; --shelf-title: 34px; --card: 145px; }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 400 14px/1.2 "Roboto Variable", Roboto, Arial, sans-serif;
+  user-select: none;
+}
+button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.3; }
+a { color: inherit; text-decoration: none; cursor: pointer; }
+a:hover { text-decoration: underline; }
+img { display: block; object-fit: cover; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: #717171 content-box; }
+
+.icon-button {
+  display: grid; place-items: center; flex: none;
+  width: 40px; height: 40px; border-radius: 50%;
+}
+.icon-button:hover:not(:disabled) { background: var(--hover); }
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 36px; padding: 0 16px; border-radius: 18px; font-weight: 500; white-space: nowrap;
+}
+.pill.filled { background: var(--button); color: var(--button-text); }
+.pill.filled:hover { background: #d9d9d9; }
+.pill.outlined { border: 1px solid var(--outline); }
+.pill.outlined:hover { background: var(--hover); }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

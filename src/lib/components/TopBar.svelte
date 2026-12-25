@@ -1,0 +1,121 @@
+<script lang="ts">
+  import { mdiArrowLeft, mdiClose, mdiHistory, mdiMagnify } from "@mdi/js";
+  import { removeSearch, searchHistory, searchSuggestions, showSignIn } from "../api";
+  import { player } from "../state/player.svelte";
+  import { router } from "../state/router.svelte";
+  import Icon from "./Icon.svelte";
+
+  let { scrolled }: { scrolled: boolean } = $props();
+  let input: HTMLInputElement;
+  let query = $state("");
+  let focused = $state(false);
+  let suggestions = $state.raw<string[]>([]);
+  let history = $state.raw<string[]>([]);
+  let highlighted = $state(-1);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let latest = 0;
+
+  const fromHistory = $derived(!query.trim());
+  const options = $derived(fromHistory ? history : suggestions);
+  const open = $derived(focused && options.length > 0);
+
+  $effect(() => {
+    if (router.route.name === "search") query = router.route.query;
+  });
+
+  export function focus() {
+    input.focus();
+    input.select();
+  }
+
+  async function onFocus() {
+    focused = true;
+    highlighted = -1;
+    history = await searchHistory().catch(() => []);
+  }
+
+  function onInput() {
+    highlighted = -1;
+    clearTimeout(timer);
+    const text = query.trim();
+    const request = ++latest;
+    if (!text) return;
+    timer = setTimeout(async () => {
+      // Öneri isteğe bağlıdır; alınamazsa arama yine çalışır.
+      const found = await searchSuggestions(text).catch(() => []);
+      if (request === latest) suggestions = found;
+    }, 150);
+  }
+
+  function submit(text: string) {
+    const value = text.trim();
+    if (!value) return;
+    latest++;
+    clearTimeout(timer);
+    query = value;
+    input.blur();
+    router.go({ name: "search", query: value, params: null });
+  }
+
+  function onKey(event: KeyboardEvent) {
+    if (event.key === "Enter") submit(options[highlighted] ?? query);
+    else if (event.key === "Escape") input.blur();
+    else if (open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      highlighted = ((highlighted + 1 + step + options.length + 1) % (options.length + 1)) - 1;
+    }
+  }
+
+  async function forget(text: string) {
+    await removeSearch(text).catch(() => {});
+    history = history.filter((entry) => entry !== text);
+  }
+</script>
+
+<header class={{ scrolled }}>
+  <button class="icon-button back" aria-label="Geri" onclick={() => window.history.back()}><Icon path={mdiArrowLeft} /></button>
+  <div class={["box", { open }]}>
+    <Icon path={mdiMagnify} />
+    <input bind:this={input} bind:value={query} type="text" spellcheck="false" autocomplete="off"
+      placeholder="Şarkı, albüm, sanatçı veya podcast arayın" aria-label="Ara" role="combobox" aria-expanded={open} aria-controls="search-options"
+      onfocus={onFocus} onblur={() => (focused = false)} oninput={onInput} onkeydown={onKey} />
+    {#if query}
+      <button class="icon-button" aria-label="Aramayı temizle" onmousedown={(e) => e.preventDefault()}
+        onclick={() => { query = ""; input.focus(); }}><Icon path={mdiClose} /></button>
+    {/if}
+    {#if open}
+      <ul id="search-options" role="listbox">
+        {#each options as option, i (option)}
+          <li role="option" aria-selected={i === highlighted} class={{ highlighted: i === highlighted }}>
+            <button class="option" tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => submit(option)}>
+              <Icon path={fromHistory ? mdiHistory : mdiMagnify} /><span class="ellipsis">{option}</span>
+            </button>
+            {#if fromHistory}
+              <button class="icon-button" tabindex="-1" aria-label="Geçmişten kaldır" onmousedown={(e) => e.preventDefault()}
+                onclick={() => forget(option)}><Icon path={mdiClose} size={20} /></button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
+  {#if player.ready && !player.snapshot.loggedIn}
+    <button class="pill filled" onclick={showSignIn}>Oturum aç</button>
+  {/if}
+</header>
+
+<style>
+  header { position: absolute; z-index: 3; inset: 0 12px auto 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--nav-height); padding: 0 var(--gutter); transition: background 0.2s; }
+  .scrolled { background: var(--bg); box-shadow: 0 1px var(--divider); }
+  .back { position: absolute; left: calc((var(--gutter) - 40px) / 2); }
+  .box { position: relative; display: flex; align-items: center; width: min(480px, 100%); height: 42px; padding-left: 16px; border: 1px solid var(--outline); border-radius: 8px; background: rgb(255 255 255 / 0.15); color: var(--text-2); }
+  .box:focus-within { background: var(--surface); }
+  .box.open { border-radius: 8px 8px 0 0; }
+  input { flex: 1; min-width: 0; height: 100%; padding: 0 16px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; user-select: text; }
+  input::placeholder { color: rgb(255 255 255 / 0.5); }
+  ul { position: absolute; top: 100%; left: -1px; right: -1px; margin: 0; padding: 8px 0; list-style: none; border: 1px solid var(--outline); border-top: 0; border-radius: 0 0 8px 8px; background: var(--surface); }
+  li { display: flex; align-items: center; padding-right: 8px; color: var(--text); }
+  li:hover, .highlighted { background: var(--hover); }
+  .option { display: flex; flex: 1; align-items: center; gap: 16px; min-width: 0; height: 40px; padding: 0 16px; font-size: 16px; text-align: left; }
+</style>

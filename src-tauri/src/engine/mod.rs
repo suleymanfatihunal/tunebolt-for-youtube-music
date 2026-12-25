@@ -1,18 +1,22 @@
-//! Resmi music.youtube.com oynatıcısını barındıran motor penceresi.
+//! Ana pencerenin içindeki motor: resmi music.youtube.com oynatıcısı.
+//!
+//! Kendi arayüzümüz de motor da aynı pencerede ayrı birer web görünümüdür. Motor normalde
+//! pencerenin görünen alanının dışında durur; klip, reklam ve Google oturum sayfası için
+//! arayüzün ayırdığı alana taşınır. Taşımak sayfayı yeniden yüklemez, müzik kesilmez.
 
 #[cfg(debug_assertions)]
 mod check;
 mod health;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use tauri::webview::{NewWindowResponse, PageLoadEvent, PageLoadPayload};
-use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::webview::{NewWindowResponse, PageLoadEvent, PageLoadPayload, WebviewBuilder};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl, WebviewWindow};
 
 use crate::error::{AppError, Result};
 use crate::model::content::LikeStatus;
-use crate::model::{EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
+use crate::model::{Area, EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
 use health::HealthMonitor;
 
 pub const ENGINE_LABEL: &str = "engine";
@@ -21,6 +25,10 @@ pub const ERROR_EVENT: &str = "player://error";
 pub const SNAPSHOT_EVENT: &str = "player://snapshot";
 const HOME_URL: &str = "https://music.youtube.com/";
 const BRIDGE: &str = include_str!("../../bridge/bridge.js");
+/// Ekran dışındaki yer. Gizlemek yerine taşınır: gizli sayfada site kuyruk satırlarını çizmiyor.
+const PARKED: Area = Area { x: -20_000.0, y: 0.0, width: 1100.0, height: 760.0 };
+/// Google'ın çıkış sayfası bu sürede siteye dönmezse motor siteyi kendisi açar.
+const SIGN_OUT_LIMIT: Duration = Duration::from_secs(8);
 
 /// Aynı WebView2 profilini paylaşan bütün pencereler aynı bağımsız değişkenleri kullanmalı.
 /// Zamanlayıcı ve işleyici anahtarları gizliyken yavaşlatmayı, medya özellikleri ise
@@ -41,6 +49,7 @@ struct Inner {
     queue: Queue,
     monitor: HealthMonitor,
     sign_in: SignIn,
+    area: Option<Area>,
     account: Option<bool>,
 }
 
@@ -52,6 +61,7 @@ enum SignIn {
     Idle,
     Requested,
     AtGoogle,
+    SigningOut,
 }
 
 impl EngineState {
@@ -79,14 +89,12 @@ impl EngineState {
     }
 }
 
-pub fn create(app: &AppHandle) -> Result<()> {
+pub fn create(main: &WebviewWindow) -> Result<()> {
     let url: Url = HOME_URL.parse().map_err(|_| AppError::EngineUnavailable)?;
-    let window = WebviewWindowBuilder::new(app, ENGINE_LABEL, WebviewUrl::External(url))
-        .title("YouTube Music")
-        .inner_size(1100.0, 760.0)
-        .visible(false)
+    let builder = WebviewBuilder::new(ENGINE_LABEL, WebviewUrl::External(url))
+        .focused(false)
         .background_color(crate::BACKGROUND)
-        .on_page_load(show_sign_in_page)
+        .on_page_load(on_page_load)
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(BRIDGE)
         .on_navigation(|url| {
@@ -99,58 +107,83 @@ pub fn create(app: &AppHandle) -> Result<()> {
         .on_new_window(|url, _| {
             tracing::info!(host = url.host_str(), "motorun yeni pencere isteği reddedildi");
             NewWindowResponse::Deny
-        })
-        .build()?;
-
-    // Motor penceresini kapatmak müziği durdurmasın: yalnızca gizlenir.
-    let handle = window.clone();
-    window.on_window_event(move |event| {
-        if let WindowEvent::CloseRequested { api, .. } = event {
-            api.prevent_close();
-            if let Err(error) = handle.hide() {
-                tracing::error!(%error, "motor penceresi gizlenemedi");
-            }
-            // Oturum açmaktan vazgeçildiyse çalmayı sağlayan sayfaya dönülür.
-            let state = handle.state::<EngineState>();
-            if std::mem::take(&mut state.lock().sign_in) != SignIn::Idle {
-                navigate_home(&handle);
-            }
-        }
-    });
+        });
+    let bounds = bounds(PARKED);
+    main.as_ref().window().add_child(builder, bounds.position, bounds.size)?;
     Ok(())
 }
 
-/// Google'ın oturum sayfası yüklenince pencere görünür olur; arada boş sayfa gösterilmez.
-fn show_sign_in_page(window: WebviewWindow, payload: PageLoadPayload<'_>) {
-    let at_google = payload.url().host_str().is_some_and(|host| host.starts_with("accounts.google."));
-    if payload.event() != PageLoadEvent::Finished || !at_google {
-        return;
+fn bounds(area: Area) -> Rect {
+    Rect {
+        position: LogicalPosition::new(area.x, area.y).into(),
+        size: LogicalSize::new(area.width, area.height).into(),
     }
-    let state = window.state::<EngineState>();
-    if state.lock().sign_in != SignIn::Requested {
+}
+
+/// Motoru verilen alanda gösterir, `None` ise ekran dışına alır.
+pub fn place(app: &AppHandle, area: Option<Area>) -> Result<()> {
+    if area.is_some_and(|area| !area.is_valid()) {
+        return Err(AppError::InvalidCommand);
+    }
+    let (changed, at_google) = {
+        let state = app.state::<EngineState>();
+        let mut inner = state.lock();
+        (std::mem::replace(&mut inner.area, area) != area, inner.sign_in == SignIn::AtGoogle)
+    };
+    if !changed {
+        return Ok(());
+    }
+    let engine = webview(app)?;
+    if at_google {
+        engine.set_bounds(bounds(area.unwrap_or(PARKED)))?;
+        if area.is_some() {
+            engine.set_focus()?;
+        }
+        return Ok(());
+    }
+    // Önce görünüm değişir; sayfanın kalanı bir an bile görünmez.
+    engine.eval(format!("window.__ytmBridge?.stage({})", area.is_some()))?;
+    engine.set_bounds(bounds(area.unwrap_or(PARKED)))?;
+    // Klavye, ekrandan çekilen oynatıcıda kalmasın.
+    if area.is_none()
+        && engine.window().is_focused()?
+        && let Some(ui) = app.get_webview("main")
+    {
+        ui.set_focus()?;
+    }
+    Ok(())
+}
+
+/// Arayüz, Google'ın oturum sayfası yüklenince ona yer açar; arada boş sayfa gösterilmez.
+fn on_page_load(engine: Webview, payload: PageLoadPayload<'_>) {
+    let at_google = payload.url().host_str().is_some_and(|host| host.starts_with("accounts.google."));
+    let state = engine.state::<EngineState>();
+    if payload.event() != PageLoadEvent::Finished || !at_google || state.lock().sign_in != SignIn::Requested {
         return;
     }
     // Bu sayfadayken ne çalınabilir ne de içerik istenebilir.
-    let snapshot = {
-        let mut inner = state.lock();
-        inner.sign_in = SignIn::AtGoogle;
-        inner.snapshot = PlayerSnapshot::default();
-        inner.snapshot.clone()
-    };
-    let shown = window
-        .emit_to("main", SNAPSHOT_EVENT, &snapshot)
-        .and_then(|()| window.show())
-        .and_then(|()| window.set_focus());
-    if let Err(error) = shown {
+    let snapshot = PlayerSnapshot { signing_in: true, ..PlayerSnapshot::default() };
+    if let Err(error) = leave_site(engine.app_handle(), SignIn::AtGoogle, snapshot) {
         tracing::error!(%error, "oturum sayfası gösterilemedi");
     }
 }
 
-fn navigate_home(window: &WebviewWindow) {
-    let result = HOME_URL.parse().map_err(|_| AppError::EngineUnavailable);
-    if let Err(error) = result.and_then(|url| Ok(window.navigate(url)?)) {
-        tracing::error!(%error, "motor YouTube Music'e dönemedi");
+/// Motor siteden ayrılırken eski çalma durumu arayüzde kalmasın.
+fn leave_site(app: &AppHandle, step: SignIn, snapshot: PlayerSnapshot) -> Result<()> {
+    {
+        let state = app.state::<EngineState>();
+        let mut inner = state.lock();
+        inner.sign_in = step;
+        inner.snapshot = snapshot.clone();
     }
+    app.emit_to("main", SNAPSHOT_EVENT, &snapshot)?;
+    Ok(())
+}
+
+fn navigate_home(app: &AppHandle) -> Result<()> {
+    let url: Url = HOME_URL.parse().map_err(|_| AppError::EngineUnavailable)?;
+    webview(app)?.navigate(url)?;
+    Ok(())
 }
 
 /// Motoru, sitenin kendi oturum açma adresine götürür. Parola yalnızca Google'ın sayfasına yazılır.
@@ -159,14 +192,43 @@ pub fn sign_in(app: &AppHandle) -> Result<()> {
     if !state.snapshot().content_ready {
         return Err(AppError::EngineNotReady);
     }
-    let engine = window(app)?;
-    if state.lock().sign_in == SignIn::AtGoogle {
-        engine.show()?;
-        engine.set_focus()?;
+    state.lock().sign_in = SignIn::Requested;
+    webview(app)?.eval("window.__ytmBridge?.signIn()")?;
+    Ok(())
+}
+
+/// Oturum açmaktan vazgeçildiğinde çalmayı sağlayan sayfaya dönülür.
+pub fn cancel_sign_in(app: &AppHandle) -> Result<()> {
+    if app.state::<EngineState>().lock().sign_in != SignIn::AtGoogle {
         return Ok(());
     }
-    state.lock().sign_in = SignIn::Requested;
-    engine.eval("window.__ytmBridge?.signIn()")?;
+    leave_site(app, SignIn::Idle, PlayerSnapshot::default())?;
+    navigate_home(app)
+}
+
+/// Sitenin kendi çıkış adresini açar; Google oradan siteye geri yönlendirir.
+pub fn sign_out(app: &AppHandle) -> Result<()> {
+    if !app.state::<EngineState>().snapshot().logged_in {
+        return Err(AppError::EngineNotReady);
+    }
+    webview(app)?.eval("window.__ytmBridge?.signOut()")?;
+    leave_site(app, SignIn::SigningOut, PlayerSnapshot::default())?;
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SIGN_OUT_LIMIT).await;
+        {
+            let state = app.state::<EngineState>();
+            let mut inner = state.lock();
+            if inner.sign_in != SignIn::SigningOut {
+                return;
+            }
+            inner.sign_in = SignIn::Idle;
+        }
+        tracing::warn!("çıkış sayfası siteye dönmedi, site yeniden açılıyor");
+        if let Err(error) = navigate_home(&app) {
+            tracing::error!(%error, "motor YouTube Music'e dönemedi");
+        }
+    });
     Ok(())
 }
 
@@ -180,8 +242,8 @@ fn is_allowed_navigation(url: &Url) -> bool {
     url.scheme() == "https" && (within("youtube.com") || within("google.com") || host.starts_with("accounts.google."))
 }
 
-pub fn window(app: &AppHandle) -> Result<WebviewWindow> {
-    app.get_webview_window(ENGINE_LABEL).ok_or(AppError::EngineUnavailable)
+pub fn webview(app: &AppHandle) -> Result<Webview> {
+    app.get_webview(ENGINE_LABEL).ok_or(AppError::EngineUnavailable)
 }
 
 pub fn send(app: &AppHandle, command: &PlayerCommand) -> Result<()> {
@@ -192,14 +254,14 @@ pub fn send(app: &AppHandle, command: &PlayerCommand) -> Result<()> {
         return Err(AppError::EngineNotReady);
     }
     let json = serde_json::to_string(command)?;
-    window(app)?.eval(format!("window.__ytmBridge?.run({json})"))?;
+    webview(app)?.eval(format!("window.__ytmBridge?.run({json})"))?;
     Ok(())
 }
 
 /// Beğeni, sitenin kendi düğmesine basmadan değiştiği için köprüye ayrıca bildirilir.
 pub fn remember_like(app: &AppHandle, video_id: &str, status: LikeStatus) -> Result<()> {
     let json = serde_json::to_string(&(video_id, status))?;
-    window(app)?.eval(format!("window.__ytmBridge?.rememberLike(...{json})"))?;
+    webview(app)?.eval(format!("window.__ytmBridge?.rememberLike(...{json})"))?;
     Ok(())
 }
 
@@ -208,7 +270,7 @@ pub fn request(app: &AppHandle, request: &serde_json::Value) -> Result<()> {
     if !app.state::<EngineState>().snapshot().content_ready {
         return Err(AppError::EngineNotReady);
     }
-    window(app)?.eval(format!("window.__ytmBridge?.request({request})"))?;
+    webview(app)?.eval(format!("window.__ytmBridge?.request({request})"))?;
     Ok(())
 }
 
@@ -223,12 +285,16 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
         tracing::info!(%notice, "köprü");
     }
     let state = app.state::<EngineState>();
+    // Çıkış sürerken ayrılmakta olan sayfadan gelen eski raporlar oturumu açık gösterir.
+    if state.lock().sign_in == SignIn::SigningOut && (report.snapshot.logged_in || !report.snapshot.content_ready) {
+        return Ok(None);
+    }
     let mut returned = false;
     let (changed, became_ready, health) = {
         let mut inner = state.lock();
         let was_ready = inner.snapshot.ready;
         inner.monitor.record(Instant::now(), &report);
-        if inner.sign_in == SignIn::AtGoogle {
+        if matches!(inner.sign_in, SignIn::AtGoogle | SignIn::SigningOut) {
             inner.sign_in = SignIn::Idle;
             returned = true;
         }
@@ -241,10 +307,6 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
     }
     if returned {
         tracing::info!(logged_in = report.snapshot.logged_in, "oturum sayfasından dönüldü");
-        window(app)?.hide()?;
-        if let Some(main) = app.get_webview_window("main") {
-            main.set_focus()?;
-        }
     }
     if health.heartbeats == 1 || health.heartbeats.is_multiple_of(60) {
         tracing::info!(
@@ -255,7 +317,7 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
             playing = report.snapshot.playing,
             position = report.snapshot.position,
             logged_in = report.snapshot.logged_in,
-            visible = window(app)?.is_visible().unwrap_or(false),
+            shown = state.lock().area.is_some(),
             "motor durumu"
         );
     }

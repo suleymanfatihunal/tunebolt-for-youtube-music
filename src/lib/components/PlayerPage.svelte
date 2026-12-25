@@ -7,6 +7,7 @@
   import { player } from "../state/player.svelte";
   import { Reorder } from "../state/reorder.svelte";
   import { ui } from "../state/ui.svelte";
+  import EngineView from "./EngineView.svelte";
   import Icon from "./Icon.svelte";
   import ShelfView from "./ShelfView.svelte";
   import Status from "./Status.svelte";
@@ -25,6 +26,8 @@
   let list = $state<HTMLElement>();
 
   const s = $derived(player.shown);
+  const video = $derived(s.videoShown && !player.pending);
+  const setVideoMode = (on: boolean) => on !== s.videoMode && player.send({ kind: "setVideoMode", video: on });
   const videoId = $derived(s.adPlaying ? null : s.videoId);
 
   async function loadTab(which: Tab, id: string | null) {
@@ -75,8 +78,19 @@
   </div>
 {/snippet}
 
-<div class="page">
-  <div class="main">{#if s.artwork}<img src={sized(s.artwork, 1080)} alt={s.title ?? ""} />{/if}</div>
+<div class={["page", { "with-video": video }]}>
+  <div class="main">
+    {#if s.canSwitch && !s.adPlaying}
+      <div class="versions" role="group" aria-label="Sürüm">
+        <button aria-pressed={!s.videoMode} onclick={() => setVideoMode(false)}>Şarkı</button>
+        <button aria-pressed={s.videoMode} onclick={() => setVideoMode(true)}>Video</button>
+      </div>
+    {/if}
+    <div class="stage">
+      {#if video}<div class="video" style:background-image={s.artwork ? `url("${sized(s.artwork, 640)}")` : null}><EngineView /></div>
+      {:else if s.artwork}<img src={sized(s.artwork, 1080)} alt={s.title ?? ""} />{/if}
+    </div>
+  </div>
   <aside>
     <div class="tabs" role="tablist">
       {#each tabs as [id, label] (id)}<button role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>{/each}
@@ -94,7 +108,7 @@
       {:else if tab === "lyrics"}
         {#if lyrics}<p class="lyrics">{lyrics.text}</p>{#if lyrics.source}<p class="source">{lyrics.source}</p>{/if}
         {:else}<Status message="Bu şarkının sözleri yok" />{/if}
-      {:else if related}<div class="related">{#each related.shelves as shelf}<ShelfView {shelf} />{/each}</div>
+      {:else if related?.shelves.length}<div class="related">{#each related.shelves as shelf}<ShelfView {shelf} />{/each}</div>
       {:else}<Status message="Benzer içerik yok" />{/if}
     </div>
   </aside>
@@ -103,7 +117,13 @@
 <style>
   .page { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 36%, 520px); gap: 48px; padding: calc(var(--nav-height) + 24px) 48px 0; background: var(--bg); animation: rise 0.25s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes rise { from { transform: translateY(100%); } }
-  .main { display: grid; place-items: center; min-height: 0; padding-bottom: 24px; }
+  .main { display: flex; flex-direction: column; align-items: center; gap: 16px; min-height: 0; padding-bottom: 24px; }
+  .versions { display: flex; flex: none; border-radius: 100px; background: rgb(255 255 255 / 0.1); }
+  .versions button { height: 36px; padding: 0 16px; border-radius: 100px; color: var(--text-2); font-weight: 500; }
+  .versions button:hover, .versions [aria-pressed="true"] { background: rgb(255 255 255 / 0.1); }
+  .versions [aria-pressed="true"] { color: var(--text); }
+  .stage { display: grid; place-items: center; flex: 1; width: 100%; min-height: 0; container-type: size; }
+  .video { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000 center / cover; }
   .main img { max-width: 100%; max-height: 100%; min-height: 0; width: 640px; object-fit: contain; border-radius: 4px; }
   aside { display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--divider); }
@@ -127,5 +147,8 @@
   .source { padding: 0 8px 24px; color: var(--text-3); font-size: 12px; }
   .related { --shelf-title: 20px; --card: 140px; padding: 16px 8px; }
   .related :global(.rows) { grid-auto-columns: 90%; }
-  @media (max-width: 860px) { .page { grid-template-columns: 1fr; padding: calc(var(--nav-height) + 16px) 24px 0; } .main { display: none; } }
+  @media (max-width: 860px) { .page { grid-template-columns: 1fr; padding: calc(var(--nav-height) + 16px) 24px 0; } .main { display: none; }
+    .with-video { grid-template-rows: auto minmax(0, 1fr); gap: 16px; }
+    .with-video .main { display: flex; padding: 0; }
+    .with-video .stage { flex: none; height: min(56.25vw, 40vh); } }
 </style>

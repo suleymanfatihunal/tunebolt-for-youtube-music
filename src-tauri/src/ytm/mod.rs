@@ -18,8 +18,9 @@ use crate::engine;
 use crate::error::{AppError, Result};
 pub use library::{create_playlist, delete_playlist, edit_playlist, playlist_options, set_like, set_subscription};
 
-use crate::model::content::{Lyrics, Page, TrackTabs};
+use crate::model::content::{Account, Lyrics, Page, TrackTabs};
 
+const RELATED_PREFIX: &str = "MPTR";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -32,6 +33,8 @@ enum Endpoint {
     Next,
     #[serde(rename = "music/get_search_suggestions")]
     Suggestions,
+    #[serde(rename = "account/account_menu")]
+    Account,
     #[serde(rename = "playlist/get_add_to_playlist")]
     PlaylistOptions,
     #[serde(rename = "like/like")]
@@ -113,7 +116,16 @@ pub async fn page(app: &AppHandle, browse_id: &str, params: Option<&str>) -> Res
     if let Some(params) = params {
         body["params"] = params.into();
     }
-    non_empty(parse::page(&request(app, Endpoint::Browse, body).await?))
+    let response = request(app, Endpoint::Browse, body).await?;
+    let page = parse::page(&response);
+    if page.header.is_some() || !page.shelves.is_empty() {
+        return Ok(page);
+    }
+    // Yalnızca alan adları yazılır; içerik günlüğe girmez.
+    let keys = |value: &Value| value.as_object().map(|map| map.keys().cloned().collect::<Vec<_>>());
+    tracing::warn!(response = ?keys(&response), contents = ?keys(&response["contents"]), "sayfada tanınan içerik yok");
+    // Az bilinen şarkıların "Benzer" sayfası boş gelebiliyor; bu bir hata değildir.
+    if browse_id.starts_with(RELATED_PREFIX) { Ok(page) } else { Err(AppError::UnexpectedContent) }
 }
 
 pub async fn continuation(app: &AppHandle, token: &str) -> Result<Page> {
@@ -138,24 +150,25 @@ pub async fn track_tabs(app: &AppHandle, video_id: &str) -> Result<TrackTabs> {
     Ok(parse::track_tabs(&request(app, Endpoint::Next, body).await?))
 }
 
+pub async fn account(app: &AppHandle) -> Result<Account> {
+    parse::account(&request(app, Endpoint::Account, json!({})).await?).ok_or(AppError::UnexpectedContent)
+}
+
 /// Şarkının sözü yoksa `None` döner.
 pub async fn lyrics(app: &AppHandle, browse_id: &str) -> Result<Option<Lyrics>> {
     Ok(parse::lyrics(&request(app, Endpoint::Browse, json!({ "browseId": browse_id })).await?))
-}
-
-fn non_empty(page: Page) -> Result<Page> {
-    if page.header.is_none() && page.shelves.is_empty() { Err(AppError::UnexpectedContent) } else { Ok(page) }
 }
 
 /// Yalnızca hata ayıklama derlemesi: gerçek yanıtları ayrıştırıp sayıları günlüğe yazar.
 /// Başlıklar gibi kişisel içerik günlüğe girmez.
 #[cfg(debug_assertions)]
 pub async fn self_check(app: &AppHandle) {
-    const PAGES: [(&str, &str); 7] = [
+    const PAGES: [(&str, &str); 8] = [
         ("ana sayfa", "FEmusic_home"),
         ("keşfet", "FEmusic_explore"),
         ("kitaplık", "FEmusic_library_landing"),
         ("beğenilenler", "VLLM"),
+        ("geçmiş", "FEmusic_history"),
         ("sanatçı", "UCeHch28L__s_rBqZAqKa0zA"),
         ("albüm", "MPREb_WINQRepcZuX"),
         ("liste", "VLRDCLAK5uy_kU6iew6hnFmZF_pJzm7eqQlp7puLBF4uA"),

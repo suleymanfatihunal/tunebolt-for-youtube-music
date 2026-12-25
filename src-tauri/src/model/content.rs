@@ -18,6 +18,16 @@ pub enum ItemKind {
     Other,
 }
 
+/// Oturumu açık olan hesap.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub name: String,
+    /// Kanal adı (`@…`) veya e-posta.
+    pub detail: Option<String>,
+    pub photo: Option<String>,
+}
+
 /// Kullanıcının bir şarkı, albüm veya liste için verdiği oy. Albüm ve listede beğeni, kitaplığa kaydetmektir.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]

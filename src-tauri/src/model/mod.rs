@@ -25,6 +25,34 @@ pub struct PlayerSnapshot {
     pub logged_in: bool,
     /// Çalan şarkının oyu; site henüz bildirmediyse boş.
     pub like: Option<LikeStatus>,
+    /// Sitenin oynatıcısında görüntü var: klip ya da reklam.
+    #[serde(default)]
+    pub video_shown: bool,
+    /// Çalan parçanın hem şarkı hem video sürümü var.
+    #[serde(default)]
+    pub can_switch: bool,
+    #[serde(default)]
+    pub video_mode: bool,
+    /// Google'ın oturum sayfası açık; bunu köprü değil çekirdek belirler.
+    #[serde(default)]
+    pub signing_in: bool,
+}
+
+/// Ana pencerede, mantıksal piksel olarak bir alan.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Area {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Area {
+    pub fn is_valid(&self) -> bool {
+        [self.x, self.y, self.width, self.height].iter().all(|value| value.is_finite())
+            && self.width >= 1.0
+            && self.height >= 1.0
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,6 +128,10 @@ pub enum PlayerCommand {
     ToggleShuffle,
     CycleRepeat,
     ToggleMute,
+    /// Aynı parçanın video ya da şarkı sürümüne geçer.
+    SetVideoMode {
+        video: bool,
+    },
     /// Kuyruktaki (sonra otomatik oynatmadaki) sıraya atlar. Kuyruk o sırada değiştiyse `video_id` esas alınır.
     PlayQueueItem {
         index: usize,

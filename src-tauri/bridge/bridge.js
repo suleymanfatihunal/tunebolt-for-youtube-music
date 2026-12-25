@@ -14,6 +14,7 @@
     "search",
     "next",
     "music/get_search_suggestions",
+    "account/account_menu",
     "playlist/get_add_to_playlist",
   ]);
   // Hesabı değiştiren istekler; yalnızca oturum açıkken ve kullanıcının isteğiyle gönderilir.
@@ -50,6 +51,13 @@
     return button?.target?.videoId === videoId ? (button.likeStatus ?? null) : null;
   }
 
+  // Şarkıda kapak, klipte ve reklamda video alanı görünür; hangisi olduğuna site karar verir.
+  function isVideoShown() {
+    const area = document.querySelector("ytmusic-player #song-video");
+    return !!area && !!player()?.getVideoData?.()?.video_id && getComputedStyle(area).display !== "none";
+  }
+  const versionSwitch = () => document.querySelector("ytmusic-av-toggle:not([toggle-disabled])");
+
   function snapshot() {
     const media = video();
     const data = player()?.getVideoData?.();
@@ -71,6 +79,9 @@
       contentReady: isContentReady(),
       loggedIn: isLoggedIn(),
       like: likeOf(data?.video_id),
+      videoShown: isVideoShown(),
+      canSwitch: !!versionSwitch(),
+      videoMode: document.querySelector("ytmusic-player")?.getAttribute("playback-mode") === "OMV_PREFERRED",
     };
   }
 
@@ -266,7 +277,46 @@
     send();
   }
 
+  // Oynatıcı arayüzde gösterilirken sayfanın kalanı gizlenir. Reklamın kendi düğmeleri olduğu gibi kalır.
+  const STAGE = "data-ytm-stage";
+  const stageStyle = new CSSStyleSheet();
+  stageStyle.replaceSync(`
+    html[${STAGE}], html[${STAGE}] body { overflow: hidden !important; background: #000 !important; }
+    html[${STAGE}] body * { visibility: hidden !important; }
+    html[${STAGE}] ytmusic-player-page {
+      inset: 0 !important; width: 100vw !important; height: 100vh !important; margin: 0 !important; padding: 0 !important;
+      transform: none !important; will-change: auto !important; animation: none !important; z-index: 2147483647 !important;
+    }
+    html[${STAGE}] ytmusic-player#player {
+      position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+      max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important;
+      transform: none !important; animation: none !important; visibility: visible !important;
+    }
+    html[${STAGE}] #song-video.ytmusic-player { height: 100% !important; padding: 0 !important; }
+    html[${STAGE}] #song-video.ytmusic-player, html[${STAGE}] #song-video.ytmusic-player * { visibility: inherit !important; }
+    html[${STAGE}] .song-media-controls { display: none !important; }
+  `);
+
+  // Site, çalarken sayfadan ayrılınca "siteden ayrılınsın mı?" diye sorar; önce duraklatılır.
+  const LEAVE_CHECK_MS = 50;
+  const LEAVE_CHECKS = 20;
+  async function leave(url) {
+    clearTimeout(deferredOpen);
+    stopWaiting();
+    player()?.pauseVideo?.();
+    for (let i = 0; i < LEAVE_CHECKS && player()?.getPlayerState?.() === 1; i++) {
+      await new Promise((resolve) => setTimeout(resolve, LEAVE_CHECK_MS));
+    }
+    location.assign(url);
+  }
+
   const commands = {
+    setVideoMode: ({ video }) => {
+      const button = versionSwitch()?.querySelector(video ? ".video-button" : ".song-button");
+      if (!button) throw new Error("bu şarkının diğer sürümü yok");
+      if (player().getPlayerState() === 1) expectPlayback();
+      button.click();
+    },
     addToQueue,
     removeFromQueue: ({ index, videoId }) => dispatch("REMOVE_ITEM", editablePosition(index, videoId)),
     moveInQueue: ({ index, to, videoId }) => {
@@ -336,8 +386,13 @@
       },
       signIn() {
         const url = window.ytcfg?.get?.("SIGNIN_URL") ?? "";
-        if (url.startsWith("https://accounts.google.com/")) location.assign(url);
+        if (url.startsWith("https://accounts.google.com/")) leave(url);
         else report({ snapshot: snapshot(), error: "oturum açma adresi bulunamadı" });
+      },
+      signOut: () => leave("/logout"),
+      stage(shown) {
+        if (!document.adoptedStyleSheets.includes(stageStyle)) document.adoptedStyleSheets.push(stageStyle);
+        document.documentElement.toggleAttribute(STAGE, shown);
       },
       rememberLike(videoId, status) {
         givenLikes.set(videoId, status);

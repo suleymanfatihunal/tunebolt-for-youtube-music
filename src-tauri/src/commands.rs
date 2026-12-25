@@ -8,8 +8,10 @@ use tauri::{AppHandle, State};
 use crate::desktop::MediaControls;
 use crate::engine::{self, EngineState};
 use crate::error::Result;
-use crate::model::content::{LikeStatus, Lyrics, Page, PlayTarget, PlaylistEdit, PlaylistOption, Privacy, TrackTabs};
-use crate::model::{EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
+use crate::model::content::{
+    Account, LikeStatus, Lyrics, Page, PlayTarget, PlaylistEdit, PlaylistOption, Privacy, TrackTabs,
+};
+use crate::model::{Area, EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
 use crate::storage::Storage;
 use crate::ytm::{self, Requests};
 
@@ -54,6 +56,28 @@ pub fn player_command(app: AppHandle, command: PlayerCommand) -> Result<()> {
 #[tauri::command]
 pub async fn sign_in(app: AppHandle) -> Result<()> {
     engine::sign_in(&app)
+}
+
+#[tauri::command]
+pub async fn cancel_sign_in(app: AppHandle) -> Result<()> {
+    engine::cancel_sign_in(&app)
+}
+
+#[tauri::command]
+pub async fn sign_out(app: AppHandle) -> Result<()> {
+    engine::sign_out(&app)
+}
+
+/// Hesap adı ve resmi yalnızca bellekte tutulur; önbelleğe ve günlüğe yazılmaz.
+#[tauri::command]
+pub async fn get_account(app: AppHandle) -> Result<Account> {
+    ytm::account(&app).await
+}
+
+/// Resmi oynatıcıyı arayüzün ayırdığı alana yerleştirir; `None` ekran dışına alır.
+#[tauri::command]
+pub async fn place_engine(app: AppHandle, area: Option<Area>) -> Result<()> {
+    engine::place(&app, area)
 }
 
 #[tauri::command]

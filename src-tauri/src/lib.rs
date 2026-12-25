@@ -8,7 +8,7 @@ mod storage;
 mod ytm;
 
 use tauri::window::Color;
-use tauri::{App, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use desktop::MediaControls;
 use engine::EngineState;
@@ -19,7 +19,16 @@ use storage::Storage;
 const BACKGROUND: Color = Color(3, 3, 3, 255);
 
 pub fn run() -> Result<()> {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Uygulama açıkken yeniden başlatılırsa ikinci bir oynatıcı yerine açık pencere öne gelir.
+    if !is_test() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Err(error) = show_main(app) {
+                tracing::error!(%error, "açık pencere öne getirilemedi");
+            }
+        }));
+    }
+    builder
         .manage(EngineState::default())
         .manage(ytm::Requests::default())
         .invoke_handler(tauri::generate_handler![
@@ -28,6 +37,10 @@ pub fn run() -> Result<()> {
             commands::engine_queue,
             commands::player_command,
             commands::sign_in,
+            commands::cancel_sign_in,
+            commands::sign_out,
+            commands::get_account,
+            commands::place_engine,
             commands::get_snapshot,
             commands::get_health,
             commands::get_page,
@@ -52,6 +65,20 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
+/// Yalnızca hata ayıklama derlemesindeki gizli denemeler.
+fn is_test() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("YTM_TEST_HIDDEN").is_some()
+}
+
+fn show_main(app: &AppHandle) -> Result<()> {
+    if let Some(window) = app.get_window("main") {
+        window.unminimize()?;
+        window.show()?;
+        window.set_focus()?;
+    }
+    Ok(())
+}
+
 fn setup(app: &mut App) -> Result<()> {
     app.manage(logging::init(&app.path().app_log_dir()?)?);
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "uygulama başladı");
@@ -67,11 +94,11 @@ fn setup(app: &mut App) -> Result<()> {
         // Listeler sayfanın kendi sürükle bırak olaylarıyla sıralanır.
         .disable_drag_drop_handler()
         // Arka plan denemeleri kullanıcıyı bölmesin.
-        .visible(!(cfg!(debug_assertions) && std::env::var_os("YTM_TEST_HIDDEN").is_some()))
+        .visible(!is_test())
         .build()?;
     app.manage(MediaControls::new(app.handle(), &main)?);
     // Medya oturumu durum olarak kaydedilmeden motor rapor göndermemeli.
-    engine::create(app.handle())?;
+    engine::create(&main)?;
 
     let handle = app.handle().clone();
     main.on_window_event(move |event| {

@@ -17,6 +17,26 @@ export interface PlayerSnapshot {
   contentReady: boolean;
   loggedIn: boolean;
   like: LikeStatus | null;
+  /** Sitenin oynatıcısında görüntü var: klip ya da reklam. */
+  videoShown: boolean;
+  /** Çalan parçanın hem şarkı hem video sürümü var. */
+  canSwitch: boolean;
+  videoMode: boolean;
+  signingIn: boolean;
+}
+
+export interface Account {
+  name: string;
+  detail: string | null;
+  photo: string | null;
+}
+
+/** Ana pencerede, CSS pikseli olarak bir alan. */
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export type LikeStatus = "LIKE" | "DISLIKE" | "INDIFFERENT";
@@ -49,6 +69,7 @@ export type PlayerCommand =
   | { kind: "play" | "pause" | "next" | "previous" | "toggleShuffle" | "cycleRepeat" | "toggleMute" }
   | { kind: "seek"; seconds: number }
   | { kind: "setVolume"; volume: number }
+  | { kind: "setVideoMode"; video: boolean }
   | { kind: "playQueueItem"; index: number; videoId: string | null }
   | { kind: "removeFromQueue"; index: number; videoId: string | null }
   | { kind: "moveInQueue"; index: number; to: number; videoId: string | null }
@@ -153,6 +174,11 @@ export interface Lyrics {
 
 export const playerCommand = (command: PlayerCommand) => invoke<void>("player_command", { command });
 export const signIn = () => invoke<void>("sign_in");
+export const cancelSignIn = () => invoke<void>("cancel_sign_in");
+export const signOut = () => invoke<void>("sign_out");
+export const getAccount = () => invoke<Account>("get_account");
+/** Resmi oynatıcıyı pencerenin bu alanına yerleştirir, `null` gizler. */
+export const placeEngine = (area: Area | null) => invoke<void>("place_engine", { area });
 export const getSnapshot = () => invoke<PlayerSnapshot>("get_snapshot");
 export const getQueue = () => invoke<Queue>("get_queue");
 

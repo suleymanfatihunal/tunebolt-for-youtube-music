@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { mdiArrowLeft, mdiClose, mdiHistory, mdiMagnify } from "@mdi/js";
+  import { mdiAccountCircle, mdiArrowLeft, mdiClose, mdiHistory, mdiMagnify } from "@mdi/js";
   import { removeSearch, searchHistory, searchSuggestions } from "../api";
+  import { sized } from "../format";
+  import { accountMenu } from "../menus";
   import { player } from "../state/player.svelte";
   import { router } from "../state/router.svelte";
+  import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
 
   let { scrolled }: { scrolled: boolean } = $props();
@@ -22,6 +25,27 @@
   $effect(() => {
     if (router.route.name === "search") query = router.route.query;
   });
+
+  $effect(() => {
+    ui.searching = open;
+  });
+
+  // Google'ın sayfası yüklenene kadar düğme bekler; açılmazsa yeniden denenebilir.
+  const SIGN_IN_WAIT_MS = 10_000;
+  let openingSignIn = $state(false);
+  function signIn() {
+    openingSignIn = true;
+    setTimeout(() => (openingSignIn = false), SIGN_IN_WAIT_MS);
+    player.signIn();
+  }
+  $effect(() => {
+    if (player.snapshot.signingIn || player.error) openingSignIn = false;
+  });
+
+  function openAccountMenu(event: MouseEvent) {
+    const { account } = player;
+    ui.openMenu(event, accountMenu(), account && { title: account.name, detail: account.detail, image: account.photo });
+  }
 
   export function focus() {
     input.focus();
@@ -101,7 +125,11 @@
     {/if}
   </div>
   {#if player.ready && !player.snapshot.loggedIn}
-    <button class="pill filled" onclick={() => player.signIn()}>Oturum aç</button>
+    <button class="pill filled" disabled={openingSignIn} onclick={signIn}>{openingSignIn ? "Açılıyor…" : "Oturum aç"}</button>
+  {:else if player.snapshot.loggedIn}
+    <button class="icon-button account" aria-label="Hesap" aria-haspopup="menu" onclick={openAccountMenu}>
+      {#if player.account?.photo}<img src={sized(player.account.photo, 64)} alt="" />{:else}<Icon path={mdiAccountCircle} size={32} />{/if}
+    </button>
   {/if}
 </header>
 
@@ -114,6 +142,8 @@
   .box.open { border-radius: 8px 8px 0 0; }
   input { flex: 1; min-width: 0; height: 100%; padding: 0 16px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; user-select: text; }
   input::placeholder { color: rgb(255 255 255 / 0.5); }
+  .account { width: 40px; height: 40px; }
+  .account img { width: 32px; height: 32px; border-radius: 50%; }
   ul { position: absolute; top: 100%; left: -1px; right: -1px; margin: 0; padding: 8px 0; list-style: none; border: 1px solid var(--outline); border-top: 0; border-radius: 0 0 8px 8px; background: var(--surface); }
   li { display: flex; align-items: center; padding-right: 8px; color: var(--text); }
   li:hover, .highlighted { background: var(--hover); }

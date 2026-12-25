@@ -30,6 +30,30 @@ pub struct PageLink {
     pub params: Option<String>,
 }
 
+/// Çalınacak şey: bir şarkı, bir liste veya ikisi. `params` karışık çalma gibi seçenekleri taşır.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayTarget {
+    pub video_id: Option<String>,
+    pub playlist_id: Option<String>,
+    pub params: Option<String>,
+}
+
+/// Oynatıcı sayfasındaki sekmelerin sayfa kimlikleri.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackTabs {
+    pub lyrics: Option<String>,
+    pub related: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lyrics {
+    pub text: String,
+    pub source: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
@@ -52,6 +76,7 @@ pub enum ShelfLayout {
     #[default]
     List,
     Carousel,
+    RowCarousel,
     Grid,
     TopResult,
 }
@@ -76,6 +101,9 @@ pub struct PageHeader {
     pub second_subtitle: Vec<TextRun>,
     pub description: Option<String>,
     pub thumbnail: Option<String>,
+    pub play: Option<PlayTarget>,
+    pub shuffle: Option<PlayTarget>,
+    pub radio: Option<PlayTarget>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

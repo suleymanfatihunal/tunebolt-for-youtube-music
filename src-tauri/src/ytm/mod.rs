@@ -15,7 +15,7 @@ use tokio::sync::oneshot;
 
 use crate::engine;
 use crate::error::{AppError, Result};
-use crate::model::content::Page;
+use crate::model::content::{Lyrics, Page, TrackTabs};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -25,6 +25,8 @@ enum Endpoint {
     Browse,
     #[serde(rename = "search")]
     Search,
+    #[serde(rename = "next")]
+    Next,
     #[serde(rename = "music/get_search_suggestions")]
     Suggestions,
 }
@@ -108,6 +110,16 @@ pub async fn search(app: &AppHandle, query: &str, params: Option<&str>) -> Resul
 
 pub async fn suggestions(app: &AppHandle, input: &str) -> Result<Vec<String>> {
     Ok(parse::suggestions(&request(app, Endpoint::Suggestions, json!({ "input": input })).await?))
+}
+
+pub async fn track_tabs(app: &AppHandle, video_id: &str) -> Result<TrackTabs> {
+    let body = json!({ "videoId": video_id, "isAudioOnly": true });
+    Ok(parse::track_tabs(&request(app, Endpoint::Next, body).await?))
+}
+
+/// Şarkının sözü yoksa `None` döner.
+pub async fn lyrics(app: &AppHandle, browse_id: &str) -> Result<Option<Lyrics>> {
+    Ok(parse::lyrics(&request(app, Endpoint::Browse, json!({ "browseId": browse_id })).await?))
 }
 
 fn non_empty(page: Page) -> Result<Page> {

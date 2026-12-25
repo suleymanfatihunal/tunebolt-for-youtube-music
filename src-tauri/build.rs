@@ -1,14 +1,18 @@
 fn main() {
     // Uygulama komutları burada listelenir ki uzak kaynak (motor) yalnızca
-    // `engine_report` iznini alabilsin.
+    // `engine_` ile başlayanların iznini alabilsin.
     let commands = tauri_build::AppManifest::new().commands(&[
         "engine_report",
         "engine_response",
+        "engine_queue",
         "player_command",
         "set_engine_visible",
         "get_snapshot",
         "get_health",
         "get_page",
+        "get_queue",
+        "get_track_tabs",
+        "get_lyrics",
         "get_continuation",
         "search",
         "search_suggestions",

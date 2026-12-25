@@ -1,5 +1,7 @@
 //! Resmi music.youtube.com oynatıcısını barındıran motor penceresi.
 
+#[cfg(debug_assertions)]
+mod check;
 mod health;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -9,10 +11,11 @@ use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::error::{AppError, Result};
-use crate::model::{EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot};
+use crate::model::{EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
 use health::HealthMonitor;
 
 pub const ENGINE_LABEL: &str = "engine";
+pub const QUEUE_EVENT: &str = "player://queue";
 pub const SNAPSHOT_EVENT: &str = "player://snapshot";
 const HOME_URL: &str = "https://music.youtube.com/";
 const BRIDGE: &str = include_str!("../../bridge/bridge.js");
@@ -33,6 +36,7 @@ pub struct EngineState {
 #[derive(Default)]
 struct Inner {
     snapshot: PlayerSnapshot,
+    queue: Queue,
     monitor: HealthMonitor,
 }
 
@@ -43,6 +47,10 @@ impl EngineState {
 
     pub fn snapshot(&self) -> PlayerSnapshot {
         self.lock().snapshot.clone()
+    }
+
+    pub fn queue(&self) -> Queue {
+        self.lock().queue.clone()
     }
 
     pub fn health(&self) -> EngineHealth {
@@ -147,7 +155,7 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
         );
     }
     #[cfg(debug_assertions)]
-    run_debug_checks(app, health.ready);
+    check::run_once(app, health.ready);
     if !changed {
         return Ok(None);
     }
@@ -155,24 +163,10 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
     Ok(Some(report.snapshot))
 }
 
-/// Yalnızca hata ayıklama derlemesi, motor hazır olunca bir kez çalışır.
-/// `YTM_TEST_VIDEO`: verilen şarkıyı kısık sesle açar. `YTM_TEST_CONTENT`: içerik isteklerini dener.
-#[cfg(debug_assertions)]
-fn run_debug_checks(app: &AppHandle, ready: bool) {
-    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if !ready || DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    if std::env::var_os("YTM_TEST_CONTENT").is_some() {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move { crate::ytm::self_check(&app).await });
-    }
-    let Ok(video_id) = std::env::var("YTM_TEST_VIDEO") else { return };
-    for command in [PlayerCommand::SetVolume { volume: 10 }, PlayerCommand::Open { video_id }] {
-        if let Err(error) = send(app, &command) {
-            tracing::error!(%error, "deneme şarkısı açılamadı");
-        }
-    }
+pub fn accept_queue(app: &AppHandle, queue: Queue) -> Result<()> {
+    app.emit_to("main", QUEUE_EVENT, &queue)?;
+    app.state::<EngineState>().lock().queue = queue;
+    Ok(())
 }
 
 #[cfg(test)]

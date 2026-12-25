@@ -1,69 +1,82 @@
 <script lang="ts">
+  import { mdiClose } from "@mdi/js";
   import { onMount } from "svelte";
-  import {
-    getHealth, getSnapshot, onSnapshot, playerCommand, setEngineVisible,
-    type EngineHealth, type PlayerCommand, type PlayerSnapshot,
-  } from "./lib/api";
+  import Icon from "./lib/components/Icon.svelte";
+  import PageView from "./lib/components/PageView.svelte";
+  import PlayerBar from "./lib/components/PlayerBar.svelte";
+  import PlayerPage from "./lib/components/PlayerPage.svelte";
+  import SideNav from "./lib/components/SideNav.svelte";
+  import TopBar from "./lib/components/TopBar.svelte";
+  import { forgetAll } from "./lib/state/pages";
+  import { player } from "./lib/state/player.svelte";
+  import { hashOf, router } from "./lib/state/router.svelte";
 
-  // Aşama 2a deneme ekranı. Aşama 3'te gerçek arayüzle değiştirilecek.
-  let snapshot = $state<PlayerSnapshot | null>(null);
-  let health = $state<EngineHealth | null>(null);
-  let videoId = $state("OW666AK0_YA");
-  let error = $state<string | null>(null);
-
-  async function run(action: () => Promise<void>) {
-    try {
-      error = null;
-      await action();
-    } catch (e) {
-      error = String(e);
-    }
-  }
-  const send = (command: PlayerCommand) => run(() => playerCommand(command));
-  const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const NARROW = 936;
+  let width = $state(window.innerWidth);
+  let collapsedByUser = $state(localStorage.getItem("menuCollapsed") === "1");
+  let scrolled = $state(false);
+  let online = $state(navigator.onLine);
+  let topBar: TopBar;
+  let session = $state(0);
+  let loggedIn: boolean | null = null;
+  const collapsed = $derived(collapsedByUser || width < NARROW);
 
   onMount(() => {
-    const unlisten = onSnapshot((s) => (snapshot = s));
-    getSnapshot().then((s) => (snapshot ??= s), (e) => (error = String(e)));
-    const timer = setInterval(() => getHealth().then((h) => (health = h), (e) => (error = String(e))), 1000);
-    return () => {
-      clearInterval(timer);
-      unlisten.then((stop) => stop());
-    };
+    player.start().catch((error) => (player.error = String(error)));
   });
+
+  // Hesap değişince eski hesabın sayfaları atılır ve açık sayfa yeniden yüklenir.
+  $effect(() => {
+    if (!player.ready) return;
+    const now = player.snapshot.loggedIn;
+    if (loggedIn !== null && loggedIn !== now) {
+      forgetAll();
+      session += 1;
+    }
+    loggedIn = now;
+  });
+
+  function toggleMenu() {
+    collapsedByUser = !collapsedByUser;
+    localStorage.setItem("menuCollapsed", collapsedByUser ? "1" : "0");
+  }
+
+  function onKey(event: KeyboardEvent) {
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea") || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key === "/") {
+      event.preventDefault();
+      topBar.focus();
+    } else if (event.key === " " && player.active && !target.closest("button, a")) {
+      event.preventDefault();
+      player.toggle();
+    } else if (event.key === "Escape") router.playerOpen = false;
+  }
 </script>
 
-<main>
-  <h1>Motor denemesi</h1>
-  <p>
-    Motor: {health?.ready ? "hazır" : "yükleniyor"} · Oturum: {snapshot?.loggedIn ? "açık" : "kapalı"}
-    · Sinyal: {health?.heartbeats ?? 0} · En uzun boşluk: {health?.longestGapMs ?? 0} ms · Takılma: {health?.stalledMs ?? 0} ms
-  </p>
-  <section>
-    <button onclick={() => run(() => setEngineVisible(true))}>Motoru göster (oturum aç)</button>
-    <button onclick={() => run(() => setEngineVisible(false))}>Motoru gizle</button>
-  </section>
-  <section>
-    <input bind:value={videoId} aria-label="Video kimliği" />
-    <button disabled={!health?.ready} onclick={() => send({ kind: "open", videoId })}>Aç ve çal</button>
-  </section>
-  {#if snapshot?.videoId}
-    <h2>{snapshot.adPlaying ? "Reklam" : snapshot.title}</h2>
-    <p>{snapshot.artist} · {time(snapshot.position)} / {time(snapshot.duration)}</p>
-    <section>
-      <button onclick={() => send({ kind: "previous" })}>Önceki</button>
-      <button onclick={() => send({ kind: snapshot?.playing ? "pause" : "play" })}>{snapshot.playing ? "Duraklat" : "Çal"}</button>
-      <button onclick={() => send({ kind: "next" })}>Sonraki</button>
-      <input type="range" min="0" max="100" value={snapshot.volume} aria-label="Ses"
-        onchange={(e) => send({ kind: "setVolume", volume: Number(e.currentTarget.value) })} />
-    </section>
-  {/if}
-  {#if error}<p role="alert">{error}</p>{/if}
-</main>
+<svelte:window bind:innerWidth={width} bind:online onkeydown={onKey} />
+
+<div class="app">
+  <div class="upper">
+    <SideNav {collapsed} onToggle={toggleMenu} />
+    <main>
+      <TopBar bind:this={topBar} scrolled={scrolled || router.playerOpen} />
+      {#key `${session}${hashOf(router.route)}`}<PageView route={router.route} onScroll={(value) => (scrolled = value)} />{/key}
+      {#if router.playerOpen && player.active}<PlayerPage />{/if}
+      {#if !online || player.error}
+        <div class="notice" role="alert">
+          <span>{online ? player.error : "İnternet bağlantısı yok. Bağlantı gelince devam edebilirsin."}</span>
+          {#if online}<button class="icon-button" aria-label="Kapat" onclick={() => (player.error = null)}><Icon path={mdiClose} size={20} /></button>{/if}
+        </div>
+      {/if}
+    </main>
+  </div>
+  {#if player.active}<PlayerBar />{/if}
+</div>
 
 <style>
-  :global(body) { margin: 0; background: #030303; color: #fff; font: 14px Roboto, Arial, sans-serif; }
-  main { padding: 24px; }
-  section { display: flex; gap: 8px; margin: 12px 0; }
-  p { color: rgb(255 255 255 / 0.7); }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .upper { display: flex; flex: 1; min-height: 0; }
+  main { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+  .notice { position: absolute; z-index: 6; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px; border-radius: 4px; background: #f1f1f1; color: #0f0f0f; }
 </style>

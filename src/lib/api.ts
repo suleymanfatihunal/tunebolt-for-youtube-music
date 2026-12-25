@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-/** `src-tauri/src/model/mod.rs` içindeki PlayerSnapshot ile aynı olmalı. */
+// Bu türler `src-tauri/src/model` ile aynı olmalı.
 export interface PlayerSnapshot {
   videoId: string | null;
   title: string | null;
@@ -12,30 +12,124 @@ export interface PlayerSnapshot {
   position: number;
   duration: number;
   volume: number;
+  muted: boolean;
   loggedIn: boolean;
 }
 
-export interface EngineHealth {
-  ready: boolean;
-  heartbeats: number;
-  /** İki yaşam sinyali arasındaki en uzun süre (ms). */
-  longestGapMs: number;
-  /** Çalması gerekirken konumun ilerlemediği toplam süre (ms). */
-  stalledMs: number;
+export interface QueueItem {
+  videoId: string | null;
+  title: string;
+  artist: string;
+  thumbnail: string | null;
+  duration: string | null;
+}
+
+export interface Queue {
+  items: QueueItem[];
+  automix: QueueItem[];
+  selected: number | null;
+  repeat: "NONE" | "ALL" | "ONE";
+  shuffle: boolean;
+}
+
+export interface PlayTarget {
+  videoId?: string | null;
+  playlistId?: string | null;
+  params?: string | null;
 }
 
 export type PlayerCommand =
-  | { kind: "play" }
-  | { kind: "pause" }
-  | { kind: "next" }
-  | { kind: "previous" }
+  | { kind: "play" | "pause" | "next" | "previous" | "toggleShuffle" | "cycleRepeat" | "toggleMute" }
   | { kind: "seek"; seconds: number }
   | { kind: "setVolume"; volume: number }
-  | { kind: "open"; videoId: string };
+  | { kind: "playQueueItem"; index: number }
+  | ({ kind: "open" } & PlayTarget);
+
+export type ItemKind = "track" | "album" | "artist" | "playlist" | "podcast" | "other";
+
+export interface TextRun {
+  text: string;
+  browseId?: string;
+}
+
+export interface PageLink {
+  browseId: string;
+  params: string | null;
+}
+
+export interface Item {
+  kind: ItemKind;
+  title: string;
+  columns: TextRun[][];
+  thumbnail: string | null;
+  videoId: string | null;
+  playlistId: string | null;
+  link: PageLink | null;
+  duration: string | null;
+  index: string | null;
+  explicit: boolean;
+}
+
+export interface Shelf {
+  layout: "list" | "carousel" | "rowCarousel" | "grid" | "topResult";
+  title: string | null;
+  strapline: string | null;
+  more: PageLink | null;
+  items: Item[];
+}
+
+export interface PageHeader {
+  kind: ItemKind;
+  title: string;
+  strapline: TextRun[];
+  subtitle: TextRun[];
+  secondSubtitle: TextRun[];
+  description: string | null;
+  thumbnail: string | null;
+  play: PlayTarget | null;
+  shuffle: PlayTarget | null;
+  radio: PlayTarget | null;
+}
+
+export interface Chip {
+  label: string;
+  selected: boolean;
+  params: string;
+}
+
+export interface Page {
+  header: PageHeader | null;
+  chips: Chip[];
+  shelves: Shelf[];
+  continuation: string | null;
+}
+
+export interface TrackTabs {
+  lyrics: string | null;
+  related: string | null;
+}
+
+export interface Lyrics {
+  text: string;
+  source: string | null;
+}
 
 export const playerCommand = (command: PlayerCommand) => invoke<void>("player_command", { command });
-export const setEngineVisible = (visible: boolean) => invoke<void>("set_engine_visible", { visible });
+export const showSignIn = () => invoke<void>("set_engine_visible", { visible: true });
 export const getSnapshot = () => invoke<PlayerSnapshot>("get_snapshot");
-export const getHealth = () => invoke<EngineHealth>("get_health");
-export const onSnapshot = (handler: (s: PlayerSnapshot) => void): Promise<UnlistenFn> =>
-  listen<PlayerSnapshot>("player://snapshot", (e) => handler(e.payload));
+export const getQueue = () => invoke<Queue>("get_queue");
+export const isEngineReady = async () => (await invoke<{ ready: boolean }>("get_health")).ready;
+
+export const getPage = (browseId: string, params: string | null = null) => invoke<Page>("get_page", { browseId, params });
+export const getContinuation = (token: string) => invoke<Page>("get_continuation", { token });
+export const search = (query: string, params: string | null = null) => invoke<Page>("search", { query, params });
+export const searchSuggestions = (input: string) => invoke<string[]>("search_suggestions", { input });
+export const searchHistory = () => invoke<string[]>("search_history");
+export const removeSearch = (query: string) => invoke<void>("remove_search", { query });
+export const getTrackTabs = (videoId: string) => invoke<TrackTabs>("get_track_tabs", { videoId });
+export const getLyrics = (browseId: string) => invoke<Lyrics | null>("get_lyrics", { browseId });
+
+export const onSnapshot = (handler: (snapshot: PlayerSnapshot) => void): Promise<UnlistenFn> =>
+  listen<PlayerSnapshot>("player://snapshot", (event) => handler(event.payload));
+export const onQueue = (handler: (queue: Queue) => void): Promise<UnlistenFn> =>
+  listen<Queue>("player://queue", (event) => handler(event.payload));

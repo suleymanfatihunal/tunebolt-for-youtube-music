@@ -1,0 +1,116 @@
+<script lang="ts">
+  import { mdiPlay, mdiVolumeHigh } from "@mdi/js";
+  import { tick, untrack } from "svelte";
+  import { getLyrics, getPage, getTrackTabs, type Lyrics, type Page, type QueueItem } from "../api";
+  import { sized } from "../format";
+  import { player } from "../state/player.svelte";
+  import Icon from "./Icon.svelte";
+  import ShelfView from "./ShelfView.svelte";
+  import Status from "./Status.svelte";
+
+  type Tab = "queue" | "lyrics" | "related";
+  const tabs: [Tab, string][] = [["queue", "SIRADAKİ"], ["lyrics", "ŞARKI SÖZLERİ"], ["related", "BENZER"]];
+  let tab = $state<Tab>("queue");
+  let lyrics = $state.raw<Lyrics | null>(null);
+  let related = $state.raw<Page | null>(null);
+  let loading = $state(false);
+  let error = $state<string | null>(null);
+  let request = 0;
+  let list = $state<HTMLElement>();
+
+  const s = $derived(player.snapshot);
+  const videoId = $derived(s.adPlaying ? null : s.videoId);
+
+  async function loadTab(which: Tab, id: string | null) {
+    const current = ++request;
+    lyrics = null;
+    related = null;
+    error = null;
+    loading = which !== "queue" && !!id;
+    if (which === "queue" || !id) return;
+    try {
+      const pages = await getTrackTabs(id);
+      if (current !== request) return;
+      if (which === "lyrics" && pages.lyrics) {
+        const found = await getLyrics(pages.lyrics);
+        if (current === request) lyrics = found;
+      } else if (which === "related" && pages.related) {
+        const found = await getPage(pages.related);
+        if (current === request) related = found;
+      }
+    } catch (cause) {
+      if (current === request) error = String(cause);
+    } finally {
+      if (current === request) loading = false;
+    }
+  }
+
+  $effect(() => {
+    const [which, id] = [tab, videoId];
+    untrack(() => loadTab(which, id));
+  });
+
+  $effect(() => {
+    void player.queue.selected;
+    if (tab === "queue") tick().then(() => list?.querySelector(".selected")?.scrollIntoView({ block: "nearest" }));
+  });
+</script>
+
+{#snippet row(item: QueueItem, index: number, selected: boolean)}
+  <button class={["queue-row", { selected }]} aria-current={selected} onclick={() => (selected ? player.toggle() : player.send({ kind: "playQueueItem", index }))}>
+    <span class="thumb"><img src={sized(item.thumbnail, 64)} alt="" loading="lazy" /><i><Icon path={selected && s.playing ? mdiVolumeHigh : mdiPlay} size={20} /></i></span>
+    <span class="text"><b class="ellipsis">{item.title}</b><span class="ellipsis">{item.artist}</span></span>
+    <span class="duration">{item.duration ?? ""}</span>
+  </button>
+{/snippet}
+
+<div class="page">
+  <div class="main">{#if s.artwork}<img src={sized(s.artwork, 1080)} alt={s.title ?? ""} />{/if}</div>
+  <aside>
+    <div class="tabs" role="tablist">
+      {#each tabs as [id, label] (id)}<button role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>{/each}
+    </div>
+    <div class="panel" role="tabpanel" bind:this={list}>
+      {#if tab === "queue"}
+        {#each player.queue.items as item, i}{@render row(item, i, i === player.queue.selected)}{:else}<Status message="Sırada şarkı yok" />{/each}
+        {#if player.queue.automix.length}
+          <h2>Otomatik oynatma</h2>
+          {#each player.queue.automix as item, i}{@render row(item, player.queue.items.length + i, false)}{/each}
+        {/if}
+      {:else if loading}<Status loading />
+      {:else if error}<Status message={error} onRetry={() => loadTab(tab, videoId)} />
+      {:else if tab === "lyrics"}
+        {#if lyrics}<p class="lyrics">{lyrics.text}</p>{#if lyrics.source}<p class="source">{lyrics.source}</p>{/if}
+        {:else}<Status message="Bu şarkının sözleri yok" />{/if}
+      {:else if related}<div class="related">{#each related.shelves as shelf}<ShelfView {shelf} />{/each}</div>
+      {:else}<Status message="Benzer içerik yok" />{/if}
+    </div>
+  </aside>
+</div>
+
+<style>
+  .page { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 36%, 520px); gap: 48px; padding: calc(var(--nav-height) + 24px) 48px 0; background: var(--bg); animation: rise 0.25s cubic-bezier(0.2, 0, 0, 1); }
+  @keyframes rise { from { transform: translateY(100%); } }
+  .main { display: grid; place-items: center; min-height: 0; padding-bottom: 24px; }
+  .main img { max-width: 100%; max-height: 100%; min-height: 0; width: 640px; object-fit: contain; border-radius: 4px; }
+  aside { display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--divider); }
+  .tabs button { flex: 1; height: 48px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--text-2); font-weight: 500; white-space: nowrap; }
+  .tabs [aria-selected="true"] { border-color: var(--text); color: var(--text); }
+  .panel { flex: 1; min-height: 0; padding: 8px 0; overflow: hidden auto; }
+  .queue-row { display: flex; align-items: center; gap: 16px; width: 100%; height: 57px; padding: 0 8px; border-bottom: 1px solid rgb(255 255 255 / 0.1); text-align: left; content-visibility: auto; contain-intrinsic-size: auto 57px; }
+  .queue-row:hover, .queue-row.selected { background: var(--hover); }
+  .thumb { position: relative; flex: none; width: 32px; height: 32px; }
+  .thumb img { width: 100%; height: 100%; }
+  i { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); opacity: 0; }
+  .queue-row:hover i, .selected i { opacity: 1; }
+  .text { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--text-2); }
+  b { color: var(--text); font-weight: 500; }
+  .duration { color: var(--text-2); }
+  h2 { padding: 24px 8px 12px; font-size: 14px; font-weight: 500; color: var(--text-2); }
+  .lyrics { padding: 16px 8px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; user-select: text; }
+  .source { padding: 0 8px 24px; color: var(--text-3); font-size: 12px; }
+  .related { --shelf-title: 20px; --card: 140px; padding: 16px 8px; }
+  .related :global(.rows) { grid-auto-columns: 90%; }
+  @media (max-width: 860px) { .page { grid-template-columns: 1fr; padding: calc(var(--nav-height) + 16px) 24px 0; } .main { display: none; } }
+</style>

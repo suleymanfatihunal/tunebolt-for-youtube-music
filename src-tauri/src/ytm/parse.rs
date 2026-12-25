@@ -3,7 +3,9 @@
 
 use serde_json::Value;
 
-use crate::model::content::{Chip, Item, ItemKind, Page, PageHeader, PageLink, Shelf, ShelfLayout, TextRun};
+use crate::model::content::{
+    Chip, Item, ItemKind, Lyrics, Page, PageHeader, PageLink, PlayTarget, Shelf, ShelfLayout, TextRun, TrackTabs,
+};
 
 pub fn page(response: &Value) -> Page {
     let mut page = Page::default();
@@ -17,6 +19,7 @@ pub fn page(response: &Value) -> Page {
     for tab in tab_lists.into_iter().flat_map(array) {
         add_section_list(&mut page, &tab["tabRenderer"]["content"]["sectionListRenderer"]);
     }
+    add_section_list(&mut page, &contents["sectionListRenderer"]);
     add_section_list(&mut page, &two_column["secondaryContents"]["sectionListRenderer"]);
     add_section_list(&mut page, &response["continuationContents"]["sectionListContinuation"]);
     for action in array(&response["onResponseReceivedActions"]) {
@@ -38,6 +41,25 @@ pub fn suggestions(response: &Value) -> Vec<String> {
         .flat_map(|section| array(&section["searchSuggestionsSectionRenderer"]["contents"]))
         .filter_map(|entry| plain_text(&entry["searchSuggestionRenderer"]["suggestion"]))
         .collect()
+}
+
+pub fn track_tabs(response: &Value) -> TrackTabs {
+    let tabs = &response["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]["watchNextTabbedResultsRenderer"]
+        ["tabs"];
+    // Sekme adları dile göre değişir, sayfa kimliğinin öneki değişmez.
+    let with_prefix = |prefix: &str| {
+        array(tabs)
+            .filter_map(|tab| page_link(&tab["tabRenderer"]["endpoint"]))
+            .map(|link| link.browse_id)
+            .find(|id| id.starts_with(prefix))
+    };
+    TrackTabs { lyrics: with_prefix("MPLY"), related: with_prefix("MPTR") }
+}
+
+pub fn lyrics(response: &Value) -> Option<Lyrics> {
+    let shelf = array(&response["contents"]["sectionListRenderer"]["contents"])
+        .find_map(|section| section.get("musicDescriptionShelfRenderer"))?;
+    Some(Lyrics { text: plain_text(&shelf["description"])?, source: plain_text(&shelf["footer"]) })
 }
 
 fn add_section_list(page: &mut Page, list: &Value) {
@@ -120,6 +142,9 @@ fn shelf(section: &Value) -> Option<Shelf> {
     if items.is_empty() {
         return None;
     }
+    // Hızlı seçimler gibi raflar kart yerine dörderli satır sütunları taşır.
+    let has_rows = body["contents"][0].get("musicResponsiveListItemRenderer").is_some();
+    let layout = if layout == ShelfLayout::Carousel && has_rows { ShelfLayout::RowCarousel } else { layout };
     let header = first(
         &body["header"],
         &[
@@ -207,8 +232,25 @@ fn header(value: &Value) -> Option<PageHeader> {
     let listeners = runs(&body["monthlyListenerCount"]);
     let description = &body["description"];
     let nested = &description["musicDescriptionShelfRenderer"]["description"];
+    let buttons = || array(&body["buttons"]);
+    let menu_targets = buttons().flat_map(|button| array(&button["menuRenderer"]["items"])).filter_map(|entry| {
+        let entry = &entry["menuNavigationItemRenderer"];
+        Some((entry["icon"]["iconType"].as_str()?, play_target(&entry["navigationEndpoint"])?))
+    });
+    let mut shuffle = play_target(&body["playButton"]["buttonRenderer"]["navigationEndpoint"]);
+    let mut radio = play_target(&body["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]);
+    for (icon, target) in menu_targets {
+        match icon {
+            "MUSIC_SHUFFLE" => shuffle = shuffle.or(Some(target)),
+            "MIX" => radio = radio.or(Some(target)),
+            _ => {}
+        }
+    }
     Some(PageHeader {
         kind,
+        play: buttons().find_map(|button| play_target(&button["musicPlayButtonRenderer"]["playNavigationEndpoint"])),
+        shuffle,
+        radio,
         title: plain_text(&body["title"])?,
         strapline: runs(&body["straplineTextOne"]),
         subtitle: if listeners.is_empty() { runs(&body["subtitle"]) } else { listeners },
@@ -216,6 +258,16 @@ fn header(value: &Value) -> Option<PageHeader> {
         description: plain_text(if nested.is_object() { nested } else { description }),
         thumbnail: thumbnail(&body["thumbnail"]).or_else(|| thumbnail(&body["foregroundThumbnail"])),
     })
+}
+
+fn play_target(endpoint: &Value) -> Option<PlayTarget> {
+    let watch = first(endpoint, &["watchEndpoint", "watchPlaylistEndpoint"]);
+    let target = PlayTarget {
+        video_id: string(&watch["videoId"]),
+        playlist_id: string(&watch["playlistId"]),
+        params: string(&watch["params"]),
+    };
+    (target.video_id.is_some() || target.playlist_id.is_some()).then_some(target)
 }
 
 fn play_endpoint(overlay: &Value) -> &Value {
@@ -375,6 +427,42 @@ mod tests {
     fn parses_suggestions() {
         let found = suggestions(&fixture(include_str!("../../../tests/fixtures/suggestions.json")));
         assert_eq!(found, ["mabel matiz", "mabel matiz ha leylim"]);
+    }
+
+    #[test]
+    fn parses_header_buttons() {
+        let header = header(&serde_json::json!({ "musicResponsiveHeaderRenderer": {
+            "title": { "runs": [{ "text": "Maya" }] },
+            "buttons": [
+                { "toggleButtonRenderer": {} },
+                { "musicPlayButtonRenderer": { "playNavigationEndpoint": { "watchPlaylistEndpoint": { "playlistId": "OLAK" } } } },
+                { "menuRenderer": { "items": [{ "menuNavigationItemRenderer": {
+                    "icon": { "iconType": "MUSIC_SHUFFLE" },
+                    "navigationEndpoint": { "watchPlaylistEndpoint": { "playlistId": "OLAK", "params": "SHUFFLE" } }
+                } }] } }
+            ]
+        } }))
+        .unwrap_or_default();
+        assert_eq!(header.play.and_then(|target| target.playlist_id).as_deref(), Some("OLAK"));
+        assert_eq!(header.shuffle.and_then(|target| target.params).as_deref(), Some("SHUFFLE"));
+        assert_eq!(header.radio, None);
+    }
+
+    #[test]
+    fn parses_track_tabs_and_lyrics() {
+        let tab = |id: Option<&str>| serde_json::json!({ "tabRenderer": { "endpoint": { "browseEndpoint": { "browseId": id } } } });
+        let tabs = serde_json::json!({ "tabs": [tab(None), tab(Some("MPLYt_a")), tab(Some("MPTRt_b"))] });
+        let response = serde_json::json!({ "contents": { "singleColumnMusicWatchNextResultsRenderer": {
+            "tabbedRenderer": { "watchNextTabbedResultsRenderer": tabs } } } });
+        let expected = TrackTabs { lyrics: Some("MPLYt_a".into()), related: Some("MPTRt_b".into()) };
+        assert_eq!(track_tabs(&response), expected);
+        let shelf = serde_json::json!({
+            "description": { "runs": [{ "text": "bir\niki" }] }, "footer": { "runs": [{ "text": "Kaynak: X" }] } });
+        let response = serde_json::json!({ "contents": { "sectionListRenderer": {
+            "contents": [{ "musicDescriptionShelfRenderer": shelf }] } } });
+        let expected = Lyrics { text: "bir\niki".into(), source: Some("Kaynak: X".into()) };
+        assert_eq!(lyrics(&response), Some(expected));
+        assert_eq!(lyrics(&Value::Null), None);
     }
 
     #[test]

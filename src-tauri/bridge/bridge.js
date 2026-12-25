@@ -290,7 +290,7 @@
 
   // Oynatıcı arayüzde gösterilirken sayfanın kalanı gizlenir. Reklamın kendi düğmeleri olduğu gibi kalır.
   const STAGE = "data-ytm-stage";
-  const STAGE_WAIT_MS = 250;
+  const STAGE_WAIT_MS = 1000;
   let stageTurn = 0;
   let stageTimer;
   const stageStyle = new CSSStyleSheet();
@@ -404,20 +404,27 @@
         else report({ snapshot: snapshot(), error: "oturum açma adresi bulunamadı" });
       },
       signOut: () => leave("/logout"),
-      stage(shown) {
+      // Bir kez gösterilen sayfa hep böyle kalır: geri almak, sonraki gösterimi siyah başlatıyordu.
+      stage() {
         if (!document.adoptedStyleSheets.includes(stageStyle)) document.adoptedStyleSheets.push(stageStyle);
-        document.documentElement.toggleAttribute(STAGE, shown);
+        document.documentElement.toggleAttribute(STAGE, true);
         clearTimeout(stageTimer);
         const turn = ++stageTurn;
-        if (!shown) return;
         const report = () => {
           if (turn !== stageTurn) return;
           stageTurn += 1;
           clearTimeout(stageTimer);
           window.__TAURI_INTERNALS__?.invoke("engine_staged").catch(() => {});
         };
-        // İkinci karede yeni görünüm çizilmiştir; pencere görünmüyorken kare gelmez, süre beklenir.
-        requestAnimationFrame(() => requestAnimationFrame(report));
+        // İkinci karede yeni görünüm çizilmiştir. Çalan klibin yeni boyutta bir karesi de beklenir;
+        // reklamın düğmeleri beklemez. Kare hiç gelmezse süre dolunca yine gösterilir.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const media = video();
+            if (isAdPlaying() || !media?.videoWidth || media.paused) report();
+            else media.requestVideoFrameCallback(() => requestAnimationFrame(report));
+          }),
+        );
         stageTimer = setTimeout(report, STAGE_WAIT_MS);
       },
       rememberLike(videoId, status) {

@@ -87,7 +87,7 @@
       </div>
     {/if}
     <div class="stage">
-      {#if video}<div class="video" style:background-image={s.artwork ? `url("${sized(s.artwork, 640)}")` : null}><EngineView /></div>
+      {#if video}<div class="video"><EngineView /></div>
       {:else if s.artwork}<img src={sized(s.artwork, 1080)} alt={s.title ?? ""} />{/if}
     </div>
   </div>
@@ -123,7 +123,7 @@
   .versions button:hover, .versions [aria-pressed="true"] { background: rgb(var(--ink) / 0.1); }
   .versions [aria-pressed="true"] { color: var(--text); }
   .stage { display: grid; place-items: center; flex: 1; width: 100%; min-height: 0; container-type: size; }
-  .video { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000 center / cover; }
+  .video { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000; }
   .main img { max-width: 100%; max-height: 100%; min-height: 0; width: 640px; object-fit: contain; border-radius: 4px; }
   aside { display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--divider); }

@@ -42,6 +42,10 @@ pub fn tray_hint(app: &AppHandle) {
 }
 
 fn show(app: &AppHandle, title: &str, body: &str) {
+    // Gizli denemeler kullanıcının ekranında bildirim göstermesin.
+    if crate::is_test() {
+        return;
+    }
     if let Err(error) = app.notification().builder().title(title).body(body).show() {
         tracing::warn!(%error, "bildirim gösterilemedi");
     }

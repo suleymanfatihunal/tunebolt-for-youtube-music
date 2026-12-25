@@ -7,6 +7,8 @@ mod model;
 mod storage;
 mod ytm;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::{App, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use desktop::MediaControls;
@@ -60,10 +62,17 @@ fn setup(app: &mut App) -> Result<()> {
     engine::create(app.handle())?;
 
     let handle = app.handle().clone();
-    main.on_window_event(move |event| {
-        if matches!(event, WindowEvent::Destroyed) {
-            handle.exit(0);
+    let window = main.clone();
+    let minimized = AtomicBool::new(false);
+    main.on_window_event(move |event| match event {
+        WindowEvent::Destroyed => handle.exit(0),
+        WindowEvent::Resized(_) => {
+            let now = window.is_minimized().unwrap_or(false);
+            if minimized.swap(now, Ordering::Relaxed) != now {
+                desktop::set_low_memory(&window, now);
+            }
         }
+        _ => {}
     });
     Ok(())
 }

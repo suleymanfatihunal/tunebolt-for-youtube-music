@@ -5,6 +5,9 @@
   if (window.top !== window || location.origin !== "https://music.youtube.com" || window.__ytmBridge) return;
 
   const HEARTBEAT_MS = 1000;
+  // Hiçbir şey çalmıyorken ve yeni komut yokken işlemciyi uyandırmamak için seyrekleşir.
+  const IDLE_HEARTBEAT_MS = 5000;
+  const BUSY_AFTER_COMMAND_MS = 10000;
   const READ_ENDPOINTS = new Set(["browse", "search", "next", "music/get_search_suggestions"]);
   const report = (payload) => window.__TAURI_INTERNALS__?.invoke("engine_report", { report: payload }).catch(() => {});
 
@@ -72,23 +75,28 @@
   }
 
   // Satır işareti şarkı değişince geç güncelleniyor; çalan şarkı başka sıradaysa o esas alınır.
-  function selectedIndex(queue) {
+  function selectedIndex(queue, playing) {
     const marked = queueRows().findIndex(isSelected);
-    const playing = player()?.getVideoData?.()?.video_id;
     const entries = [...queue.items, ...queue.automixItems].map(queueItem);
     const isPlaying = (item) => !!playing && (item?.videoId === playing || item?.counterpartId === playing);
-    if (isPlaying(entries[marked])) return marked;
+    if (isPlaying(entries[marked])) return { selected: marked, certain: true };
     const found = entries.findIndex(isPlaying);
-    if (found >= 0) return found;
-    return marked >= 0 ? marked : null;
+    if (found >= 0) return { selected: found, certain: false };
+    return { selected: marked >= 0 ? marked : null, certain: false };
   }
 
   // Kuyruk büyük olabilir; yalnızca değişince gönderilir. Sitenin durum nesneleri yerinde değiştirilmez.
   let lastQueue = [];
+  let lastChecked = [];
   function sendQueue() {
     const queue = siteState()?.queue;
     if (!queue) return;
-    const selected = selectedIndex(queue);
+    // Satırları taramak pahalı; çalan satır kesinse ve hiçbir şey değişmediyse atlanır.
+    const playing = player()?.getVideoData?.()?.video_id;
+    const checked = [queue.items, queue.automixItems, queue.selectedItemIndex, playing, queue.repeatMode, queue.shuffleEnabled];
+    if (checked.every((value, i) => value === lastChecked[i])) return;
+    const { selected, certain } = selectedIndex(queue, playing);
+    lastChecked = certain ? checked : [];
     const current = [queue.items, queue.automixItems, selected, queue.repeatMode, queue.shuffleEnabled];
     if (current.every((value, i) => value === lastQueue[i])) return;
     lastQueue = current;
@@ -222,11 +230,26 @@
     },
   };
 
+  let busyUntil = 0;
+  let heartbeat;
+  function schedule(delay) {
+    clearTimeout(heartbeat);
+    heartbeat = setTimeout(beat, delay);
+  }
+  function beat() {
+    send();
+    const media = video();
+    const idle = isReady() && (!media || media.paused) && Date.now() > busyUntil;
+    schedule(idle ? IDLE_HEARTBEAT_MS : HEARTBEAT_MS);
+  }
+
   Object.defineProperty(window, "__ytmBridge", {
     value: Object.freeze({
       run(command) {
         try {
+          busyUntil = Date.now() + BUSY_AFTER_COMMAND_MS;
           commands[command.kind]?.(command);
+          schedule(HEARTBEAT_MS);
           setTimeout(send, 50);
         } catch (error) {
           report({ ready: isReady(), snapshot: snapshot(), error: `${command.kind}: ${error}` });
@@ -251,5 +274,7 @@
   for (const type of ["play", "pause", "ended", "seeked", "volumechange", "loadedmetadata"]) {
     document.addEventListener(type, send, true);
   }
-  setInterval(send, HEARTBEAT_MS);
+  // Çalma medya tuşu gibi başka bir yoldan başlarsa sık bildirime hemen dönülür.
+  document.addEventListener("play", () => schedule(HEARTBEAT_MS), true);
+  schedule(HEARTBEAT_MS);
 })();

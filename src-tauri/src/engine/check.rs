@@ -2,6 +2,7 @@
 //!
 //! - `YTM_TEST_CONTENT`: içerik isteklerini dener.
 //! - `YTM_TEST_VIDEO=<kimlik>`: şarkıyı sessizce açar, sonunda duraklatıp ses düzeyini geri verir.
+//! - `YTM_TEST_PLAY_SECONDS=<saniye>`: ölçüm için, duraklatmadan önce bu kadar çalar.
 //! - `YTM_TEST_CONTROLS`: ardından oynatıcı komutlarını, parça geçişini ve arayüzü dener.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -44,6 +45,10 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
     log(app, "şarkı açma", opened);
     if opened && std::env::var_os("YTM_TEST_CONTROLS").is_some() {
         controls(app).await?;
+    }
+    if let Some(seconds) = std::env::var("YTM_TEST_PLAY_SECONDS").ok().and_then(|value| value.parse().ok()) {
+        tracing::info!(seconds, "ölçüm için çalmaya devam ediliyor");
+        tokio::time::sleep(Duration::from_secs(seconds)).await;
     }
     super::send(app, &PlayerCommand::Pause)?;
     log(app, "son duraklatma", wait(app, 5, |s, _| !s.playing).await);

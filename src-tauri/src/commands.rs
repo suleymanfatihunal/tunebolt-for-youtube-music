@@ -44,6 +44,7 @@ pub fn player_command(app: AppHandle, command: PlayerCommand) -> Result<()> {
 #[tauri::command]
 pub async fn set_engine_visible(app: AppHandle, visible: bool) -> Result<()> {
     let window = engine::window(&app)?;
+    crate::desktop::set_low_memory(&window, !visible);
     if visible {
         window.show()?;
         window.set_focus()?;

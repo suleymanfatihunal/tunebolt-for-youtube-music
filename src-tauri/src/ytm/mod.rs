@@ -1,6 +1,7 @@
 //! YouTube Music içeriği. İstekleri motor sayfasının kendi ağ katmanı yapar;
 //! oturum bilgisi bu modüle hiç gelmez.
 
+mod library;
 mod parse;
 
 use std::collections::HashMap;
@@ -15,11 +16,13 @@ use tokio::sync::oneshot;
 
 use crate::engine;
 use crate::error::{AppError, Result};
+pub use library::{create_playlist, delete_playlist, edit_playlist, playlist_options, set_like, set_subscription};
+
 use crate::model::content::{Lyrics, Page, TrackTabs};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 enum Endpoint {
     #[serde(rename = "browse")]
     Browse,
@@ -29,6 +32,24 @@ enum Endpoint {
     Next,
     #[serde(rename = "music/get_search_suggestions")]
     Suggestions,
+    #[serde(rename = "playlist/get_add_to_playlist")]
+    PlaylistOptions,
+    #[serde(rename = "like/like")]
+    Like,
+    #[serde(rename = "like/dislike")]
+    Dislike,
+    #[serde(rename = "like/removelike")]
+    RemoveLike,
+    #[serde(rename = "subscription/subscribe")]
+    Subscribe,
+    #[serde(rename = "subscription/unsubscribe")]
+    Unsubscribe,
+    #[serde(rename = "playlist/create")]
+    CreatePlaylist,
+    #[serde(rename = "playlist/delete")]
+    DeletePlaylist,
+    #[serde(rename = "browse/edit_playlist")]
+    EditPlaylist,
 }
 
 type Reply = std::result::Result<Value, String>;

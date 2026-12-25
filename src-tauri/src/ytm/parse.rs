@@ -4,7 +4,8 @@
 use serde_json::Value;
 
 use crate::model::content::{
-    Chip, Item, ItemKind, Lyrics, Page, PageHeader, PageLink, PlayTarget, Shelf, ShelfLayout, TextRun, TrackTabs,
+    Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Page, PageHeader, PageLink, PlayTarget,
+    PlaylistOption, Shelf, ShelfLayout, Subscription, TextRun, TrackTabs,
 };
 
 pub fn page(response: &Value) -> Page {
@@ -194,6 +195,8 @@ fn list_item(row: &Value) -> Option<Item> {
     item.duration = plain_text(&row["fixedColumns"][0]["musicResponsiveListItemFixedColumnRenderer"]["text"]);
     item.index = plain_text(&row["index"]);
     item.explicit = is_explicit(&row["badges"]);
+    item.like = like_status(&row["menu"]);
+    item.set_video_id = string(&row["playlistItemData"]["playlistSetVideoId"]);
     Some(with_kind(item))
 }
 
@@ -216,9 +219,17 @@ fn top_result(card: &Value) -> Option<Item> {
 
 fn header(value: &Value) -> Option<PageHeader> {
     // Kullanıcının kendi listesinde asıl başlık düzenleme başlığının içindedir.
-    let editable = &value["musicEditablePlaylistDetailHeaderRenderer"]["header"];
-    if editable.is_object() {
-        return header(editable);
+    let own = &value["musicEditablePlaylistDetailHeaderRenderer"];
+    if own.is_object() {
+        let mut parsed = header(&own["header"])?;
+        let edit = &own["editHeader"]["musicPlaylistEditHeaderRenderer"];
+        parsed.library = None;
+        parsed.editable =
+            string(&own["playlistId"]).or_else(|| string(&edit["playlistId"])).map(|playlist_id| EditablePlaylist {
+                playlist_id,
+                privacy: serde_json::from_value(edit["privacy"].clone()).unwrap_or_default(),
+            });
+        return Some(parsed);
     }
     let (body, kind) = [
         ("musicImmersiveHeaderRenderer", ItemKind::Artist),
@@ -246,8 +257,16 @@ fn header(value: &Value) -> Option<PageHeader> {
             _ => {}
         }
     }
+    let subscribe = &body["subscriptionButton"]["subscribeButtonRenderer"];
     Some(PageHeader {
         kind,
+        library: buttons().find_map(library_state),
+        subscription: string(&subscribe["channelId"]).map(|channel_id| Subscription {
+            channel_id,
+            subscribed: subscribe["subscribed"].as_bool().unwrap_or(false),
+            count: plain_text(&subscribe["subscriberCountText"]),
+        }),
+        editable: None,
         play: buttons().find_map(|button| play_target(&button["musicPlayButtonRenderer"]["playNavigationEndpoint"])),
         shuffle,
         radio,
@@ -258,6 +277,39 @@ fn header(value: &Value) -> Option<PageHeader> {
         description: plain_text(if nested.is_object() { nested } else { description }),
         thumbnail: thumbnail(&body["thumbnail"]).or_else(|| thumbnail(&body["foregroundThumbnail"])),
     })
+}
+
+/// Kitaplık düğmesi, kaydedilecek listenin kimliğini kendi beğeni uç noktasında taşır.
+fn library_state(button: &Value) -> Option<LibraryState> {
+    let toggle = &button["toggleButtonRenderer"];
+    let playlist_id = ["defaultServiceEndpoint", "toggledServiceEndpoint"]
+        .iter()
+        .find_map(|key| string(&toggle[*key]["likeEndpoint"]["target"]["playlistId"]))?;
+    Some(LibraryState { playlist_id, saved: toggle["isToggled"].as_bool().unwrap_or(false) })
+}
+
+fn like_status(menu: &Value) -> Option<LikeStatus> {
+    array(&menu["menuRenderer"]["topLevelButtons"])
+        .map(|button| &button["likeButtonRenderer"]["likeStatus"])
+        .find(|status| status.is_string())
+        .and_then(|status| serde_json::from_value(status.clone()).ok())
+}
+
+pub fn playlist_options(response: &Value) -> Vec<PlaylistOption> {
+    array(&response["contents"])
+        .flat_map(|content| array(&content["addToPlaylistRenderer"]["playlists"]))
+        .filter_map(|entry| {
+            let option = &entry["playlistAddToOptionRenderer"];
+            Some(PlaylistOption {
+                playlist_id: string(&option["playlistId"])?,
+                title: plain_text(&option["title"])?,
+                detail: plain_text(&option["shortBylineText"]),
+                thumbnail: thumbnail(&option["thumbnailRenderer"])
+                    .or_else(|| string(&array(&option["thumbnail"]["thumbnails"]).last()?["url"])),
+                contains: matches!(option["containsSelectedVideos"].as_str(), Some("ALL" | "SOME")),
+            })
+        })
+        .collect()
 }
 
 fn play_target(endpoint: &Value) -> Option<PlayTarget> {
@@ -354,7 +406,10 @@ fn first<'a>(value: &'a Value, keys: &[&str]) -> &'a Value {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::model::content::Privacy;
 
     fn fixture(json: &str) -> Value {
         serde_json::from_str(json).unwrap_or_default()
@@ -471,5 +526,53 @@ mod tests {
         {
             assert_eq!(page(&fixture(json)), Page::default());
         }
+    }
+
+    #[test]
+    fn reads_library_subscription_and_like_state() {
+        let album = json!({ "musicResponsiveHeaderRenderer": {
+            "title": { "runs": [{ "text": "Albüm" }] },
+            "buttons": [{ "toggleButtonRenderer": {
+                "isToggled": true,
+                "defaultServiceEndpoint": { "likeEndpoint": { "status": "LIKE", "target": { "playlistId": "OLAK" } } }
+            } }]
+        } });
+        let expected = LibraryState { playlist_id: "OLAK".into(), saved: true };
+        assert_eq!(header(&album).and_then(|header| header.library), Some(expected));
+
+        let artist = json!({ "musicImmersiveHeaderRenderer": {
+            "title": { "runs": [{ "text": "Sanatçı" }] },
+            "subscriptionButton": { "subscribeButtonRenderer": { "channelId": "UC1", "subscribed": true } }
+        } });
+        let subscription = header(&artist).and_then(|header| header.subscription).unwrap_or_default();
+        assert_eq!((subscription.channel_id.as_str(), subscription.subscribed), ("UC1", true));
+
+        let menu =
+            json!({ "menuRenderer": { "topLevelButtons": [{ "likeButtonRenderer": { "likeStatus": "LIKE" } }] } });
+        assert_eq!((like_status(&menu), like_status(&Value::Null)), (Some(LikeStatus::Like), None));
+    }
+
+    #[test]
+    fn reads_own_playlist_header() {
+        let own = json!({ "musicEditablePlaylistDetailHeaderRenderer": {
+            "playlistId": "PL1",
+            "header": { "musicResponsiveHeaderRenderer": { "title": { "runs": [{ "text": "Listem" }] } } },
+            "editHeader": { "musicPlaylistEditHeaderRenderer": { "privacy": "UNLISTED" } }
+        } });
+        let expected = EditablePlaylist { playlist_id: "PL1".into(), privacy: Privacy::Unlisted };
+        assert_eq!(header(&own).and_then(|header| header.editable), Some(expected));
+    }
+
+    #[test]
+    fn reads_playlist_options() {
+        let response = json!({ "contents": [{ "addToPlaylistRenderer": { "playlists": [
+            { "playlistAddToOptionRenderer": {
+                "playlistId": "PL1", "title": { "runs": [{ "text": "Listem" }] }, "containsSelectedVideos": "ALL"
+            } },
+            { "playlistAddToOptionRenderer": { "title": { "runs": [{ "text": "Kimliksiz" }] } } }
+        ] } }] });
+        let options = playlist_options(&response);
+        assert_eq!(options.len(), 1);
+        assert!(options.first().is_some_and(|option| option.contains && option.title == "Listem"));
     }
 }

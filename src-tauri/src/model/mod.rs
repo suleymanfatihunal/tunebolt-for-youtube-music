@@ -4,7 +4,7 @@ pub mod content;
 
 use serde::{Deserialize, Serialize};
 
-use content::PlayTarget;
+use content::{LikeStatus, PlayTarget};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,7 +19,12 @@ pub struct PlayerSnapshot {
     pub duration: f64,
     pub volume: u8,
     pub muted: bool,
+    pub ready: bool,
+    /// Oynatıcı yüklenmeden önce de içerik istenebilir.
+    pub content_ready: bool,
     pub logged_in: bool,
+    /// Çalan şarkının oyu; site henüz bildirmediyse boş.
+    pub like: Option<LikeStatus>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,7 +64,9 @@ pub struct Queue {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineReport {
-    pub ready: bool,
+    /// Süreler ve köprünün kendiliğinden düzelttiği durumlar; yalnızca günlüğe yazılır.
+    #[serde(default)]
+    pub notice: Option<String>,
     pub snapshot: PlayerSnapshot,
     #[serde(default)]
     pub error: Option<String>,
@@ -68,7 +75,6 @@ pub struct EngineReport {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineHealth {
-    pub ready: bool,
     pub heartbeats: u64,
     pub longest_gap_ms: u64,
     pub stalled_ms: u64,
@@ -99,6 +105,21 @@ pub enum PlayerCommand {
         index: usize,
         video_id: Option<String>,
     },
+    /// Şarkıyı, albümü veya listeyi çalan şarkının ardına ya da kuyruğun sonuna ekler.
+    AddToQueue {
+        #[serde(flatten)]
+        target: PlayTarget,
+        next: bool,
+    },
+    RemoveFromQueue {
+        index: usize,
+        video_id: Option<String>,
+    },
+    MoveInQueue {
+        index: usize,
+        to: usize,
+        video_id: Option<String>,
+    },
 }
 
 impl PlayerCommand {
@@ -107,7 +128,7 @@ impl PlayerCommand {
         match self {
             Self::Seek { seconds } => seconds.is_finite() && *seconds >= 0.0,
             Self::SetVolume { volume } => *volume <= 100,
-            Self::Open { target } => {
+            Self::Open { target } | Self::AddToQueue { target, .. } => {
                 let is_id = |id: &String| {
                     !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
                 };

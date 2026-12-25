@@ -5,17 +5,50 @@
   if (window.top !== window || location.origin !== "https://music.youtube.com" || window.__ytmBridge) return;
 
   const HEARTBEAT_MS = 1000;
+  const STARTUP_HEARTBEAT_MS = 100;
   // Hiçbir şey çalmıyorken ve yeni komut yokken işlemciyi uyandırmamak için seyrekleşir.
   const IDLE_HEARTBEAT_MS = 5000;
   const BUSY_AFTER_COMMAND_MS = 10000;
-  const READ_ENDPOINTS = new Set(["browse", "search", "next", "music/get_search_suggestions"]);
-  const report = (payload) => window.__TAURI_INTERNALS__?.invoke("engine_report", { report: payload }).catch(() => {});
+  const READ_ENDPOINTS = new Set([
+    "browse",
+    "search",
+    "next",
+    "music/get_search_suggestions",
+    "playlist/get_add_to_playlist",
+  ]);
+  // Hesabı değiştiren istekler; yalnızca oturum açıkken ve kullanıcının isteğiyle gönderilir.
+  const WRITE_ENDPOINTS = new Set([
+    "like/like",
+    "like/dislike",
+    "like/removelike",
+    "subscription/subscribe",
+    "subscription/unsubscribe",
+    "playlist/create",
+    "playlist/delete",
+    "browse/edit_playlist",
+  ]);
+  const report = (payload) =>
+    window.__TAURI_INTERNALS__
+      ?.invoke("engine_report", { report: payload })
+      .catch(() => {});
 
   const app = () => document.querySelector("ytmusic-app");
   const player = () => document.querySelector("#movie_player");
   const video = () => document.querySelector("video");
   const siteState = () => document.querySelector("ytmusic-player-queue")?.getState?.();
   const isReady = () => typeof player()?.playVideo === "function" && !!siteState();
+
+  const isContentReady = () => typeof app()?.networkManager?.fetch === "function";
+  const isLoggedIn = () => window.ytcfg?.get?.("LOGGED_IN") === true;
+
+  // Uygulamadan verilen oylar sitenin düğmesine yansımaz; bu oturumda onlar esas alınır.
+  const givenLikes = new Map();
+  function likeOf(videoId) {
+    if (!videoId) return null;
+    if (givenLikes.has(videoId)) return givenLikes.get(videoId);
+    const button = document.querySelector("ytmusic-player-bar ytmusic-like-button-renderer")?.data;
+    return button?.target?.videoId === videoId ? (button.likeStatus ?? null) : null;
+  }
 
   function snapshot() {
     const media = video();
@@ -34,12 +67,15 @@
       duration: finite(media?.duration),
       muted: player()?.isMuted?.() === true,
       volume: Math.round(finite(player()?.getVolume?.())),
-      loggedIn: window.ytcfg?.get?.("LOGGED_IN") === true,
+      ready: isReady(),
+      contentReady: isContentReady(),
+      loggedIn: isLoggedIn(),
+      like: likeOf(data?.video_id),
     };
   }
 
   const send = () => {
-    report({ ready: isReady(), snapshot: snapshot() });
+    report({ snapshot: snapshot() });
     sendQueue();
   };
 
@@ -119,10 +155,11 @@
 
   // Pencere gizliyken site bazen şarkıyı yükleyip başlatmıyor ya da gezinme olayını kaçırıyor.
   // Kullanıcı çalma istediyse kısa bir süre izlenir ve gerekirse sitenin oynatıcısına yeniden söylenir.
-  const PENDING_CHECK_MS = 250;
-  const NUDGE_LOADED_AFTER_MS = 800;
+  const PENDING_CHECK_MS = 100;
+  const NUDGE_LOADED_AFTER_MS = 100;
+  const NUDGE_LOADED_AGAIN_MS = 500;
   const NUDGE_AFTER_MS = 2000;
-  const RETRY_AFTER_MS = 5000;
+  const RETRY_AFTER_MS = 3000;
   const GIVE_UP_AFTER_MS = 15000;
   const WAITING_STATES = new Set([-1, 2, 5]); // başlamadı, duraklatıldı, sıraya alındı
   let pending = null;
@@ -151,17 +188,21 @@
     const loaded = state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
     if (waited < (loaded ? NUDGE_LOADED_AFTER_MS : NUDGE_AFTER_MS)) return;
     const { target, before } = pending;
+    if (state === 1 && loadedId() !== before && !pending.started) {
+      pending.started = true;
+      report({ snapshot: snapshot(), notice: `şarkı ${waited} ms içinde başladı` });
+    }
     const missed = !!target?.videoId && loadedId() === before && before !== target.videoId;
     const detail = `durum ${state}, hazırlık ${video()?.readyState}, ${waited} ms`;
     if (missed) {
       if (waited < RETRY_AFTER_MS || pending.retried) return;
       pending.retried = true;
       navigate(target);
-      report({ ready: true, snapshot: snapshot(), error: `şarkı açılmadı, yeniden istendi (${detail})` });
-    } else if (WAITING_STATES.has(state) && Date.now() - pending.nudgedAt > NUDGE_AFTER_MS) {
+      report({ snapshot: snapshot(), notice: `şarkı açılmadı, yeniden istendi (${detail})` });
+    } else if (WAITING_STATES.has(state) && Date.now() - pending.nudgedAt > (loaded ? NUDGE_LOADED_AGAIN_MS : NUDGE_AFTER_MS)) {
       pending.nudgedAt = Date.now();
       player().playVideo();
-      report({ ready: true, snapshot: snapshot(), error: `çalma başlamadı, yeniden istendi (${detail})` });
+      report({ snapshot: snapshot(), notice: `çalma başlamadı, yeniden istendi (${detail})` });
     }
   }
 
@@ -192,7 +233,46 @@
     navigate(target);
   }
 
+  const dispatch = (type, payload) => document.querySelector("ytmusic-player-queue").dispatch({ type, payload });
+  function queuePosition(index, videoId) {
+    const { items, automixItems } = siteState().queue;
+    const ids = [...items, ...automixItems].map((entry) => queueItem(entry).videoId);
+    const position = !videoId || ids[index] === videoId ? index : ids.indexOf(videoId);
+    if (position < 0) throw new Error("şarkı artık kuyrukta değil");
+    return position;
+  }
+  // Yalnızca asıl kuyruk düzenlenebilir; otomatik oynatma listesini site yönetir.
+  function editablePosition(index, videoId) {
+    const position = queuePosition(index, videoId);
+    if (position >= siteState().queue.items.length) throw new Error("otomatik oynatma şarkısı düzenlenemez");
+    return position;
+  }
+
+  async function addToQueue({ videoId, playlistId, next }) {
+    const body = videoId ? { videoIds: [videoId] } : { playlistId };
+    const { queueDatas } = await app().networkManager.fetch("music/get_queue", body);
+    const items = queueDatas?.map((data) => data.content).filter(Boolean) ?? [];
+    if (!items.length) throw new Error("eklenecek şarkı bulunamadı");
+    const queue = siteState().queue;
+    const { selected } = selectedIndex(queue, loadedId());
+    const index = next && selected !== null ? Math.min(selected + 1, queue.items.length) : queue.items.length;
+    dispatch("ADD_ITEMS", {
+      nextQueueItemId: queue.nextQueueItemId,
+      index,
+      items,
+      shuffleEnabled: false,
+      shouldAssignIds: true,
+    });
+    send();
+  }
+
   const commands = {
+    addToQueue,
+    removeFromQueue: ({ index, videoId }) => dispatch("REMOVE_ITEM", editablePosition(index, videoId)),
+    moveInQueue: ({ index, to, videoId }) => {
+      const last = siteState().queue.items.length - 1;
+      dispatch("MOVE_ITEM", { fromIndex: editablePosition(index, videoId), toIndex: Math.min(to, last) });
+    },
     play: () => {
       expectPlayback();
       player().playVideo();
@@ -217,10 +297,7 @@
     cycleRepeat: () => clickBar(".repeat"),
     // Kuyruk, arayüz gösterdikten sonra değişmiş olabilir; seçilen şarkı kimliğiyle bulunur.
     playQueueItem: ({ index, videoId }) => {
-      const { items, automixItems } = siteState().queue;
-      const ids = [...items, ...automixItems].map((entry) => queueItem(entry).videoId);
-      const row = !videoId || ids[index] === videoId ? index : ids.indexOf(videoId);
-      if (row < 0) throw new Error("şarkı artık kuyrukta değil");
+      const row = queuePosition(index, videoId);
       expectPlayback();
       click(queueRows()[row]?.querySelector("ytmusic-play-button-renderer"));
     },
@@ -240,27 +317,39 @@
     send();
     const media = video();
     const idle = isReady() && (!media || media.paused) && Date.now() > busyUntil;
-    schedule(idle ? IDLE_HEARTBEAT_MS : HEARTBEAT_MS);
+    schedule(!isReady() ? STARTUP_HEARTBEAT_MS : idle ? IDLE_HEARTBEAT_MS : HEARTBEAT_MS);
   }
 
   Object.defineProperty(window, "__ytmBridge", {
     value: Object.freeze({
       run(command) {
+        const fail = (error) =>
+          report({ snapshot: snapshot(), error: `${command.kind}: ${error?.message ?? error?.status ?? "bilinmeyen hata"}` });
         try {
           busyUntil = Date.now() + BUSY_AFTER_COMMAND_MS;
-          commands[command.kind]?.(command);
+          commands[command.kind]?.(command)?.catch?.(fail);
           schedule(HEARTBEAT_MS);
           setTimeout(send, 50);
         } catch (error) {
-          report({ ready: isReady(), snapshot: snapshot(), error: `${command.kind}: ${error}` });
+          fail(error);
         }
       },
-      // Yalnızca okuma uç noktaları. Oturumu sayfanın kendi ağ katmanı ekler.
+      signIn() {
+        const url = window.ytcfg?.get?.("SIGNIN_URL") ?? "";
+        if (url.startsWith("https://accounts.google.com/")) location.assign(url);
+        else report({ snapshot: snapshot(), error: "oturum açma adresi bulunamadı" });
+      },
+      rememberLike(videoId, status) {
+        givenLikes.set(videoId, status);
+        send();
+      },
+      // Oturumu sayfanın kendi ağ katmanı ekler.
       async request({ id, endpoint, body }) {
         const respond = (reply) =>
           window.__TAURI_INTERNALS__?.invoke("engine_response", { id, ...reply }).catch(() => {});
         try {
-          if (!READ_ENDPOINTS.has(endpoint)) throw new Error("izin verilmeyen uç nokta");
+          const allowed = READ_ENDPOINTS.has(endpoint) || (WRITE_ENDPOINTS.has(endpoint) && isLoggedIn());
+          if (!allowed) throw new Error("izin verilmeyen uç nokta");
           const { responseContext, frameworkUpdates, ...content } = await app().networkManager.fetch(endpoint, body);
           respond({ body: content });
         } catch (error) {
@@ -270,11 +359,22 @@
     }),
   });
 
+  // Ses çubuğu sürüklenirken saniyede onlarca olay gelir; kısa aralıktakiler tek bildirimde toplanır.
+  const COALESCE_MS = 40;
+  let soon = null;
+  function sendSoon() {
+    soon ??= setTimeout(() => {
+      soon = null;
+      send();
+    }, COALESCE_MS);
+  }
+
   // Medya olayları kabarcıklanmaz; yakalama aşamasında dinlenir, böylece video öğesi değişse de çalışır.
   for (const type of ["play", "pause", "ended", "seeked", "volumechange", "loadedmetadata"]) {
-    document.addEventListener(type, send, true);
+    document.addEventListener(type, sendSoon, true);
   }
   // Çalma medya tuşu gibi başka bir yoldan başlarsa sık bildirime hemen dönülür.
   document.addEventListener("play", () => schedule(HEARTBEAT_MS), true);
-  schedule(HEARTBEAT_MS);
+  document.addEventListener("canplay", ensurePlayback, true);
+  schedule(STARTUP_HEARTBEAT_MS);
 })();

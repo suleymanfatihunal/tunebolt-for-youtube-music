@@ -2,14 +2,17 @@
   import { mdiClose } from "@mdi/js";
   import { onMount } from "svelte";
   import Icon from "./lib/components/Icon.svelte";
+  import Menu from "./lib/components/Menu.svelte";
   import PageView from "./lib/components/PageView.svelte";
   import PlayerBar from "./lib/components/PlayerBar.svelte";
   import PlayerPage from "./lib/components/PlayerPage.svelte";
+  import PlaylistDialog from "./lib/components/PlaylistDialog.svelte";
   import SideNav from "./lib/components/SideNav.svelte";
   import TopBar from "./lib/components/TopBar.svelte";
-  import { forgetAll } from "./lib/state/pages";
+  import { forgetAll, prefetch } from "./lib/state/pages";
   import { player } from "./lib/state/player.svelte";
-  import { hashOf, router } from "./lib/state/router.svelte";
+  import { hashOf, parseHash, router } from "./lib/state/router.svelte";
+  import { ui } from "./lib/state/ui.svelte";
 
   const NARROW = 936;
   let width = $state(window.innerWidth);
@@ -27,7 +30,7 @@
 
   // Hesap değişince eski hesabın sayfaları atılır ve açık sayfa yeniden yüklenir.
   $effect(() => {
-    if (!player.ready) return;
+    if (!player.contentReady) return;
     const now = player.snapshot.loggedIn;
     if (loggedIn !== null && loggedIn !== now) {
       forgetAll();
@@ -39,6 +42,19 @@
   function toggleMenu() {
     collapsedByUser = !collapsedByUser;
     localStorage.setItem("menuCollapsed", collapsedByUser ? "1" : "0");
+  }
+
+  // Üzerinde kısa süre durulan bağlantının sayfası önceden istenir; tıklanınca hemen açılır.
+  const HOVER_MS = 80;
+  let hovered: Element | null = null;
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  function onHover(event: PointerEvent) {
+    const link = (event.target as Element).closest?.('[data-prefetch], a[href^="#/"]') ?? null;
+    if (link === hovered) return;
+    hovered = link;
+    clearTimeout(hoverTimer);
+    const hash = link?.getAttribute("data-prefetch") ?? link?.getAttribute("href");
+    if (hash && player.contentReady) hoverTimer = setTimeout(() => prefetch(parseHash(hash)), HOVER_MS);
   }
 
   function onKey(event: KeyboardEvent) {
@@ -54,7 +70,7 @@
   }
 </script>
 
-<svelte:window bind:innerWidth={width} bind:online onkeydown={onKey} />
+<svelte:window bind:innerWidth={width} bind:online onkeydown={onKey} onpointerover={onHover} />
 
 <div class="app">
   <div class="upper">
@@ -72,11 +88,15 @@
     </main>
   </div>
   {#if player.active}<PlayerBar />{/if}
+  {#if ui.toast}<div class="notice toast" role="status">{ui.toast}</div>{/if}
 </div>
+<Menu />
+{#key ui.dialog}{#if ui.dialog}<PlaylistDialog dialog={ui.dialog} />{/if}{/key}
 
 <style>
   .app { display: flex; flex-direction: column; height: 100vh; }
   .upper { display: flex; flex: 1; min-height: 0; }
   main { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+  .notice.toast { position: fixed; z-index: 30; bottom: 88px; }
   .notice { position: absolute; z-index: 6; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px; border-radius: 4px; background: #f1f1f1; color: #0f0f0f; }
 </style>

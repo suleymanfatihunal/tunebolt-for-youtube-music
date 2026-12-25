@@ -7,14 +7,16 @@ mod model;
 mod storage;
 mod ytm;
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
+use tauri::window::Color;
 use tauri::{App, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use desktop::MediaControls;
 use engine::EngineState;
 pub use error::{AppError, Result};
 use storage::Storage;
+
+/// Sayfa çizilene kadar görünen renk; verilmezse WebView2 beyaz gösterir.
+const BACKGROUND: Color = Color(3, 3, 3, 255);
 
 pub fn run() -> Result<()> {
     tauri::Builder::default()
@@ -25,10 +27,11 @@ pub fn run() -> Result<()> {
             commands::engine_response,
             commands::engine_queue,
             commands::player_command,
-            commands::set_engine_visible,
+            commands::sign_in,
             commands::get_snapshot,
             commands::get_health,
             commands::get_page,
+            commands::get_saved_page,
             commands::get_queue,
             commands::get_track_tabs,
             commands::get_lyrics,
@@ -37,6 +40,12 @@ pub fn run() -> Result<()> {
             commands::search_suggestions,
             commands::search_history,
             commands::remove_search,
+            commands::set_like,
+            commands::set_subscription,
+            commands::get_playlist_options,
+            commands::create_playlist,
+            commands::delete_playlist,
+            commands::edit_playlist,
         ])
         .setup(|app| setup(app).map_err(Into::into))
         .run(tauri::generate_context!())?;
@@ -54,6 +63,9 @@ fn setup(app: &mut App) -> Result<()> {
         .inner_size(1280.0, 800.0)
         .min_inner_size(480.0, 400.0)
         .additional_browser_args(engine::BROWSER_ARGS)
+        .background_color(BACKGROUND)
+        // Listeler sayfanın kendi sürükle bırak olaylarıyla sıralanır.
+        .disable_drag_drop_handler()
         // Arka plan denemeleri kullanıcıyı bölmesin.
         .visible(!(cfg!(debug_assertions) && std::env::var_os("YTM_TEST_HIDDEN").is_some()))
         .build()?;
@@ -62,17 +74,10 @@ fn setup(app: &mut App) -> Result<()> {
     engine::create(app.handle())?;
 
     let handle = app.handle().clone();
-    let window = main.clone();
-    let minimized = AtomicBool::new(false);
-    main.on_window_event(move |event| match event {
-        WindowEvent::Destroyed => handle.exit(0),
-        WindowEvent::Resized(_) => {
-            let now = window.is_minimized().unwrap_or(false);
-            if minimized.swap(now, Ordering::Relaxed) != now {
-                desktop::set_low_memory(&window, now);
-            }
+    main.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Destroyed) {
+            handle.exit(0);
         }
-        _ => {}
     });
     Ok(())
 }

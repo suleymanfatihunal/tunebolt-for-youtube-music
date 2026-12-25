@@ -1,6 +1,6 @@
 <script lang="ts">
   import { mdiArrowLeft, mdiClose, mdiHistory, mdiMagnify } from "@mdi/js";
-  import { removeSearch, searchHistory, searchSuggestions, showSignIn } from "../api";
+  import { removeSearch, searchHistory, searchSuggestions } from "../api";
   import { player } from "../state/player.svelte";
   import { router } from "../state/router.svelte";
   import Icon from "./Icon.svelte";
@@ -101,7 +101,7 @@
     {/if}
   </div>
   {#if player.ready && !player.snapshot.loggedIn}
-    <button class="pill filled" onclick={showSignIn}>Oturum aç</button>
+    <button class="pill filled" onclick={() => player.signIn()}>Oturum aç</button>
   {/if}
 </header>
 

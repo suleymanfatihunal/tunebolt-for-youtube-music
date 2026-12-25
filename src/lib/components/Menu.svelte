@@ -1,0 +1,52 @@
+<script lang="ts">
+  import { ui } from "../state/ui.svelte";
+  import Icon from "./Icon.svelte";
+
+  const MARGIN = 8;
+  let element = $state<HTMLElement>();
+  let width = $state(0);
+  let height = $state(0);
+  const menu = $derived(ui.menu);
+  const left = $derived(Math.max(MARGIN, Math.min(menu?.x ?? 0, window.innerWidth - width - MARGIN)));
+  const top = $derived(Math.max(MARGIN, Math.min(menu?.y ?? 0, window.innerHeight - height - MARGIN)));
+
+  $effect(() => {
+    if (!element || !menu) return;
+    const opener = document.activeElement as HTMLElement | null;
+    element.querySelector("button")?.focus({ preventScroll: true });
+    return () => opener?.focus({ preventScroll: true });
+  });
+
+  const close = () => (ui.menu = null);
+
+  function onKey(event: KeyboardEvent) {
+    const buttons = [...(element?.querySelectorAll("button") ?? [])];
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (event.key === "Escape" || event.key === "Tab") close();
+    else if (step) buttons.at((buttons.indexOf(document.activeElement as HTMLButtonElement) + step) % buttons.length)?.focus();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+</script>
+
+<svelte:window onblur={close} onresize={close} />
+
+{#if menu}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="shade" onclick={close} onwheel={close} oncontextmenu={(event) => { event.preventDefault(); close(); }}></div>
+  <div class="menu" role="menu" tabindex="-1" bind:this={element} bind:offsetWidth={width} bind:offsetHeight={height}
+    style:left={`${left}px`} style:top={`${top}px`} onkeydown={onKey}>
+    {#each menu.entries as entry (entry.label)}
+      <button role="menuitem" onclick={() => { close(); entry.run(); }}><Icon path={entry.icon} />{entry.label}</button>
+    {/each}
+  </div>
+{/if}
+
+<style>
+  .shade { position: fixed; z-index: 20; inset: 0; }
+  .menu { position: fixed; z-index: 21; min-width: 220px; padding: 8px 0; border: 1px solid var(--divider); border-radius: 2px; background: var(--surface); box-shadow: 0 4px 32px rgb(0 0 0 / 0.4); outline: 0; animation: appear 0.1s; }
+  @keyframes appear { from { opacity: 0; } }
+  button { display: flex; align-items: center; gap: 16px; width: 100%; height: 40px; padding: 0 24px 0 16px; white-space: nowrap; }
+  button:hover, button:focus-visible { background: var(--hover); outline: 0; }
+</style>

@@ -2,19 +2,39 @@
   import { mdiChevronLeft, mdiChevronRight } from "@mdi/js";
   import type { Shelf } from "../api";
   import { sized } from "../format";
+  import type { RowActions } from "../menus";
+  import { Reorder } from "../state/reorder.svelte";
   import { router } from "../state/router.svelte";
   import Card from "./Card.svelte";
   import Icon from "./Icon.svelte";
   import Runs from "./Runs.svelte";
   import TrackRow from "./TrackRow.svelte";
 
-  let { shelf, listVariant = "compact" }: { shelf: Shelf; listVariant?: "compact" | "table" | "album" } = $props();
+  /** Kullanıcının kendi listesinde satırlar sıralanabilir ve kaldırılabilir. */
+  interface Editing {
+    move: (from: number, to: number) => void;
+    remove: (index: number) => void;
+  }
+
+  let { shelf, listVariant = "compact", editing = null }:
+    { shelf: Shelf; listVariant?: "compact" | "table" | "album"; editing?: Editing | null } = $props();
+  const reorder = new Reorder((from, to) => editing?.move(from, to));
   let scroller = $state<HTMLDivElement>();
   let atStart = $state(true);
   let atEnd = $state(false);
 
   const rows = $derived(shelf.layout === "rowCarousel");
   const carousel = $derived(rows || shelf.layout === "carousel");
+
+  function rowActions(index: number): RowActions | null {
+    if (!editing || !shelf.items[index].setVideoId) return null;
+    const { move, remove } = editing;
+    return {
+      remove: () => remove(index),
+      moveUp: index > 0 ? () => move(index, index - 1) : null,
+      moveDown: index < shelf.items.length - 1 ? () => move(index, index + 1) : null,
+    };
+  }
 
   const top = $derived(shelf.items.at(0));
 
@@ -72,7 +92,7 @@
       {#each shelf.items.slice(1) as item}<TrackRow {item} variant="compact" />{/each}
     </div>
   {:else}
-    <div class="list {listVariant}">{#each shelf.items as item}<div class="slot"><TrackRow {item} variant={listVariant} /></div>{/each}</div>
+    <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} /></div>{/each}</div>
     {#if shelf.more && shelf.title}
       <button class="pill outlined all" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>Tümünü göster</button>
     {/if}

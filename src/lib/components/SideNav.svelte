@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { mdiBookmark, mdiBookmarkOutline, mdiCompass, mdiCompassOutline, mdiHome, mdiHomeOutline, mdiMenu } from "@mdi/js";
-  import { showSignIn } from "../api";
+  import { mdiBookmark, mdiBookmarkOutline, mdiCompass, mdiCompassOutline, mdiHome, mdiHomeOutline, mdiMenu, mdiPlus } from "@mdi/js";
+  import { untrack } from "svelte";
+  import { getPage, getSavedPage, type Item, type Page } from "../api";
+  import { library } from "../state/library.svelte";
   import { player } from "../state/player.svelte";
-  import { EXPLORE, HOME, LIBRARY, router } from "../state/router.svelte";
+  import { EXPLORE, HOME, LIBRARY, hashOf, router } from "../state/router.svelte";
+  import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
   import Logo from "./Logo.svelte";
 
@@ -12,6 +15,21 @@
     { id: EXPLORE, label: "Keşfet", icon: mdiCompassOutline, active: mdiCompass },
     { id: LIBRARY, label: "Kitaplık", icon: mdiBookmarkOutline, active: mdiBookmark },
   ];
+  let playlists = $state.raw<Item[]>([]);
+  const PLAYLISTS = "FEmusic_liked_playlists";
+  const signedIn = $derived(player.contentReady && player.snapshot.loggedIn);
+  const signedOut = $derived(player.ready && !player.snapshot.loggedIn);
+  const show = (page: Page) =>
+    (playlists = page.shelves.flatMap((shelf) => shelf.items).filter((item) => item.kind === "playlist"));
+
+  // Listeler alınamazsa menü yine çalışır; aynı içerik ve hata Kitaplık sayfasında görünür.
+  $effect(() => {
+    void library.version;
+    if (signedOut) playlists = [];
+    else if (signedIn) untrack(() => getPage(PLAYLISTS)).then(show, () => {});
+  });
+  getSavedPage(PLAYLISTS).then((page) => page && !playlists.length && show(page), () => {});
+
   const isActive = (id: string) => router.route.name === "browse" && router.route.browseId === id;
 </script>
 
@@ -22,14 +40,23 @@
   </header>
   {#each entries as entry (entry.id)}
     <button class={["entry", { active: isActive(entry.id) }]} aria-current={isActive(entry.id) ? "page" : undefined}
-      onclick={() => router.browse(entry.id)}>
+      data-prefetch={hashOf({ name: "browse", browseId: entry.id, params: null })} onclick={() => router.browse(entry.id)}>
       <Icon path={isActive(entry.id) ? entry.active : entry.icon} />
       <span>{entry.label}</span>
     </button>
   {/each}
-  {#if player.ready && !player.snapshot.loggedIn && !collapsed}
+  {#if !signedOut && (signedIn || playlists.length) && !collapsed}
     <hr />
-    <button class="sign-in" onclick={showSignIn}>Oturum aç</button>
+    <button class="sign-in" onclick={() => (ui.dialog = { kind: "create", videoId: null })}><Icon path={mdiPlus} size={20} /> Yeni oynatma listesi</button>
+    {#each playlists as playlist (playlist.link?.browseId)}
+      <button data-prefetch={hashOf({ name: "browse", ...playlist.link! })} class={["playlist", { active: isActive(playlist.link!.browseId) }]} onclick={() => router.browse(playlist.link!.browseId)}>
+        <span class="ellipsis">{playlist.title}</span>
+        <span class="detail ellipsis">{playlist.columns.flat().map((run) => run.text).join("")}</span>
+      </button>
+    {/each}
+  {:else if signedOut && !collapsed}
+    <hr />
+    <button class="sign-in" onclick={() => player.signIn()}>Oturum aç</button>
     <p>Oynatma listeleri oluşturup paylaşmak, kişiselleştirilmiş öneriler almak ve daha fazlası için oturum açın.</p>
   {/if}
 </nav>
@@ -42,7 +69,11 @@
   .entry:hover { background: var(--hover-strong); }
   .entry.active { background: var(--hover); }
   hr { margin: 24px 16px; border: 0; border-top: 1px solid var(--divider); }
-  .sign-in { width: calc(100% - 32px); height: 36px; margin: 0 16px 12px; border-radius: 18px; background: rgb(255 255 255 / 0.1); font-weight: 500; }
+  .playlist { display: grid; gap: 3px; width: 100%; padding: 8px 16px; border-radius: 8px; font-weight: 500; text-align: left; }
+  .playlist:hover { background: var(--hover-strong); }
+  .playlist.active { background: var(--hover); }
+  .detail { color: var(--text-2); font-size: 12px; font-weight: 400; }
+  .sign-in { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); height: 36px; margin: 0 16px 12px; border-radius: 18px; background: rgb(255 255 255 / 0.1); font-weight: 500; }
   .sign-in:hover { background: var(--hover-strong); }
   p { margin: 0 16px; color: var(--text-3); font-size: 12px; line-height: 1.5; }
   .collapsed { width: 72px; padding: 0 4px; border-color: transparent; }

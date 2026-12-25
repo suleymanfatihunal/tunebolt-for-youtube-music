@@ -20,6 +20,8 @@ class Player {
   loggedIn = $derived(this.snapshot.loggedIn);
   error = $state<string | null>(null);
   account = $state.raw<Account | null>(null);
+  /** Hesap bilgisi istendi ama henüz gelmedi. */
+  accountPending = $state(false);
   /** Motor, siteyi açtığında bir oynatıcı hazırlar; şarkı seçilmeden çubuk gösterilmez. */
   active = $derived(!!this.pending || (!!this.snapshot.videoId && !!this.snapshot.title));
   /** Ekranda gösterilecek şarkı. */
@@ -73,7 +75,9 @@ class Player {
   async loadAccount() {
     this.account = null;
     if (!this.loggedIn) return;
+    this.accountPending = true;
     const account = await getAccount().catch(() => null);
+    this.accountPending = false;
     if (this.loggedIn) this.account = account;
   }
 

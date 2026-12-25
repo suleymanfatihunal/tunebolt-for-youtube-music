@@ -131,7 +131,9 @@
     </div>
   {:else}
     <button class="icon-button account" aria-label="Hesap" aria-haspopup="menu" onclick={openAccountMenu}>
-      {#if player.account?.photo}<img src={sized(player.account.photo, 64)} alt="" />{:else}<Icon path={mdiAccountCircle} size={32} />{/if}
+      {#if player.account?.photo}<img src={sized(player.account.photo, 64)} alt="" />
+      {:else if player.accountPending}<span class="blank"></span>
+      {:else}<Icon path={mdiAccountCircle} size={32} />{/if}
     </button>
   {/if}
 </header>
@@ -147,7 +149,7 @@
   input::placeholder { color: rgb(var(--ink) / 0.5); }
   .signed-out { display: flex; align-items: center; gap: 8px; }
   .account { width: 40px; height: 40px; }
-  .account img { width: 32px; height: 32px; border-radius: 50%; }
+  .account img, .blank { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); }
   ul { position: absolute; top: 100%; left: -1px; right: -1px; margin: 0; padding: 8px 0; list-style: none; border: 1px solid var(--outline); border-top: 0; border-radius: 0 0 8px 8px; background: var(--surface); }
   li { display: flex; align-items: center; padding-right: 8px; color: var(--text); }
   li:hover, .highlighted { background: var(--hover); }

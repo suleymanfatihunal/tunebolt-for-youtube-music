@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { placeEngine, type Area } from "../api";
+  import { sized } from "../format";
   import { player } from "../state/player.svelte";
   import { ui } from "../state/ui.svelte";
 
@@ -45,8 +46,9 @@
   onDestroy(() => place(null));
 </script>
 
-<div bind:this={element}></div>
+<!-- Görüntü gelene kadar kapak görünür. -->
+<div bind:this={element} style:background-image={player.shown.artwork ? `url("${sized(player.shown.artwork, 640)}")` : null}></div>
 
 <style>
-  div { width: 100%; height: 100%; }
+  div { width: 100%; height: 100%; background: center / cover; }
 </style>

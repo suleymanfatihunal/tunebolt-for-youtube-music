@@ -51,7 +51,7 @@ struct Inner {
     monitor: HealthMonitor,
     sign_in: SignIn,
     area: Option<Area>,
-    /// Sayfada yalnızca oynatıcı görünüyor.
+    /// Sayfada yalnızca oynatıcı kaldı ve motor ayrılan alanda duruyor.
     staged: bool,
     account: Option<bool>,
 }
@@ -148,13 +148,10 @@ pub fn place(app: &AppHandle, area: Option<Area>) -> Result<()> {
         // Sayfa yeni boyutunu ekran dışında alır; yalnızca oynatıcı kaldığında `staged` onu yerine getirir.
         Some(area) => {
             engine.set_bounds(bounds(Area { x: PARKED.x, y: PARKED.y, ..area }))?;
-            engine.eval("window.__ytmBridge?.stage(true)")?;
+            engine.eval("window.__ytmBridge?.stage()")?;
         }
         None => {
             engine.set_bounds(bounds(PARKED))?;
-            if !at_google {
-                engine.eval("window.__ytmBridge?.stage(false)")?;
-            }
             // Klavye, ekrandan çekilen oynatıcıda kalmasın.
             if engine.window().is_focused()?
                 && let Some(ui) = app.get_webview("main")

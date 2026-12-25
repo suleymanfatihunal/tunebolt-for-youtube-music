@@ -11,6 +11,7 @@ fn main() {
         "sign_out",
         "get_account",
         "place_engine",
+        "reopen_engine",
         "get_settings",
         "get_shortcuts",
         "save_settings",

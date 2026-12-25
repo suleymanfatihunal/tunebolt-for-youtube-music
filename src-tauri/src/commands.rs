@@ -58,6 +58,11 @@ pub fn player_command(app: AppHandle, command: PlayerCommand) -> Result<()> {
 }
 
 #[tauri::command]
+pub async fn reopen_engine(app: AppHandle) -> Result<()> {
+    engine::reopen(&app)
+}
+
+#[tauri::command]
 pub async fn sign_in(app: AppHandle) -> Result<()> {
     engine::sign_in(&app)
 }

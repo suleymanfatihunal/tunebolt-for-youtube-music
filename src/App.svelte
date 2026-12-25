@@ -1,6 +1,7 @@
 <script lang="ts">
   import { mdiClose } from "@mdi/js";
   import { onMount, untrack } from "svelte";
+  import { reopenEngine } from "./lib/api";
   import EngineView from "./lib/components/EngineView.svelte";
   import Icon from "./lib/components/Icon.svelte";
   import Menu from "./lib/components/Menu.svelte";
@@ -46,6 +47,37 @@
     });
   });
 
+  // Bağlantı yokken açılan site kendiliğinden yüklenmeyebilir: bağlantı gelince yeniden açılır,
+  // yine de hazır olmazsa kullanıcıya söylenir.
+  const RECONNECT_MS = 2000;
+  const STUCK_MS = 25_000;
+  let stuck = $state(false);
+  let attempt = $state(0);
+  let wasOffline = false;
+  function reopen() {
+    stuck = false;
+    attempt += 1;
+    reopenEngine().catch((error) => (player.error = String(error)));
+  }
+
+  $effect(() => {
+    void attempt;
+    const reconnected = online && wasOffline;
+    wasOffline = !online;
+    if (!online || player.contentReady || player.snapshot.signingIn) return;
+    const retry = reconnected ? setTimeout(reopen, RECONNECT_MS) : undefined;
+    const timer = setTimeout(() => (stuck = true), STUCK_MS);
+    return () => {
+      clearTimeout(retry);
+      clearTimeout(timer);
+      stuck = false;
+    };
+  });
+
+  const notice = $derived(
+    !online ? "İnternet bağlantısı yok. Bağlantı gelince devam edebilirsin." : stuck ? "YouTube Music açılamadı." : player.error,
+  );
+
   function toggleMenu() {
     collapsedByUser = !collapsedByUser;
     localStorage.setItem("menuCollapsed", collapsedByUser ? "1" : "0");
@@ -89,10 +121,11 @@
       {#key `${session}${hashOf(router.route)}`}<PageView route={router.route} onScroll={(value) => (scrolled = value)} />{/key}
       {#if router.playerOpen && player.active}<PlayerPage />
       {:else if player.videoShown && player.active}<div class="mini"><EngineView /></div>{/if}
-      {#if !online || player.error}
+      {#if notice}
         <div class="notice" role="alert">
-          <span>{online ? player.error : "İnternet bağlantısı yok. Bağlantı gelince devam edebilirsin."}</span>
-          {#if online}<button class="icon-button" aria-label="Kapat" onclick={() => (player.error = null)}><Icon path={mdiClose} size={20} /></button>{/if}
+          <span>{notice}</span>
+          {#if stuck}<button class="pill" onclick={reopen}>Yeniden dene</button>
+          {:else if online}<button class="icon-button" aria-label="Kapat" onclick={() => (player.error = null)}><Icon path={mdiClose} size={20} /></button>{/if}
         </div>
       {/if}
     </main>

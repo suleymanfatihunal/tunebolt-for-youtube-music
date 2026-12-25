@@ -10,6 +10,7 @@ use std::time::Instant;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+use crate::desktop::set_low_memory;
 use crate::error::{AppError, Result};
 use crate::model::{EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
 use health::HealthMonitor;
@@ -87,6 +88,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
             if let Err(error) = handle.hide() {
                 tracing::error!(%error, "motor penceresi gizlenemedi");
             }
+            set_low_memory(&handle, true);
         }
     });
     Ok(())
@@ -134,13 +136,20 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
         tracing::warn!(%error, "köprü komutu başarısız");
     }
     let state = app.state::<EngineState>();
-    let (changed, health) = {
+    let (changed, became_ready, health) = {
         let mut inner = state.lock();
+        let was_ready = inner.monitor.current().ready;
         inner.monitor.record(Instant::now(), &report);
         let changed = inner.snapshot != report.snapshot;
         inner.snapshot = report.snapshot.clone();
-        (changed, inner.monitor.current())
+        (changed, !was_ready && report.ready, inner.monitor.current())
     };
+    if became_ready {
+        let engine = window(app)?;
+        if !engine.is_visible().unwrap_or(true) {
+            set_low_memory(&engine, true);
+        }
+    }
     if health.heartbeats == 1 || health.heartbeats.is_multiple_of(60) {
         tracing::info!(
             ready = health.ready,

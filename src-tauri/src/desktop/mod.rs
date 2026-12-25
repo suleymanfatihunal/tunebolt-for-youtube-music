@@ -1,7 +1,11 @@
 //! Windows masaüstü entegrasyonu.
 
 #[cfg(windows)]
+mod memory;
+#[cfg(windows)]
 mod smtc;
+#[cfg(windows)]
+pub use memory::set_low_memory;
 #[cfg(windows)]
 pub use smtc::MediaControls;
 
@@ -22,6 +26,8 @@ mod unsupported {
 
         pub fn update(&self, _: &PlayerSnapshot) {}
     }
+
+    pub fn set_low_memory(_: &WebviewWindow, _: bool) {}
 }
 #[cfg(not(windows))]
-pub use unsupported::MediaControls;
+pub use unsupported::{MediaControls, set_low_memory};

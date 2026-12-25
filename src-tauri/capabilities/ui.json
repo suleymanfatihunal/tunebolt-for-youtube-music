@@ -3,5 +3,5 @@
   "identifier": "ui",
   "description": "Kendi arayüzümüz",
   "windows": ["main"],
-  "permissions": ["core:event:default", "allow-player-command", "allow-set-engine-visible", "allow-get-snapshot", "allow-get-health"]
+  "permissions": ["core:event:default", "allow-player-command", "allow-set-engine-visible", "allow-get-snapshot", "allow-get-health", "allow-get-page", "allow-get-continuation", "allow-search", "allow-search-suggestions", "allow-search-history", "allow-remove-search"]
 }

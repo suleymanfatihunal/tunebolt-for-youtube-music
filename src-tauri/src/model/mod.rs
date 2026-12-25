@@ -1,5 +1,7 @@
 //! Arayüz, çekirdek ve motor arasındaki ortak sözleşmeler.
 
+pub mod content;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

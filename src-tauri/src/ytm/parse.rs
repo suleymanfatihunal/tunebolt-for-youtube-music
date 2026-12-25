@@ -1,0 +1,387 @@
+//! Yanıtları modellere çevirir. Tanınmayan bölümler atlanır, eksik alanlar boş kalır;
+//! böylece YouTube bir alanı değiştirince bütün sayfa bozulmaz.
+
+use serde_json::Value;
+
+use crate::model::content::{Chip, Item, ItemKind, Page, PageHeader, PageLink, Shelf, ShelfLayout, TextRun};
+
+pub fn page(response: &Value) -> Page {
+    let mut page = Page::default();
+    let contents = &response["contents"];
+    let two_column = &contents["twoColumnBrowseResultsRenderer"];
+    let tab_lists = [
+        &contents["singleColumnBrowseResultsRenderer"]["tabs"],
+        &contents["tabbedSearchResultsRenderer"]["tabs"],
+        &two_column["tabs"],
+    ];
+    for tab in tab_lists.into_iter().flat_map(array) {
+        add_section_list(&mut page, &tab["tabRenderer"]["content"]["sectionListRenderer"]);
+    }
+    add_section_list(&mut page, &two_column["secondaryContents"]["sectionListRenderer"]);
+    add_section_list(&mut page, &response["continuationContents"]["sectionListContinuation"]);
+    for action in array(&response["onResponseReceivedActions"]) {
+        let items: Vec<Item> =
+            array(&action["appendContinuationItemsAction"]["continuationItems"]).filter_map(item).collect();
+        page.continuation = page.continuation.take().or_else(|| {
+            array(&action["appendContinuationItemsAction"]["continuationItems"]).find_map(continuation_item)
+        });
+        if !items.is_empty() {
+            page.shelves.push(Shelf { items, ..Default::default() });
+        }
+    }
+    page.header = page.header.take().or_else(|| header(&response["header"]));
+    page
+}
+
+pub fn suggestions(response: &Value) -> Vec<String> {
+    array(&response["contents"])
+        .flat_map(|section| array(&section["searchSuggestionsSectionRenderer"]["contents"]))
+        .filter_map(|entry| plain_text(&entry["searchSuggestionRenderer"]["suggestion"]))
+        .collect()
+}
+
+fn add_section_list(page: &mut Page, list: &Value) {
+    if page.chips.is_empty() {
+        page.chips = array(&list["header"]["chipCloudRenderer"]["chips"]).filter_map(chip).collect();
+    }
+    let mut previous_was_loose = false;
+    for section in array(&list["contents"]) {
+        if let Some(found) = header(section) {
+            page.header.get_or_insert(found);
+            continue;
+        }
+        if let Some(token) = continuation_item(section) {
+            page.continuation = Some(token);
+            continue;
+        }
+        let loose = section.get("itemSectionRenderer").is_some();
+        let Some(shelf) = shelf(section) else { continue };
+        // Arama sonuçları tek öğelik bölümler halinde gelir; ardışık olanlar tek listedir.
+        match page.shelves.last_mut() {
+            Some(last) if loose && previous_was_loose => last.items.extend(shelf.items),
+            _ => page.shelves.push(shelf),
+        }
+        previous_was_loose = loose;
+        if page.continuation.is_none() {
+            let shelf = first(section, &["musicPlaylistShelfRenderer", "musicShelfRenderer"]);
+            page.continuation = array(&shelf["contents"]).find_map(continuation_item).or_else(|| next_token(shelf));
+        }
+    }
+    if let Some(token) = next_token(list) {
+        page.continuation = Some(token);
+    }
+}
+
+fn next_token(list: &Value) -> Option<String> {
+    string(&list["continuations"][0]["nextContinuationData"]["continuation"])
+}
+
+fn continuation_item(value: &Value) -> Option<String> {
+    let endpoint = &value["continuationItemRenderer"]["continuationEndpoint"];
+    string(&endpoint["continuationCommand"]["token"]).or_else(|| {
+        array(&endpoint["commandExecutorCommand"]["commands"])
+            .find_map(|command| string(&command["continuationCommand"]["token"]))
+    })
+}
+
+fn chip(value: &Value) -> Option<Chip> {
+    let chip = &value["chipCloudChipRenderer"];
+    let endpoint = &chip["navigationEndpoint"];
+    Some(Chip {
+        label: plain_text(&chip["text"])?,
+        selected: chip["isSelected"].as_bool().unwrap_or(false),
+        params: string(&first(endpoint, &["browseEndpoint", "searchEndpoint"])["params"])?,
+    })
+}
+
+fn shelf(section: &Value) -> Option<Shelf> {
+    let card = &section["musicCardShelfRenderer"];
+    if card.is_object() {
+        let mut items = vec![top_result(card)?];
+        items.extend(array(&card["contents"]).filter_map(item));
+        return Some(Shelf { layout: ShelfLayout::TopResult, items, ..Default::default() });
+    }
+    let (body, layout) = [
+        ("musicCarouselShelfRenderer", ShelfLayout::Carousel),
+        ("musicImmersiveCarouselShelfRenderer", ShelfLayout::Carousel),
+        ("musicPlaylistShelfRenderer", ShelfLayout::List),
+        ("musicShelfRenderer", ShelfLayout::List),
+        ("itemSectionRenderer", ShelfLayout::List),
+        ("gridRenderer", ShelfLayout::Grid),
+    ]
+    .into_iter()
+    .find_map(|(key, layout)| section.get(key).map(|body| (body, layout)))?;
+
+    // Kitaplık, ızgarayı bir itemSectionRenderer içinde gönderir.
+    if let Some(grid) = array(&body["contents"]).find(|entry| entry.get("gridRenderer").is_some()) {
+        return shelf(grid);
+    }
+    let items: Vec<Item> = array(&body["contents"]).chain(array(&body["items"])).filter_map(item).collect();
+    if items.is_empty() {
+        return None;
+    }
+    let header = first(
+        &body["header"],
+        &[
+            "musicCarouselShelfBasicHeaderRenderer",
+            "musicImmersiveCarouselShelfBasicHeaderRenderer",
+            "gridHeaderRenderer",
+        ],
+    );
+    let title = if header.is_object() { &header["title"] } else { &body["title"] };
+    Some(Shelf {
+        layout,
+        title: plain_text(title),
+        strapline: plain_text(&header["strapline"]),
+        more: page_link(&title["runs"][0]["navigationEndpoint"])
+            .or_else(|| page_link(&header["moreContentButton"]["buttonRenderer"]["navigationEndpoint"]))
+            .or_else(|| page_link(&body["bottomEndpoint"])),
+        items,
+    })
+}
+
+fn item(value: &Value) -> Option<Item> {
+    let row = &value["musicResponsiveListItemRenderer"];
+    if row.is_object() {
+        return list_item(row);
+    }
+    let card = &value["musicTwoRowItemRenderer"];
+    if card.is_object() { card_item(card) } else { None }
+}
+
+fn list_item(row: &Value) -> Option<Item> {
+    let mut columns = array(&row["flexColumns"]).map(|column| {
+        let text = &column["musicResponsiveListItemFlexColumnRenderer"]["text"];
+        (text, runs(text))
+    });
+    let (title_text, title_runs) = columns.next()?;
+    let title: String = title_runs.into_iter().map(|run| run.text).collect();
+    if title.is_empty() {
+        return None;
+    }
+    let title_endpoint = &title_text["runs"][0]["navigationEndpoint"];
+    let endpoints = [title_endpoint, &row["navigationEndpoint"], play_endpoint(&row["overlay"])];
+    let mut item = with_endpoints(&endpoints);
+    item.title = title;
+    item.columns = columns.map(|(_, runs)| runs).filter(|runs| !runs.is_empty()).collect();
+    item.thumbnail = thumbnail(&row["thumbnail"]);
+    item.video_id = item.video_id.or_else(|| string(&row["playlistItemData"]["videoId"]));
+    item.duration = plain_text(&row["fixedColumns"][0]["musicResponsiveListItemFixedColumnRenderer"]["text"]);
+    item.index = plain_text(&row["index"]);
+    item.explicit = is_explicit(&row["badges"]);
+    Some(with_kind(item))
+}
+
+fn card_item(card: &Value) -> Option<Item> {
+    let mut item = with_endpoints(&[&card["navigationEndpoint"], play_endpoint(&card["thumbnailOverlay"])]);
+    item.title = plain_text(&card["title"])?;
+    item.columns = Some(runs(&card["subtitle"])).filter(|runs| !runs.is_empty()).into_iter().collect();
+    item.thumbnail = thumbnail(&card["thumbnailRenderer"]);
+    item.explicit = is_explicit(&card["subtitleBadges"]);
+    Some(with_kind(item))
+}
+
+fn top_result(card: &Value) -> Option<Item> {
+    let mut item = with_endpoints(&[&card["title"]["runs"][0]["navigationEndpoint"], &card["onTap"]]);
+    item.title = plain_text(&card["title"])?;
+    item.columns = Some(runs(&card["subtitle"])).filter(|runs| !runs.is_empty()).into_iter().collect();
+    item.thumbnail = thumbnail(&card["thumbnail"]);
+    Some(with_kind(item))
+}
+
+fn header(value: &Value) -> Option<PageHeader> {
+    // Kullanıcının kendi listesinde asıl başlık düzenleme başlığının içindedir.
+    let editable = &value["musicEditablePlaylistDetailHeaderRenderer"]["header"];
+    if editable.is_object() {
+        return header(editable);
+    }
+    let (body, kind) = [
+        ("musicImmersiveHeaderRenderer", ItemKind::Artist),
+        ("musicVisualHeaderRenderer", ItemKind::Artist),
+        ("musicResponsiveHeaderRenderer", ItemKind::Album),
+        ("musicDetailHeaderRenderer", ItemKind::Album),
+        ("musicHeaderRenderer", ItemKind::Other),
+    ]
+    .into_iter()
+    .find_map(|(key, kind)| value.get(key).map(|body| (body, kind)))?;
+    let listeners = runs(&body["monthlyListenerCount"]);
+    let description = &body["description"];
+    let nested = &description["musicDescriptionShelfRenderer"]["description"];
+    Some(PageHeader {
+        kind,
+        title: plain_text(&body["title"])?,
+        strapline: runs(&body["straplineTextOne"]),
+        subtitle: if listeners.is_empty() { runs(&body["subtitle"]) } else { listeners },
+        second_subtitle: runs(&body["secondSubtitle"]),
+        description: plain_text(if nested.is_object() { nested } else { description }),
+        thumbnail: thumbnail(&body["thumbnail"]).or_else(|| thumbnail(&body["foregroundThumbnail"])),
+    })
+}
+
+fn play_endpoint(overlay: &Value) -> &Value {
+    &overlay["musicItemThumbnailOverlayRenderer"]["content"]["musicPlayButtonRenderer"]["playNavigationEndpoint"]
+}
+
+/// İlk bulunan değer kazanır: uç noktalar önem sırasıyla verilir.
+fn with_endpoints(endpoints: &[&Value]) -> Item {
+    let find = |read: fn(&Value) -> Option<String>| endpoints.iter().find_map(|endpoint| read(endpoint));
+    Item {
+        video_id: find(|e| string(&e["watchEndpoint"]["videoId"])),
+        playlist_id: find(|e| string(&first(e, &["watchEndpoint", "watchPlaylistEndpoint"])["playlistId"])),
+        link: endpoints.iter().find_map(|endpoint| page_link(endpoint)),
+        ..Default::default()
+    }
+}
+
+fn with_kind(mut item: Item) -> Item {
+    item.kind = match &item.link {
+        Some(link) => kind_of(&link.browse_id),
+        None if item.video_id.is_some() => ItemKind::Track,
+        None => ItemKind::Other,
+    };
+    // Kapağın "çal" düğmesi albüm ve listelerde de bir şarkıyı gösterebilir.
+    if matches!(item.kind, ItemKind::Album | ItemKind::Playlist | ItemKind::Artist) {
+        item.video_id = None;
+    }
+    item
+}
+
+fn kind_of(browse_id: &str) -> ItemKind {
+    const PREFIXES: [(&str, ItemKind); 5] = [
+        ("MPREb_", ItemKind::Album),
+        ("MPSP", ItemKind::Podcast),
+        ("MPLAUC", ItemKind::Artist),
+        ("UC", ItemKind::Artist),
+        ("VL", ItemKind::Playlist),
+    ];
+    PREFIXES.iter().find(|(prefix, _)| browse_id.starts_with(prefix)).map_or(ItemKind::Other, |(_, kind)| *kind)
+}
+
+fn page_link(endpoint: &Value) -> Option<PageLink> {
+    let browse = &endpoint["browseEndpoint"];
+    Some(PageLink { browse_id: string(&browse["browseId"])?, params: string(&browse["params"]) })
+}
+
+fn is_explicit(badges: &Value) -> bool {
+    array(badges).any(|badge| badge["musicInlineBadgeRenderer"]["icon"]["iconType"] == "MUSIC_EXPLICIT_BADGE")
+}
+
+/// En büyük görsel sonda gelir.
+fn thumbnail(value: &Value) -> Option<String> {
+    let renderer = first(value, &["musicThumbnailRenderer", "croppedSquareThumbnailRenderer"]);
+    string(&array(&renderer["thumbnail"]["thumbnails"]).last()?["url"])
+}
+
+fn runs(text: &Value) -> Vec<TextRun> {
+    array(&text["runs"])
+        .filter_map(|run| {
+            Some(TextRun {
+                text: string(&run["text"])?,
+                browse_id: string(&run["navigationEndpoint"]["browseEndpoint"]["browseId"]),
+            })
+        })
+        .collect()
+}
+
+fn plain_text(text: &Value) -> Option<String> {
+    let joined: String = runs(text).into_iter().map(|run| run.text).collect();
+    Some(joined).filter(|text| !text.is_empty())
+}
+
+fn string(value: &Value) -> Option<String> {
+    value.as_str().filter(|text| !text.is_empty()).map(str::to_owned)
+}
+
+fn array(value: &Value) -> impl DoubleEndedIterator<Item = &Value> {
+    value.as_array().into_iter().flatten()
+}
+
+fn first<'a>(value: &'a Value, keys: &[&str]) -> &'a Value {
+    keys.iter().find_map(|key| value.get(key)).unwrap_or(&Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture(json: &str) -> Value {
+        serde_json::from_str(json).unwrap_or_default()
+    }
+
+    fn text(runs: &[TextRun]) -> String {
+        runs.iter().map(|run| run.text.as_str()).collect()
+    }
+
+    #[test]
+    fn parses_home() {
+        let page = page(&fixture(include_str!("../../../tests/fixtures/home.json")));
+        assert_eq!(page.chips.first().map(|chip| chip.label.as_str()), Some("Enerjik"));
+        // Zevk seçici bölümü tanınmaz ve atlanır.
+        assert_eq!(page.shelves.len(), 1);
+        let shelf = &page.shelves[0];
+        assert_eq!((shelf.layout, shelf.title.as_deref()), (ShelfLayout::Carousel, Some("Şarkı mix'leri")));
+        let song = &shelf.items[0];
+        assert_eq!((song.kind, song.title.as_str()), (ItemKind::Track, "Ha Leylim"));
+        assert_eq!(song.video_id.as_deref(), Some("OW666AK0_YA"));
+        assert_eq!(song.playlist_id.as_deref(), Some("RDAMVMOW666AK0_YA"));
+        assert_eq!(text(&song.columns[0]), "Mabel Matiz • 41 Mn dinlenme");
+        assert_eq!(song.columns[0][0].browse_id.as_deref(), Some("UCeHch28L__s_rBqZAqKa0zA"));
+        // Boş üçüncü sütun atılır.
+        assert_eq!(shelf.items[1].columns.len(), 1);
+        assert_eq!(page.continuation.as_deref(), Some("HOME_NEXT"));
+    }
+
+    #[test]
+    fn parses_search_and_joins_single_item_sections() {
+        let page = page(&fixture(include_str!("../../../tests/fixtures/search.json")));
+        assert_eq!(page.chips[0].params, "FILTER_ARTISTS");
+        assert_eq!(page.shelves.len(), 2);
+        let top = &page.shelves[0];
+        assert_eq!(top.layout, ShelfLayout::TopResult);
+        assert_eq!((top.items[0].kind, top.items[0].title.as_str()), (ItemKind::Artist, "Mabel Matiz"));
+        assert_eq!(top.items[1].kind, ItemKind::Album);
+        let kinds: Vec<_> = page.shelves[1].items.iter().map(|item| item.kind).collect();
+        assert_eq!(kinds, [ItemKind::Playlist, ItemKind::Track]);
+    }
+
+    #[test]
+    fn parses_artist() {
+        let page = page(&fixture(include_str!("../../../tests/fixtures/artist.json")));
+        let header = page.header.unwrap_or_default();
+        assert_eq!((header.kind, header.title.as_str()), (ItemKind::Artist, "Mabel Matiz"));
+        assert_eq!(text(&header.subtitle), "Aylık kitle: 30,8 Mn");
+        let [songs, albums] = page.shelves.as_slice() else { unreachable!("iki raf beklenir") };
+        assert_eq!(songs.layout, ShelfLayout::List);
+        assert!(songs.more.as_ref().is_some_and(|more| more.browse_id.starts_with("VLOLAK5uy")));
+        assert_eq!(songs.items[0].columns.len(), 3);
+        assert_eq!((albums.items[0].kind, albums.items[0].explicit), (ItemKind::Album, true));
+        assert_eq!(albums.items[0].video_id, None);
+    }
+
+    #[test]
+    fn parses_album() {
+        let page = page(&fixture(include_str!("../../../tests/fixtures/album.json")));
+        let header = page.header.unwrap_or_default();
+        assert_eq!((header.kind, header.title.as_str()), (ItemKind::Album, "Maya"));
+        assert_eq!(text(&header.strapline), "Mabel Matiz");
+        assert_eq!(text(&header.second_subtitle), "23 şarkı • 1 saat 39 dakika");
+        assert_eq!(header.description.as_deref(), Some("Dördüncü stüdyo albümü."));
+        let track = &page.shelves[0].items[0];
+        assert_eq!((track.index.as_deref(), track.duration.as_deref()), (Some("1"), Some("1:37")));
+        assert_eq!(text(&track.columns[0]), "408 B dinlenme");
+    }
+
+    #[test]
+    fn parses_suggestions() {
+        let found = suggestions(&fixture(include_str!("../../../tests/fixtures/suggestions.json")));
+        assert_eq!(found, ["mabel matiz", "mabel matiz ha leylim"]);
+    }
+
+    #[test]
+    fn unknown_responses_give_an_empty_page() {
+        for json in ["null", "[]", "{\"contents\":[1,2]}", "{\"contents\":{\"singleColumnBrowseResultsRenderer\":{}}}"]
+        {
+            assert_eq!(page(&fixture(json)), Page::default());
+        }
+    }
+}

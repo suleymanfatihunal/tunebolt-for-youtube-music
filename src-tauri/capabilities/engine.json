@@ -5,5 +5,5 @@
   "windows": ["engine"],
   "local": false,
   "remote": { "urls": ["https://music.youtube.com/*"] },
-  "permissions": ["allow-engine-report"]
+  "permissions": ["allow-engine-report", "allow-engine-response"]
 }

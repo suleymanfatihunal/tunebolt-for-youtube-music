@@ -4,22 +4,33 @@ mod engine;
 mod error;
 mod logging;
 mod model;
+mod storage;
+mod ytm;
 
 use tauri::{App, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use desktop::MediaControls;
 use engine::EngineState;
 pub use error::{AppError, Result};
+use storage::Storage;
 
 pub fn run() -> Result<()> {
     tauri::Builder::default()
         .manage(EngineState::default())
+        .manage(ytm::Requests::default())
         .invoke_handler(tauri::generate_handler![
             commands::engine_report,
+            commands::engine_response,
             commands::player_command,
             commands::set_engine_visible,
             commands::get_snapshot,
             commands::get_health,
+            commands::get_page,
+            commands::get_continuation,
+            commands::search,
+            commands::search_suggestions,
+            commands::search_history,
+            commands::remove_search,
         ])
         .setup(|app| setup(app).map_err(Into::into))
         .run(tauri::generate_context!())?;
@@ -30,11 +41,15 @@ fn setup(app: &mut App) -> Result<()> {
     app.manage(logging::init(&app.path().app_log_dir()?)?);
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "uygulama başladı");
 
+    app.manage(Storage::open(&app.path().app_local_data_dir()?.join("ytm.db"))?);
+
     let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("YTM Desktop")
         .inner_size(1280.0, 800.0)
         .min_inner_size(480.0, 400.0)
         .additional_browser_args(engine::BROWSER_ARGS)
+        // Arka plan denemeleri kullanıcıyı bölmesin.
+        .visible(!(cfg!(debug_assertions) && std::env::var_os("YTM_TEST_HIDDEN").is_some()))
         .build()?;
     app.manage(MediaControls::new(app.handle(), &main)?);
     // Medya oturumu durum olarak kaydedilmeden motor rapor göndermemeli.

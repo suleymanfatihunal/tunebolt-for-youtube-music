@@ -10,12 +10,20 @@ pub enum AppError {
     EngineNotReady,
     #[error("Geçersiz oynatıcı komutu")]
     InvalidCommand,
+    #[error("YouTube Music'ten içerik alınamadı. İnternet bağlantını denetleyip yeniden dene.")]
+    ContentRequest,
+    #[error("YouTube Music zamanında yanıt vermedi")]
+    ContentTimeout,
+    #[error("YouTube Music beklenmeyen bir yanıt gönderdi")]
+    UnexpectedContent,
     #[error("Pencere hatası: {0}")]
     Tauri(#[from] tauri::Error),
     #[error("Veri hatası: {0}")]
     Json(#[from] serde_json::Error),
     #[error("Dosya hatası: {0}")]
     Io(#[from] std::io::Error),
+    #[error("Veritabanı hatası: {0}")]
+    Database(#[from] rusqlite::Error),
     #[cfg(windows)]
     #[error("Windows hatası: {0}")]
     Windows(#[from] windows::core::Error),

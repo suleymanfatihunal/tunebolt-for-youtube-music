@@ -58,7 +58,8 @@
   let picturedId = null;
   function hasPicture(videoId) {
     const media = video();
-    if (media?.videoWidth && !media.paused && media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) picturedId = videoId;
+    const isPlaying = !!media?.videoWidth && !media.paused && media.currentTime > 0 && player().getDuration() > 0;
+    if (isPlaying && media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) picturedId = videoId;
     return picturedId === videoId;
   }
   // Şarkıda kapak, klipte ve reklamda video alanı görünür; hangisi olduğuna site karar verir.
@@ -320,6 +321,12 @@
   stageStyle.replaceSync(`
     html[${STAGE}], html[${STAGE}] body { overflow: hidden !important; background: #000 !important; }
     html[${STAGE}] body * { visibility: hidden !important; }
+    /* Çizilmeyen bölümlerin stili de hesaplanmaz; boyut değişince site bir saniyeye yakın takılıyordu.
+       Kuyruk satırları görünmeden de oluşur ve düğmeleri çalışır. */
+    html[${STAGE}] body > :not(ytmusic-app, svg), html[${STAGE}] ytmusic-app > :not(ytmusic-app-layout),
+    html[${STAGE}] ytmusic-app-layout > :not(ytmusic-player-page), html[${STAGE}] ytmusic-player-page .side-panel {
+      display: none !important;
+    }
     html[${STAGE}] ytmusic-player-page {
       inset: 0 !important; width: 100vw !important; height: 100vh !important; margin: 0 !important; padding: 0 !important;
       transform: none !important; will-change: auto !important; animation: none !important; z-index: 2147483647 !important;

@@ -55,7 +55,7 @@ export type PlayerCommand =
   | ({ kind: "addToQueue"; next: boolean } & PlayTarget)
   | ({ kind: "open" } & PlayTarget);
 
-export type ItemKind = "track" | "album" | "artist" | "playlist" | "podcast" | "other";
+export type ItemKind = "track" | "album" | "artist" | "playlist" | "podcast" | "episode" | "button" | "other";
 
 export interface TextRun {
   text: string;
@@ -80,6 +80,8 @@ export interface Item {
   explicit: boolean;
   like: LikeStatus | null;
   setVideoId: string | null;
+  color: string | null;
+  icon: string | null;
 }
 
 export interface Shelf {

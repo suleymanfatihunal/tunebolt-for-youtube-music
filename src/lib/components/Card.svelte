@@ -35,8 +35,6 @@
 </article>
 
 <style>
-  article { width: var(--card); }
-  .video { width: calc(var(--card) * 16 / 9); }
   .cover { position: relative; overflow: hidden; border-radius: 4px; background: var(--surface); }
   .artist .cover { border-radius: 50%; }
   .open { display: block; width: 100%; }

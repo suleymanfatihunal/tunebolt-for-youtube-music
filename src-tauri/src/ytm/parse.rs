@@ -23,6 +23,17 @@ pub fn page(response: &Value) -> Page {
     add_section_list(&mut page, &contents["sectionListRenderer"]);
     add_section_list(&mut page, &two_column["secondaryContents"]["sectionListRenderer"]);
     add_section_list(&mut page, &response["continuationContents"]["sectionListContinuation"]);
+    // Podcast bölümleri ve kitaplık ızgarası kendi rafının devamı olarak gelir.
+    let continued = first(
+        &response["continuationContents"],
+        &["musicShelfContinuation", "musicPlaylistShelfContinuation", "gridContinuation"],
+    );
+    let layout = if continued["items"].is_array() { ShelfLayout::Grid } else { ShelfLayout::List };
+    let items: Vec<Item> = array(&continued["contents"]).chain(array(&continued["items"])).filter_map(item).collect();
+    if !items.is_empty() {
+        page.shelves.push(Shelf { layout, items, ..Default::default() });
+        page.continuation = page.continuation.take().or_else(|| next_token(continued));
+    }
     for action in array(&response["onResponseReceivedActions"]) {
         let items: Vec<Item> =
             array(&action["appendContinuationItemsAction"]["continuationItems"]).filter_map(item).collect();
@@ -172,7 +183,49 @@ fn item(value: &Value) -> Option<Item> {
         return list_item(row);
     }
     let card = &value["musicTwoRowItemRenderer"];
-    if card.is_object() { card_item(card) } else { None }
+    if card.is_object() {
+        return card_item(card);
+    }
+    let episode = &value["musicMultiRowListItemRenderer"];
+    if episode.is_object() {
+        return episode_item(episode);
+    }
+    button_item(&value["musicNavigationButtonRenderer"])
+}
+
+fn episode_item(row: &Value) -> Option<Item> {
+    let mut item = with_endpoints(&[&row["onTap"], play_endpoint(&row["overlay"])]);
+    item.video_id.as_ref()?;
+    item.title = plain_text(&row["title"])?;
+    // Süre, "433 B görüntüleme • " gibi biten alt yazının devamıdır.
+    let progress = &row["playbackProgress"]["musicPlaybackProgressRenderer"]["durationText"];
+    item.duration = array(&progress["runs"]).filter_map(|run| string(&run["text"])).find(|text| !is_separator(text));
+    let mut subtitle = runs(&row["subtitle"]);
+    while subtitle.last().is_some_and(|run| is_separator(&run.text)) {
+        subtitle.pop();
+    }
+    let detail = if row["secondTitle"].is_object() { &row["secondTitle"] } else { &row["description"] };
+    item.columns = vec![subtitle, runs(detail)];
+    item.thumbnail = thumbnail(&row["thumbnail"]);
+    item.link = None;
+    item.kind = ItemKind::Episode;
+    Some(item)
+}
+
+fn is_separator(text: &str) -> bool {
+    text.trim() == "•"
+}
+
+fn button_item(button: &Value) -> Option<Item> {
+    Some(Item {
+        kind: ItemKind::Button,
+        title: plain_text(&button["buttonText"])?,
+        link: Some(page_link(&button["clickCommand"])?),
+        // Renk ARGB sayısı olarak gelir.
+        color: button["solid"]["leftStripeColor"].as_u64().map(|argb| format!("#{:06x}", argb & 0xff_ffff)),
+        icon: string(&button["iconStyle"]["icon"]["iconType"]),
+        ..Default::default()
+    })
 }
 
 fn list_item(row: &Value) -> Option<Item> {
@@ -193,7 +246,8 @@ fn list_item(row: &Value) -> Option<Item> {
     item.thumbnail = thumbnail(&row["thumbnail"]);
     item.video_id = item.video_id.or_else(|| string(&row["playlistItemData"]["videoId"]));
     item.duration = plain_text(&row["fixedColumns"][0]["musicResponsiveListItemFixedColumnRenderer"]["text"]);
-    item.index = plain_text(&row["index"]);
+    item.index = plain_text(&row["index"])
+        .or_else(|| plain_text(&row["customIndexColumn"]["musicCustomIndexColumnRenderer"]["text"]));
     item.explicit = is_explicit(&row["badges"]);
     item.like = like_status(&row["menu"]);
     item.set_video_id = string(&row["playlistItemData"]["playlistSetVideoId"]);
@@ -501,6 +555,47 @@ mod tests {
         assert_eq!(header.play.and_then(|target| target.playlist_id).as_deref(), Some("OLAK"));
         assert_eq!(header.shuffle.and_then(|target| target.params).as_deref(), Some("SHUFFLE"));
         assert_eq!(header.radio, None);
+    }
+
+    #[test]
+    fn parses_category_buttons_and_episodes() {
+        let page = page(&json!({ "contents": { "sectionListRenderer": { "contents": [
+            { "gridRenderer": { "items": [
+                { "musicNavigationButtonRenderer": {
+                    "buttonText": { "runs": [{ "text": "Listeler" }] },
+                    "iconStyle": { "icon": { "iconType": "TRENDING_UP" } },
+                    "clickCommand": { "browseEndpoint": { "browseId": "FEmusic_charts" } } } },
+                { "musicNavigationButtonRenderer": {
+                    "buttonText": { "runs": [{ "text": "Gevşeme" }] },
+                    "solid": { "leftStripeColor": 4278232339_u32 },
+                    "clickCommand": { "browseEndpoint": { "browseId": "FEmusic_moods", "params": "p" } } } } ] } },
+            { "musicCarouselShelfRenderer": { "contents": [{ "musicMultiRowListItemRenderer": {
+                "title": { "runs": [{ "text": "Bölüm" }] },
+                "subtitle": { "runs": [{ "text": "433 B görüntüleme" }, { "text": " • " }] },
+                "secondTitle": { "runs": [{ "text": "Podcast" }] },
+                "playbackProgress": { "musicPlaybackProgressRenderer": {
+                    "durationText": { "runs": [{ "text": " • " }, { "text": "19 dk." }] } } },
+                "onTap": { "watchEndpoint": { "videoId": "v1" } } } }] } }
+        ] } } }));
+        let buttons = &page.shelves[0].items;
+        assert_eq!((buttons[0].kind, buttons[0].icon.as_deref()), (ItemKind::Button, Some("TRENDING_UP")));
+        assert_eq!(buttons[1].color.as_deref(), Some("#00a513"));
+        assert_eq!(buttons[1].link.as_ref().and_then(|link| link.params.as_deref()), Some("p"));
+        let episode = &page.shelves[1].items[0];
+        assert_eq!((episode.kind, episode.video_id.as_deref()), (ItemKind::Episode, Some("v1")));
+        assert_eq!(episode.duration.as_deref(), Some("19 dk."));
+        assert_eq!(text(&episode.columns[0]), "433 B görüntüleme");
+        assert_eq!(text(&episode.columns[1]), "Podcast");
+    }
+
+    #[test]
+    fn continues_a_single_shelf() {
+        let page = page(&json!({ "continuationContents": { "musicShelfContinuation": {
+            "contents": [{ "musicMultiRowListItemRenderer": {
+                "title": { "runs": [{ "text": "Bölüm" }] }, "onTap": { "watchEndpoint": { "videoId": "v1" } } } }],
+            "continuations": [{ "nextContinuationData": { "continuation": "NEXT" } }] } } }));
+        assert_eq!(page.shelves[0].items.len(), 1);
+        assert_eq!(page.continuation.as_deref(), Some("NEXT"));
     }
 
     #[test]

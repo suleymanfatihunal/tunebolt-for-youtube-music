@@ -42,7 +42,7 @@ export type PlayerCommand =
   | { kind: "play" | "pause" | "next" | "previous" | "toggleShuffle" | "cycleRepeat" | "toggleMute" }
   | { kind: "seek"; seconds: number }
   | { kind: "setVolume"; volume: number }
-  | { kind: "playQueueItem"; index: number }
+  | { kind: "playQueueItem"; index: number; videoId: string | null }
   | ({ kind: "open" } & PlayTarget);
 
 export type ItemKind = "track" | "album" | "artist" | "playlist" | "podcast" | "other";

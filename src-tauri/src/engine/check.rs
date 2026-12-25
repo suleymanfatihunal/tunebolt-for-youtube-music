@@ -1,7 +1,7 @@
 //! Hata ayıklama derlemesindeki arka plan denemeleri. Başlık gibi kişisel içerik günlüğe girmez.
 //!
 //! - `YTM_TEST_CONTENT`: içerik isteklerini dener.
-//! - `YTM_TEST_VIDEO=<kimlik>`: şarkıyı kısık sesle açar.
+//! - `YTM_TEST_VIDEO=<kimlik>`: şarkıyı sessizce açar, sonunda duraklatıp ses düzeyini geri verir.
 //! - `YTM_TEST_CONTROLS`: ardından oynatıcı komutlarını, parça geçişini ve arayüzü dener.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,7 +34,8 @@ pub fn run_once(app: &AppHandle, ready: bool) {
 }
 
 async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
-    super::send(app, &PlayerCommand::SetVolume { volume: 10 })?;
+    let volume = app.state::<EngineState>().snapshot().volume;
+    super::send(app, &PlayerCommand::SetVolume { volume: 0 })?;
     let target = PlayTarget { video_id: Some(video_id.into()), ..Default::default() };
     super::send(app, &PlayerCommand::Open { target })?;
     let opened = wait(app, 20, |s, _| s.video_id.as_deref() == Some(video_id) && s.playing && !s.ad_playing).await;
@@ -42,6 +43,11 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
     if opened && std::env::var_os("YTM_TEST_CONTROLS").is_some() {
         controls(app).await?;
     }
+    super::send(app, &PlayerCommand::Pause)?;
+    log(app, "son duraklatma", wait(app, 5, |s, _| !s.playing).await);
+    super::send(app, &PlayerCommand::SetVolume { volume })?;
+    log(app, "ses düzeyi", wait(app, 5, |s, _| s.volume == volume).await);
+    tracing::info!("denemeler bitti");
     Ok(())
 }
 
@@ -78,7 +84,7 @@ async fn controls(app: &AppHandle) -> Result<()> {
     let queue = app.state::<EngineState>().queue();
     let index = queue.selected.unwrap_or(0) + 2;
     let expected = queue.items.iter().chain(&queue.automix).nth(index).and_then(|item| item.video_id.clone());
-    super::send(app, &PlayerCommand::PlayQueueItem { index })?;
+    super::send(app, &PlayerCommand::PlayQueueItem { index, video_id: expected.clone() })?;
     let jumped = expected.is_some() && wait(app, 15, |s, _| s.video_id == expected && s.playing).await;
     log(app, "kuyrukta atlama", jumped);
     if !jumped {

@@ -5,6 +5,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
+use crate::desktop::shortcuts::{self, ShortcutInfo};
 use crate::desktop::{MediaControls, notify, tray, window};
 use crate::engine::{self, EngineState};
 use crate::error::Result;
@@ -91,6 +92,11 @@ pub async fn place_engine(app: AppHandle, area: Option<Area>) -> Result<()> {
 #[tauri::command]
 pub async fn get_settings(app: AppHandle) -> Settings {
     settings::current(&app)
+}
+
+#[tauri::command]
+pub async fn get_shortcuts(app: AppHandle) -> Vec<ShortcutInfo> {
+    shortcuts::list(&app)
 }
 
 #[tauri::command]

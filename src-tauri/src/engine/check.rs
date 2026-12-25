@@ -10,10 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
-use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use super::EngineState;
-use crate::desktop::window;
+use crate::desktop::{shortcuts, window};
 use crate::error::{AppError, Result};
 use crate::model::content::PlayTarget;
 use crate::model::{Area, PlayerCommand, PlayerSnapshot, Queue, RepeatMode};
@@ -58,11 +57,12 @@ async fn desktop(app: &AppHandle) -> Result<()> {
         }
     }
 
-    let registered = || app.global_shortcut().is_registered("ctrl+alt+space");
+    let active = || shortcuts::list(app).into_iter().filter(|shortcut| shortcut.active).count();
     settings::save(app, &Settings { shortcuts: true, ..before.clone() })?;
-    log(app, "kısayolların açılması", registered());
+    tracing::info!(shortcuts = ?shortcuts::list(app), "kısayol ayrıntısı");
+    log(app, "kısayolların açılması", active() > 0);
     settings::save(app, &Settings { shortcuts: false, ..before.clone() })?;
-    log(app, "kısayolların kapanması", !registered());
+    log(app, "kısayolların kapanması", active() == 0);
 
     // Kullanıcının kendi kaydı varsa ona dokunulmaz.
     if before.autostart {

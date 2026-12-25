@@ -13,6 +13,7 @@ fn main() {
         "get_account",
         "place_engine",
         "get_settings",
+        "get_shortcuts",
         "save_settings",
         "set_mini",
         "get_snapshot",

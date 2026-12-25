@@ -40,6 +40,13 @@ export interface Settings {
   autostart: boolean;
 }
 
+export interface ShortcutInfo {
+  action: string;
+  /** Ctrl ve Alt ile birlikte basılan tuş. */
+  key: string;
+  active: boolean;
+}
+
 /** Ana pencerede, CSS pikseli olarak bir alan. */
 export interface Area {
   x: number;
@@ -192,6 +199,7 @@ export const getSnapshot = () => invoke<PlayerSnapshot>("get_snapshot");
 export const getQueue = () => invoke<Queue>("get_queue");
 
 export const getSettings = () => invoke<Settings>("get_settings");
+export const getShortcuts = () => invoke<ShortcutInfo[]>("get_shortcuts");
 export const saveSettings = (settings: Settings) => invoke<void>("save_settings", { settings });
 export const setMini = (mini: boolean) => invoke<void>("set_mini", { mini });
 

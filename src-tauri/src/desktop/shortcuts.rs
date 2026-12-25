@@ -1,5 +1,6 @@
 //! Pencere arkadayken de çalışan kısayollar. Medya tuşlarını Windows medya oturumu karşılar.
 
+use serde::Serialize;
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -16,20 +17,54 @@ enum Action {
     ShowWindow,
 }
 
-/// Türkçe klavyede Ctrl+Alt (AltGr) ile karakter yazan tuşlar kullanılmaz. Arayüzdeki listeyle aynı olmalı.
-const SHORTCUTS: [(&str, Action); 4] = [
-    ("ctrl+alt+space", Action::Toggle),
-    ("ctrl+alt+right", Action::Next),
-    ("ctrl+alt+left", Action::Previous),
-    ("ctrl+alt+home", Action::ShowWindow),
+impl Action {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Toggle => "Oynat veya duraklat",
+            Self::Next => "Sonraki şarkı",
+            Self::Previous => "Önceki şarkı",
+            Self::ShowWindow => "Pencereyi göster",
+        }
+    }
+}
+
+/// Kısayol, ekranda görünen adı ve işi. Türkçe klavyede Ctrl+Alt (AltGr) ile karakter yazan tuşlar kullanılmaz.
+const SHORTCUTS: [(&str, &str, Action); 4] = [
+    ("ctrl+alt+down", "Aşağı ok", Action::Toggle),
+    ("ctrl+alt+right", "Sağ ok", Action::Next),
+    ("ctrl+alt+left", "Sol ok", Action::Previous),
+    ("ctrl+alt+home", "Home", Action::ShowWindow),
 ];
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortcutInfo {
+    pub action: &'static str,
+    /// Ctrl ve Alt ile birlikte basılan tuş.
+    pub key: &'static str,
+    /// Açık olduğu halde kapalıysa tuşları başka bir program kullanıyordur.
+    pub active: bool,
+}
+
+pub fn list(app: &AppHandle) -> Vec<ShortcutInfo> {
+    SHORTCUTS
+        .into_iter()
+        .map(|(keys, key, action)| ShortcutInfo {
+            action: action.label(),
+            key,
+            active: app.global_shortcut().is_registered(keys),
+        })
+        .collect()
+}
+
+/// Tuşları dolu olan kısayol atlanır, diğerleri çalışır; hangisinin atlandığı ayarlarda görünür.
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
     let shortcuts = app.global_shortcut();
+    shortcuts.unregister_all().map_err(|error| AppError::Shortcut(error.to_string()))?;
     if !enabled {
-        return shortcuts.unregister_all().map_err(|error| AppError::Shortcut(error.to_string()));
+        return Ok(());
     }
-    for (keys, action) in SHORTCUTS {
+    for (keys, _, action) in SHORTCUTS {
         let registered = shortcuts.on_shortcut(keys, move |app, _, event| {
             if event.state == ShortcutState::Pressed {
                 run(app, action);
@@ -37,10 +72,6 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
         });
         if let Err(error) = registered {
             tracing::warn!(keys, %error, "genel kısayol kaydedilemedi");
-            if let Err(error) = shortcuts.unregister_all() {
-                tracing::warn!(%error, "genel kısayollar geri alınamadı");
-            }
-            return Err(AppError::ShortcutTaken(keys));
         }
     }
     Ok(())

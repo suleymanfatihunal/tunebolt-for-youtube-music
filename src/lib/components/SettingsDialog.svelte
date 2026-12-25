@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getVersion } from "@tauri-apps/api/app";
-  import { getSettings, saveSettings, type Settings } from "../api";
+  import { getSettings, getShortcuts, saveSettings, type Settings, type ShortcutInfo } from "../api";
   import { ui } from "../state/ui.svelte";
   import Status from "./Status.svelte";
 
@@ -20,15 +20,9 @@
       toggles: [{ key: "shortcuts", label: "Genel kısayollar", detail: "Başka bir programdayken de çalışır." }],
     },
   ];
-  // `desktop/shortcuts.rs` ile aynı olmalı.
-  const shortcuts = [
-    ["Oynat veya duraklat", "Boşluk"],
-    ["Sonraki şarkı", "Sağ ok"],
-    ["Önceki şarkı", "Sol ok"],
-    ["Pencereyi göster", "Home"],
-  ];
 
   let settings = $state.raw<Settings | null>(null);
+  let shortcuts = $state.raw<ShortcutInfo[]>([]);
   let version = $state("");
   let error = $state<string | null>(null);
   let element: HTMLDialogElement;
@@ -37,7 +31,7 @@
   async function load() {
     error = null;
     try {
-      [settings, version] = await Promise.all([getSettings(), getVersion()]);
+      [settings, shortcuts, version] = await Promise.all([getSettings(), getShortcuts(), getVersion()]);
     } catch (cause) {
       error = String(cause);
     }
@@ -51,6 +45,7 @@
     error = null;
     try {
       await saveSettings(settings);
+      if ("shortcuts" in part) shortcuts = await getShortcuts();
     } catch (cause) {
       settings = before;
       error = String(cause);
@@ -86,7 +81,10 @@
         {/each}
       {/each}
       <dl class={{ off: !settings.shortcuts }}>
-        {#each shortcuts as [action, key] (action)}<dt>{action}</dt><dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>{key}</kbd></dd>{/each}
+        {#each shortcuts as { action, key, active } (key)}
+          <dt>{action}{#if settings.shortcuts && !active}<em>Bu tuşları başka bir program kullanıyor</em>{/if}</dt>
+          <dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>{key}</kbd></dd>
+        {/each}
       </dl>
       <p>YTM Desktop {version}</p>
     </div>
@@ -112,6 +110,7 @@
   dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 4px 0 0; color: var(--text-2); }
   .off { opacity: 0.5; }
   dd { margin: 0; }
+  em { display: block; margin-top: 2px; color: var(--text); font-size: 12px; font-style: normal; }
   kbd { padding: 2px 6px; border: 1px solid var(--outline); border-radius: 4px; font: inherit; font-size: 12px; }
   p { padding: 24px 0 0; color: var(--text-3); }
   .error { padding-top: 16px; color: var(--text); }

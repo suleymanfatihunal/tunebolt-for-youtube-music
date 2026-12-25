@@ -91,9 +91,10 @@ pub enum PlayerCommand {
     ToggleShuffle,
     CycleRepeat,
     ToggleMute,
-    /// Kuyruktaki (sonra otomatik oynatmadaki) sıraya atlar.
+    /// Kuyruktaki (sonra otomatik oynatmadaki) sıraya atlar. Kuyruk o sırada değiştiyse `video_id` esas alınır.
     PlayQueueItem {
         index: usize,
+        video_id: Option<String>,
     },
 }
 

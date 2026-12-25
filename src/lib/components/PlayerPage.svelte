@@ -57,7 +57,7 @@
 </script>
 
 {#snippet row(item: QueueItem, index: number, selected: boolean)}
-  <button class={["queue-row", { selected }]} aria-current={selected} onclick={() => (selected ? player.toggle() : player.send({ kind: "playQueueItem", index }))}>
+  <button class={["queue-row", { selected }]} aria-current={selected} onclick={() => (selected ? player.toggle() : player.send({ kind: "playQueueItem", index, videoId: item.videoId }))}>
     <span class="thumb"><img src={sized(item.thumbnail, 64)} alt="" loading="lazy" /><i><Icon path={selected && s.playing ? mdiVolumeHigh : mdiPlay} size={20} /></i></span>
     <span class="text"><b class="ellipsis">{item.title}</b><span class="ellipsis">{item.artist}</span></span>
     <span class="duration">{item.duration ?? ""}</span>

@@ -97,6 +97,8 @@
 
   // Pencere gizliyken site bazen şarkıyı yükleyip başlatmıyor ya da gezinme olayını kaçırıyor.
   // Kullanıcı çalma istediyse kısa bir süre izlenir ve gerekirse sitenin oynatıcısına yeniden söylenir.
+  const PENDING_CHECK_MS = 250;
+  const NUDGE_LOADED_AFTER_MS = 800;
   const NUDGE_AFTER_MS = 2000;
   const RETRY_AFTER_MS = 5000;
   const GIVE_UP_AFTER_MS = 15000;
@@ -105,16 +107,27 @@
 
   const loadedId = () => player()?.getVideoData?.()?.video_id || null;
   function expectPlayback(target = null) {
-    pending = { since: Date.now(), before: loadedId(), target, retried: false };
+    stopWaiting();
+    pending = { since: Date.now(), nudgedAt: 0, before: loadedId(), target, retried: false };
+    ensurePlayback();
+  }
+
+  function stopWaiting() {
+    clearTimeout(pending?.timer);
+    pending = null;
   }
 
   function ensurePlayback() {
-    if (!pending || !isReady()) return;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending.timer = setTimeout(ensurePlayback, PENDING_CHECK_MS);
     const waited = Date.now() - pending.since;
-    if (waited > GIVE_UP_AFTER_MS) pending = null;
+    if (waited > GIVE_UP_AFTER_MS) return stopWaiting();
     // Reklam sırasında oynatıcıya dokunulmaz.
-    if (!pending || waited < NUDGE_AFTER_MS || siteState()?.player?.adPlaying) return;
+    if (!isReady() || siteState()?.player?.adPlaying) return;
     const state = player().getPlayerState();
+    const loaded = state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    if (waited < (loaded ? NUDGE_LOADED_AFTER_MS : NUDGE_AFTER_MS)) return;
     const { target, before } = pending;
     const missed = !!target?.videoId && loadedId() === before && before !== target.videoId;
     const detail = `durum ${state}, hazırlık ${video()?.readyState}, ${waited} ms`;
@@ -123,7 +136,8 @@
       pending.retried = true;
       navigate(target);
       report({ ready: true, snapshot: snapshot(), error: `şarkı açılmadı, yeniden istendi (${detail})` });
-    } else if (WAITING_STATES.has(state)) {
+    } else if (WAITING_STATES.has(state) && Date.now() - pending.nudgedAt > NUDGE_AFTER_MS) {
+      pending.nudgedAt = Date.now();
       player().playVideo();
       report({ ready: true, snapshot: snapshot(), error: `çalma başlamadı, yeniden istendi (${detail})` });
     }
@@ -141,7 +155,7 @@
       player().playVideo();
     },
     pause: () => {
-      pending = null;
+      stopWaiting();
       player().pauseVideo();
     },
     next: () => {
@@ -157,9 +171,14 @@
     toggleMute: () => (player().isMuted() ? player().unMute() : player().mute()),
     toggleShuffle: () => clickBar(".shuffle"),
     cycleRepeat: () => clickBar(".repeat"),
-    playQueueItem: ({ index }) => {
+    // Kuyruk, arayüz gösterdikten sonra değişmiş olabilir; seçilen şarkı kimliğiyle bulunur.
+    playQueueItem: ({ index, videoId }) => {
+      const { items, automixItems } = siteState().queue;
+      const ids = [...items, ...automixItems].map((entry) => queueItem(entry).videoId);
+      const row = !videoId || ids[index] === videoId ? index : ids.indexOf(videoId);
+      if (row < 0) throw new Error("şarkı artık kuyrukta değil");
       expectPlayback();
-      click(queueRows()[index]?.querySelector("ytmusic-play-button-renderer"));
+      click(queueRows()[row]?.querySelector("ytmusic-play-button-renderer"));
     },
     open: ({ videoId, playlistId, params }) => {
       const target = Object.fromEntries(Object.entries({ videoId, playlistId, params }).filter(([, value]) => value));
@@ -197,8 +216,5 @@
   for (const type of ["play", "pause", "ended", "seeked", "volumechange", "loadedmetadata"]) {
     document.addEventListener(type, send, true);
   }
-  setInterval(() => {
-    send();
-    ensurePlayback();
-  }, HEARTBEAT_MS);
+  setInterval(send, HEARTBEAT_MS);
 })();

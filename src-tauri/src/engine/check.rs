@@ -79,7 +79,14 @@ async fn controls(app: &AppHandle) -> Result<()> {
     let index = queue.selected.unwrap_or(0) + 2;
     let expected = queue.items.iter().chain(&queue.automix).nth(index).and_then(|item| item.video_id.clone());
     super::send(app, &PlayerCommand::PlayQueueItem { index })?;
-    log("kuyrukta atlama", expected.is_some() && wait(app, 15, |s, _| s.video_id == expected && s.playing).await);
+    let jumped = expected.is_some() && wait(app, 15, |s, _| s.video_id == expected && s.playing).await;
+    log("kuyrukta atlama", jumped);
+    if !jumped {
+        let state = app.state::<EngineState>();
+        let (current, queue) = (state.snapshot().video_id, state.queue());
+        let landed = queue.items.iter().chain(&queue.automix).position(|item| item.video_id == current);
+        tracing::warn!(index, ?landed, selected = queue.selected, had_target = expected.is_some(), "atlanan yer");
+    }
 
     let previous = app.state::<EngineState>().snapshot().video_id;
     super::send(app, &PlayerCommand::Next)?;

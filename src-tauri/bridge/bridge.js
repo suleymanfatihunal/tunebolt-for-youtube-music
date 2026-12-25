@@ -40,10 +40,18 @@
     sendQueue();
   };
 
-  const queueRows = () => [
-    ...document.querySelectorAll("ytmusic-player-queue #contents ytmusic-player-queue-item"),
-    ...document.querySelectorAll("ytmusic-player-queue #automix-contents ytmusic-player-queue-item"),
-  ];
+  // Şarkı ve video sürümü olan parçalar, içinde iki satır bulunan bir sarmalayıcıyla gösterilir;
+  // sıra numaraları şaşmasın diye yalnızca asıl sürümün satırı sayılır.
+  const ROW = "ytmusic-player-queue-item";
+  const queueRows = () =>
+    ["#contents", "#automix-contents"].flatMap((list) =>
+      [...document.querySelectorAll(`ytmusic-player-queue ${list} ${ROW}`)].filter(
+        (row) => !row.closest("#counterpart-renderer"),
+      ),
+    );
+  const isSelected = (row) =>
+    row.hasAttribute("selected") ||
+    !!row.closest("ytmusic-playlist-panel-video-wrapper-renderer")?.querySelector(`${ROW}[selected]`);
   const text = (value) => value?.runs?.map((run) => run.text).join("") ?? "";
 
   function queueItem(entry) {
@@ -65,7 +73,7 @@
   function sendQueue() {
     const queue = siteState()?.queue;
     if (!queue) return;
-    const marked = queueRows().findIndex((row) => row.hasAttribute("selected"));
+    const marked = queueRows().findIndex(isSelected);
     const selected = marked >= 0 && marked < queue.items.length ? marked : null;
     const current = [queue.items, queue.automixItems, selected, queue.repeatMode, queue.shuffleEnabled];
     if (current.every((value, i) => value === lastQueue[i])) return;
@@ -80,19 +88,24 @@
     window.__TAURI_INTERNALS__?.invoke("engine_queue", { queue: payload }).catch(() => {});
   }
 
-  const click = (selector) => document.querySelector(`ytmusic-player-bar ${selector}`)?.click();
+  // Öğe yoksa hata sessizce yutulmaz, `run` tarafından bildirilir.
+  function click(element) {
+    if (!element) throw new Error("sayfada düğme bulunamadı");
+    element.click();
+  }
+  const clickBar = (selector) => click(document.querySelector(`ytmusic-player-bar ${selector}`));
 
   const commands = {
     play: () => player().playVideo(),
     pause: () => player().pauseVideo(),
-    next: () => click(".next-button"),
-    previous: () => click(".previous-button"),
+    next: () => clickBar(".next-button"),
+    previous: () => clickBar(".previous-button"),
     seek: ({ seconds }) => player().seekTo(seconds, true),
     setVolume: ({ volume }) => player().setVolume(volume),
     toggleMute: () => (player().isMuted() ? player().unMute() : player().mute()),
-    toggleShuffle: () => click(".shuffle"),
-    cycleRepeat: () => click(".repeat"),
-    playQueueItem: ({ index }) => queueRows()[index]?.querySelector("ytmusic-play-button-renderer")?.click(),
+    toggleShuffle: () => clickBar(".shuffle"),
+    cycleRepeat: () => clickBar(".repeat"),
+    playQueueItem: ({ index }) => click(queueRows()[index]?.querySelector("ytmusic-play-button-renderer")),
     // Sitenin kendi gezinme olayı; kuyruk ve otomatik oynatma böylece sitede kalır.
     open: ({ videoId, playlistId, params }) => {
       const target = Object.fromEntries(Object.entries({ videoId, playlistId, params }).filter(([, value]) => value));

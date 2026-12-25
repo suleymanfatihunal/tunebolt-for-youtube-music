@@ -18,6 +18,7 @@ export interface PlayerSnapshot {
 
 export interface QueueItem {
   videoId: string | null;
+  counterpartId: string | null;
   title: string;
   artist: string;
   thumbnail: string | null;

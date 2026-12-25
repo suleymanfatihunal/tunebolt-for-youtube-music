@@ -81,17 +81,28 @@ async fn controls(app: &AppHandle) -> Result<()> {
     super::send(app, &PlayerCommand::Play)?;
     log(app, "sürdürme", wait(app, 5, |s, _| s.playing).await);
 
+    // Karıştırma, kuyruğu yeniden kurdurur; şarkı kimlikleri oturmadan sıra seçilmez.
+    log(app, "kuyruğun oturması", settle(app).await);
     let queue = app.state::<EngineState>().queue();
     let index = queue.selected.unwrap_or(0) + 2;
-    let expected = queue.items.iter().chain(&queue.automix).nth(index).and_then(|item| item.video_id.clone());
-    super::send(app, &PlayerCommand::PlayQueueItem { index, video_id: expected.clone() })?;
-    let jumped = expected.is_some() && wait(app, 15, |s, _| s.video_id == expected && s.playing).await;
-    log(app, "kuyrukta atlama", jumped);
-    if !jumped {
+    if let Some(item) = queue.items.iter().chain(&queue.automix).nth(index).cloned() {
+        let is_target = |id: &Option<String>| id.is_some() && (*id == item.video_id || *id == item.counterpart_id);
+        super::send(app, &PlayerCommand::PlayQueueItem { index, video_id: item.video_id.clone() })?;
+        let jumped = wait(app, 15, |s, _| is_target(&s.video_id) && s.playing).await;
+        log(app, "kuyrukta atlama", jumped);
         let state = app.state::<EngineState>();
-        let (current, queue) = (state.snapshot().video_id, state.queue());
-        let landed = queue.items.iter().chain(&queue.automix).position(|item| item.video_id == current);
-        tracing::warn!(index, ?landed, selected = queue.selected, had_target = expected.is_some(), "atlanan yer");
+        let (current, after) = (state.snapshot().video_id, state.queue());
+        tracing::info!(
+            index,
+            has_counterpart = item.counterpart_id.is_some(),
+            played_counterpart = current.is_some() && current == item.counterpart_id,
+            before = queue.items.len(),
+            after = after.items.len(),
+            selected = after.selected,
+            "atlama ayrıntısı"
+        );
+    } else {
+        log(app, "kuyrukta atlama", false);
     }
 
     let previous = app.state::<EngineState>().snapshot().video_id;
@@ -126,6 +137,22 @@ async fn controls(app: &AppHandle) -> Result<()> {
         |counts| tracing::info!(%counts, "arayüz denemesi"),
     )?;
     Ok(())
+}
+
+/// Kuyruk üç saniye boyunca değişmeyene kadar bekler.
+async fn settle(app: &AppHandle) -> bool {
+    let mut last = app.state::<EngineState>().queue();
+    let mut unchanged = 0;
+    for _ in 0..80 {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        let queue = app.state::<EngineState>().queue();
+        unchanged = if queue == last { unchanged + 1 } else { 0 };
+        last = queue;
+        if unchanged == 12 {
+            return true;
+        }
+    }
+    false
 }
 
 async fn wait(app: &AppHandle, seconds: u32, done: impl Fn(&PlayerSnapshot, &Queue) -> bool) -> bool {

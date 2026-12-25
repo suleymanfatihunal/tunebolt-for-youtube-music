@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ui",
+  "description": "Kendi arayüzümüz",
+  "windows": ["main"],
+  "permissions": ["core:event:default", "allow-player-command", "allow-set-engine-visible", "allow-get-snapshot", "allow-get-health"]
+}

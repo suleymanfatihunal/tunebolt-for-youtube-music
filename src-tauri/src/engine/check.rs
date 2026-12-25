@@ -36,7 +36,9 @@ pub fn run_once(app: &AppHandle, ready: bool) {
 async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
     let volume = app.state::<EngineState>().snapshot().volume;
     super::send(app, &PlayerCommand::SetVolume { volume: 0 })?;
-    let target = PlayTarget { video_id: Some(video_id.into()), ..Default::default() };
+    // Arayüz de tek şarkıyı kendi radyosuyla açar.
+    let playlist_id = Some(format!("RDAMVM{video_id}"));
+    let target = PlayTarget { video_id: Some(video_id.into()), playlist_id, params: None };
     super::send(app, &PlayerCommand::Open { target })?;
     let opened = wait(app, 20, |s, _| s.video_id.as_deref() == Some(video_id) && s.playing && !s.ad_playing).await;
     log(app, "şarkı açma", opened);
@@ -92,8 +94,16 @@ async fn controls(app: &AppHandle) -> Result<()> {
     // Karıştırma, kuyruğu yeniden kurdurur; şarkı kimlikleri oturmadan sıra seçilmez.
     log(app, "kuyruğun oturması", settle(app).await);
     let queue = app.state::<EngineState>().queue();
-    let index = queue.selected.unwrap_or(0) + 2;
-    if let Some(item) = queue.items.iter().chain(&queue.automix).nth(index).cloned() {
+    let current = app.state::<EngineState>().snapshot().video_id;
+    let found = queue
+        .items
+        .iter()
+        .chain(&queue.automix)
+        .cloned()
+        .enumerate()
+        .skip(queue.selected.unwrap_or(0) + 2)
+        .find(|(_, item)| item.video_id != current && item.counterpart_id != current);
+    if let Some((index, item)) = found {
         let is_target = |id: &Option<String>| id.is_some() && (*id == item.video_id || *id == item.counterpart_id);
         super::send(app, &PlayerCommand::PlayQueueItem { index, video_id: item.video_id.clone() })?;
         let jumped = wait(app, 15, |s, _| is_target(&s.video_id) && s.playing).await;

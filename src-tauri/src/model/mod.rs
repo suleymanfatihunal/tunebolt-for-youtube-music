@@ -50,6 +50,7 @@ pub struct Queue {
     pub items: Vec<QueueItem>,
     /// Otomatik oynatmanın ekleyeceği şarkılar.
     pub automix: Vec<QueueItem>,
+    /// Önce `items`, sonra `automix` sayılarak çalan sıranın yeri.
     pub selected: Option<usize>,
     pub repeat: RepeatMode,
     pub shuffle: bool,

@@ -72,10 +72,11 @@
     </div>
     <div class="panel" role="tabpanel" bind:this={list}>
       {#if tab === "queue"}
-        {#each player.queue.items as item, i}{@render row(item, i, i === player.queue.selected)}{:else}<Status message="Sırada şarkı yok" />{/each}
+        {#each player.queue.items as item, i}{@render row(item, i, i === player.queue.selected)}{/each}
+        {#if !player.queue.items.length && !player.queue.automix.length}<Status message="Sırada şarkı yok" />{/if}
         {#if player.queue.automix.length}
           <h2>Otomatik oynatma</h2>
-          {#each player.queue.automix as item, i}{@render row(item, player.queue.items.length + i, false)}{/each}
+          {#each player.queue.automix as item, i}{@render row(item, player.queue.items.length + i, player.queue.items.length + i === player.queue.selected)}{/each}
         {/if}
       {:else if loading}<Status loading />
       {:else if error}<Status message={error} onRetry={() => loadTab(tab, videoId)} />

@@ -77,7 +77,7 @@
     const queue = siteState()?.queue;
     if (!queue) return;
     const marked = queueRows().findIndex(isSelected);
-    const selected = marked >= 0 && marked < queue.items.length ? marked : null;
+    const selected = marked >= 0 ? marked : null;
     const current = [queue.items, queue.automixItems, selected, queue.repeatMode, queue.shuffleEnabled];
     if (current.every((value, i) => value === lastQueue[i])) return;
     lastQueue = current;

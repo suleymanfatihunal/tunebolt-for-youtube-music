@@ -4,6 +4,7 @@ import {
 } from "../api";
 
 const PENDING_LIMIT_MS = 15_000;
+const SWITCH_LIMIT_MS = 5_000;
 const EMPTY: PlayerSnapshot = {
   videoId: null, title: null, artist: null, artwork: null, playing: false, adPlaying: false,
   position: 0, duration: 0, volume: 100, muted: false, ready: false, contentReady: false, loggedIn: false, like: null,
@@ -20,14 +21,19 @@ class Player {
   loggedIn = $derived(this.snapshot.loggedIn);
   error = $state<string | null>(null);
   account = $state.raw<Account | null>(null);
-  /** Hesap bilgisi istendi ama henüz gelmedi. */
-  accountPending = $state(false);
+  /** Hesap bilgisi istendi ama alınamadı. */
+  accountMissing = $state(false);
   /** Motor, siteyi açtığında bir oynatıcı hazırlar; şarkı seçilmeden çubuk gösterilmez. */
   active = $derived(!!this.pending || (!!this.snapshot.videoId && !!this.snapshot.title));
+  /** Sürmekte olan şarkı/video geçişi. */
+  #switch = $state.raw<{ video: boolean; wasPlaying: boolean } | null>(null);
   /** Ekranda gösterilecek şarkı. */
   shown = $derived(this.pending ? { ...this.snapshot, ...this.pending, position: 0, duration: 0, adPlaying: false } : this.snapshot);
+  /** Resmi oynatıcının görüntüsü (klip ya da reklam) gösterilmeli. Sürüm değişirken kapak görünür. */
+  videoShown = $derived(this.snapshot.videoShown && !this.pending && this.#switch === null);
   #pendingTimer: ReturnType<typeof setTimeout> | undefined;
   #whenReady: (() => void)[] = [];
+  #switchTimer: ReturnType<typeof setTimeout> | undefined;
 
   async start() {
     await onSnapshot((snapshot) => this.#accept(snapshot));
@@ -44,6 +50,8 @@ class Player {
   #accept(snapshot: PlayerSnapshot) {
     this.snapshot = snapshot;
     if (this.pending && snapshot.playing && snapshot.videoId !== this.pending.from) this.#settle();
+    const change = this.#switch;
+    if (change && snapshot.videoMode === change.video && (snapshot.playing || !change.wasPlaying)) this.#switch = null;
     if (snapshot.ready) for (const resume of this.#whenReady.splice(0)) resume();
   }
 
@@ -74,11 +82,12 @@ class Player {
   /** Hesap adı ve resmi alınamazsa menü yine de çalışır. */
   async loadAccount() {
     this.account = null;
+    this.accountMissing = false;
     if (!this.loggedIn) return;
-    this.accountPending = true;
     const account = await getAccount().catch(() => null);
-    this.accountPending = false;
-    if (this.loggedIn) this.account = account;
+    if (!this.loggedIn) return;
+    this.account = account;
+    this.accountMissing = !account;
   }
 
   /** Oynatıcı hâlâ yükleniyorsa komut, hazır olunca gönderilir. */
@@ -115,6 +124,14 @@ class Player {
 
   toggle() {
     return this.send({ kind: this.snapshot.playing ? "pause" : "play" });
+  }
+
+  setVideoMode(video: boolean) {
+    if (video === this.snapshot.videoMode) return;
+    this.#switch = { video, wasPlaying: this.snapshot.playing };
+    clearTimeout(this.#switchTimer);
+    this.#switchTimer = setTimeout(() => (this.#switch = null), SWITCH_LIMIT_MS);
+    return this.send({ kind: "setVideoMode", video });
   }
 
   seek(seconds: number) {

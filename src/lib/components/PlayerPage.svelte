@@ -26,8 +26,6 @@
   let list = $state<HTMLElement>();
 
   const s = $derived(player.shown);
-  const video = $derived(s.videoShown && !player.pending);
-  const setVideoMode = (on: boolean) => on !== s.videoMode && player.send({ kind: "setVideoMode", video: on });
   const videoId = $derived(s.adPlaying ? null : s.videoId);
 
   async function loadTab(which: Tab, id: string | null) {
@@ -78,16 +76,16 @@
   </div>
 {/snippet}
 
-<div class={["page", { "with-video": video }]}>
+<div class={["page", { "with-video": player.videoShown }]}>
   <div class="main">
     {#if s.canSwitch && !s.adPlaying}
       <div class="versions" role="group" aria-label="Sürüm">
-        <button aria-pressed={!s.videoMode} onclick={() => setVideoMode(false)}>Şarkı</button>
-        <button aria-pressed={s.videoMode} onclick={() => setVideoMode(true)}>Video</button>
+        <button aria-pressed={!s.videoMode} onclick={() => player.setVideoMode(false)}>Şarkı</button>
+        <button aria-pressed={s.videoMode} onclick={() => player.setVideoMode(true)}>Video</button>
       </div>
     {/if}
     <div class="stage">
-      {#if video}<div class="video"><EngineView /></div>
+      {#if player.videoShown}<div class="video"><EngineView /></div>
       {:else if s.artwork}<img src={sized(s.artwork, 1080)} alt={s.title ?? ""} />{/if}
     </div>
   </div>

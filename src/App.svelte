@@ -88,7 +88,7 @@
       <TopBar bind:this={topBar} scrolled={scrolled || router.playerOpen} />
       {#key `${session}${hashOf(router.route)}`}<PageView route={router.route} onScroll={(value) => (scrolled = value)} />{/key}
       {#if router.playerOpen && player.active}<PlayerPage />
-      {:else if player.shown.videoShown && player.active}<div class="mini"><EngineView /></div>{/if}
+      {:else if player.videoShown && player.active}<div class="mini"><EngineView /></div>{/if}
       {#if !online || player.error}
         <div class="notice" role="alert">
           <span>{online ? player.error : "İnternet bağlantısı yok. Bağlantı gelince devam edebilirsin."}</span>

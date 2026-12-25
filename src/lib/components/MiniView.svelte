@@ -13,7 +13,7 @@
 
 <div class="mini">
   <div class="stage">
-    {#if s.videoShown && !player.pending}<div class="video"><EngineView /></div>
+    {#if player.videoShown}<div class="video"><EngineView /></div>
     {:else if s.artwork}<img src={sized(s.artwork, 640)} alt="" />{/if}
   </div>
   <div class="bar">

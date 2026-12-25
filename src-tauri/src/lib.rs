@@ -38,7 +38,6 @@ pub fn run() -> Result<()> {
             commands::engine_report,
             commands::engine_response,
             commands::engine_queue,
-            commands::engine_staged,
             commands::player_command,
             commands::sign_in,
             commands::cancel_sign_in,

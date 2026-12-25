@@ -54,6 +54,7 @@
 
   // Klip, ilk karesi çalana kadar yerini kapağa bırakır. İleri sarınca kapağa dönülmez.
   // Sürüm değişirken öğede bir süre eski klibin karesi kalır; o sırada duraklamış görünür.
+  let staged = false;
   let picturedId = null;
   function hasPicture(videoId) {
     const media = video();
@@ -64,7 +65,7 @@
   function isVideoShown() {
     const area = document.querySelector("ytmusic-player #song-video");
     const videoId = player()?.getVideoData?.()?.video_id;
-    if (!area || !videoId || getComputedStyle(area).display === "none") return false;
+    if (!staged || !area || !videoId || getComputedStyle(area).display === "none") return false;
     // Reklamın düğmeleri görüntüyü beklemez.
     return isAdPlaying() || hasPicture(videoId);
   }
@@ -289,11 +290,9 @@
     send();
   }
 
-  // Oynatıcı arayüzde gösterilirken sayfanın kalanı gizlenir. Reklamın kendi düğmeleri olduğu gibi kalır.
+  // Sayfada baştan beri yalnızca sitenin oynatıcısı çizilir: arayüz onu beklemeden gösterebilir,
+  // görünmeyen sayfa da işlemciyi yormaz. Reklamın kendi düğmeleri olduğu gibi kalır.
   const STAGE = "data-ytm-stage";
-  const STAGE_WAIT_MS = 250;
-  let stageTurn = 0;
-  let stageTimer;
   const stageStyle = new CSSStyleSheet();
   stageStyle.replaceSync(`
     html[${STAGE}], html[${STAGE}] body { overflow: hidden !important; background: #000 !important; }
@@ -310,7 +309,25 @@
     html[${STAGE}] #song-video.ytmusic-player { height: 100% !important; padding: 0 !important; }
     html[${STAGE}] #song-video.ytmusic-player, html[${STAGE}] #song-video.ytmusic-player * { visibility: inherit !important; }
     html[${STAGE}] .song-media-controls { display: none !important; }
+    /* Site oynatıcının iç ölçüsünü geç güncelliyor; görüntü yeni alana hemen yerleşir. */
+    html[${STAGE}] #movie_player, html[${STAGE}] #movie_player .html5-video-container {
+      position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;
+    }
+    html[${STAGE}] #movie_player video {
+      inset: 0 !important; width: 100% !important; height: 100% !important; object-fit: contain !important;
+    }
   `);
+  function stage() {
+    if (!document.adoptedStyleSheets.includes(stageStyle)) document.adoptedStyleSheets.push(stageStyle);
+    document.documentElement.toggleAttribute(STAGE, true);
+    // İkinci karede yeni görünüm çizilmiştir.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        staged = true;
+        send();
+      }),
+    );
+  }
 
   // Site, çalarken sayfadan ayrılınca "siteden ayrılınsın mı?" diye sorar; önce duraklatılır.
   const LEAVE_CHECK_MS = 50;
@@ -379,6 +396,7 @@
     heartbeat = setTimeout(beat, delay);
   }
   function beat() {
+    if (document.body && !document.documentElement.hasAttribute(STAGE)) stage();
     send();
     const media = video();
     const idle = isReady() && (!media || media.paused) && Date.now() > busyUntil;
@@ -405,23 +423,6 @@
         else report({ snapshot: snapshot(), error: "oturum açma adresi bulunamadı" });
       },
       signOut: () => leave("/logout"),
-      // Bir kez gösterilen sayfa hep böyle kalır: geri almak, sonraki gösterimi siyah başlatıyordu.
-      stage() {
-        if (!document.adoptedStyleSheets.includes(stageStyle)) document.adoptedStyleSheets.push(stageStyle);
-        document.documentElement.toggleAttribute(STAGE, true);
-        clearTimeout(stageTimer);
-        const turn = ++stageTurn;
-        const report = () => {
-          if (turn !== stageTurn) return;
-          stageTurn += 1;
-          clearTimeout(stageTimer);
-          window.__TAURI_INTERNALS__?.invoke("engine_staged").catch(() => {});
-        };
-        // İkinci karede yeni görünüm çizilmiştir; pencere görünmüyorken kare gelmez, süre beklenir.
-        // Ekran dışında video karesi bildirilmediği için klibin karesi ayrıca beklenmez.
-        requestAnimationFrame(() => requestAnimationFrame(report));
-        stageTimer = setTimeout(report, STAGE_WAIT_MS);
-      },
       rememberLike(videoId, status) {
         givenLikes.set(videoId, status);
         send();

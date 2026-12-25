@@ -58,9 +58,12 @@
     const item =
       entry.playlistPanelVideoRenderer ??
       entry.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer;
+    const counterpart =
+      entry.playlistPanelVideoWrapperRenderer?.counterpart?.[0]?.counterpartRenderer?.playlistPanelVideoRenderer;
     const thumbnails = item?.thumbnail?.thumbnails;
     return {
       videoId: item?.videoId ?? null,
+      counterpartId: counterpart?.videoId ?? null,
       title: text(item?.title),
       artist: text(item?.shortBylineText),
       thumbnail: (thumbnails?.[1] ?? thumbnails?.[0])?.url ?? null,

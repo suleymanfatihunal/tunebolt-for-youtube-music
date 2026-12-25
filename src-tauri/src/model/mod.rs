@@ -36,6 +36,8 @@ pub enum RepeatMode {
 #[serde(rename_all = "camelCase")]
 pub struct QueueItem {
     pub video_id: Option<String>,
+    /// Aynı parçanın diğer sürümü (şarkı ya da video); site hesabın tercihine göre bunu çalabilir.
+    pub counterpart_id: Option<String>,
     pub title: String,
     pub artist: String,
     pub thumbnail: Option<String>,

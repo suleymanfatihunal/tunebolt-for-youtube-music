@@ -29,7 +29,6 @@ impl HealthMonitor {
                 self.health.stalled_ms += gap;
             }
         }
-        self.health.ready = report.ready;
         self.health.heartbeats += 1;
         self.last = Some(Beat {
             at: now,
@@ -53,7 +52,7 @@ mod tests {
 
     fn report(position: f64, playing: bool) -> EngineReport {
         EngineReport {
-            ready: true,
+            notice: None,
             snapshot: PlayerSnapshot { video_id: Some("a".into()), playing, position, ..Default::default() },
             error: None,
         }

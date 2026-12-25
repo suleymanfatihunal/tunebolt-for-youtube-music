@@ -13,8 +13,14 @@ export interface PlayerSnapshot {
   duration: number;
   volume: number;
   muted: boolean;
+  ready: boolean;
+  contentReady: boolean;
   loggedIn: boolean;
+  like: LikeStatus | null;
 }
+
+export type LikeStatus = "LIKE" | "DISLIKE" | "INDIFFERENT";
+export type Privacy = "PUBLIC" | "UNLISTED" | "PRIVATE";
 
 export interface QueueItem {
   videoId: string | null;
@@ -44,6 +50,9 @@ export type PlayerCommand =
   | { kind: "seek"; seconds: number }
   | { kind: "setVolume"; volume: number }
   | { kind: "playQueueItem"; index: number; videoId: string | null }
+  | { kind: "removeFromQueue"; index: number; videoId: string | null }
+  | { kind: "moveInQueue"; index: number; to: number; videoId: string | null }
+  | ({ kind: "addToQueue"; next: boolean } & PlayTarget)
   | ({ kind: "open" } & PlayTarget);
 
 export type ItemKind = "track" | "album" | "artist" | "playlist" | "podcast" | "other";
@@ -69,6 +78,8 @@ export interface Item {
   duration: string | null;
   index: string | null;
   explicit: boolean;
+  like: LikeStatus | null;
+  setVideoId: string | null;
 }
 
 export interface Shelf {
@@ -90,7 +101,30 @@ export interface PageHeader {
   play: PlayTarget | null;
   shuffle: PlayTarget | null;
   radio: PlayTarget | null;
+  library: { playlistId: string; saved: boolean } | null;
+  subscription: { channelId: string; subscribed: boolean; count: string | null } | null;
+  editable: { playlistId: string; privacy: Privacy } | null;
 }
+
+export interface PlaylistOption {
+  playlistId: string;
+  title: string;
+  detail: string | null;
+  thumbnail: string | null;
+  contains: boolean;
+}
+
+export interface PlaylistDetails {
+  title: string;
+  description: string;
+  privacy: Privacy;
+}
+
+export type PlaylistEdit =
+  | { kind: "add"; videoId: string }
+  | { kind: "remove"; videoId: string; setVideoId: string }
+  | { kind: "move"; setVideoId: string; before: string | null }
+  | ({ kind: "details" } & PlaylistDetails);
 
 export interface Chip {
   label: string;
@@ -116,12 +150,14 @@ export interface Lyrics {
 }
 
 export const playerCommand = (command: PlayerCommand) => invoke<void>("player_command", { command });
-export const showSignIn = () => invoke<void>("set_engine_visible", { visible: true });
+export const signIn = () => invoke<void>("sign_in");
 export const getSnapshot = () => invoke<PlayerSnapshot>("get_snapshot");
 export const getQueue = () => invoke<Queue>("get_queue");
-export const isEngineReady = async () => (await invoke<{ ready: boolean }>("get_health")).ready;
 
 export const getPage = (browseId: string, params: string | null = null) => invoke<Page>("get_page", { browseId, params });
+/** Sayfanın bilgisayarda saklanan son hali; YouTube Music yüklenmeden de okunur. */
+export const getSavedPage = (browseId: string, params: string | null = null) =>
+  invoke<Page | null>("get_saved_page", { browseId, params });
 export const getContinuation = (token: string) => invoke<Page>("get_continuation", { token });
 export const search = (query: string, params: string | null = null) => invoke<Page>("search", { query, params });
 export const searchSuggestions = (input: string) => invoke<string[]>("search_suggestions", { input });
@@ -130,6 +166,17 @@ export const removeSearch = (query: string) => invoke<void>("remove_search", { q
 export const getTrackTabs = (videoId: string) => invoke<TrackTabs>("get_track_tabs", { videoId });
 export const getLyrics = (browseId: string) => invoke<Lyrics | null>("get_lyrics", { browseId });
 
+export const setLike = (target: PlayTarget, status: LikeStatus) => invoke<void>("set_like", { target, status });
+export const setSubscription = (channelId: string, subscribed: boolean) =>
+  invoke<void>("set_subscription", { channelId, subscribed });
+export const getPlaylistOptions = (videoId: string) => invoke<PlaylistOption[]>("get_playlist_options", { videoId });
+export const createPlaylist = (details: PlaylistDetails, videoId: string | null) =>
+  invoke<string>("create_playlist", { ...details, videoId });
+export const deletePlaylist = (playlistId: string) => invoke<void>("delete_playlist", { playlistId });
+export const editPlaylist = (playlistId: string, edit: PlaylistEdit) => invoke<void>("edit_playlist", { playlistId, edit });
+
+export const onPlayerError = (handler: (message: string) => void): Promise<UnlistenFn> =>
+  listen<string>("player://error", (event) => handler(event.payload));
 export const onSnapshot = (handler: (snapshot: PlayerSnapshot) => void): Promise<UnlistenFn> =>
   listen<PlayerSnapshot>("player://snapshot", (event) => handler(event.payload));
 export const onQueue = (handler: (queue: Queue) => void): Promise<UnlistenFn> =>

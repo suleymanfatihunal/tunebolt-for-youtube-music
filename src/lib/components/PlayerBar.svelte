@@ -1,15 +1,18 @@
 <script lang="ts">
   import {
-    mdiMenuDown, mdiMenuUp, mdiPause, mdiPlay, mdiRepeat, mdiRepeatOnce, mdiShuffle, mdiSkipNext, mdiSkipPrevious,
+    mdiDotsVertical, mdiMenuDown, mdiMenuUp, mdiPause, mdiPlay, mdiRepeat, mdiRepeatOnce, mdiShuffle, mdiSkipNext, mdiSkipPrevious,
     mdiVolumeHigh, mdiVolumeOff,
   } from "@mdi/js";
   import { sized, time } from "../format";
+  import { currentMenu } from "../menus";
   import { player } from "../state/player.svelte";
   import { router } from "../state/router.svelte";
+  import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
+  import LikeButtons from "./LikeButtons.svelte";
 
   let dragging = $state<number | null>(null);
-  const s = $derived(player.snapshot);
+  const s = $derived(player.shown);
   const position = $derived(Math.min(dragging ?? s.position, s.duration || 0));
   const percent = $derived(s.duration ? (position / s.duration) * 100 : 0);
   const repeatLabel = $derived({ NONE: "Tekrar kapalı", ALL: "Tümünü tekrarla", ONE: "Birini tekrarla" }[player.queue.repeat]);
@@ -29,14 +32,20 @@
     oninput={(e) => (dragging = Number(e.currentTarget.value))} onchange={commit} />
   <div class="left">
     <button class="icon-button" aria-label="Önceki" onclick={() => player.send({ kind: "previous" })}><Icon path={mdiSkipPrevious} size={28} /></button>
-    <button class="icon-button play" aria-label={s.playing ? "Duraklat" : "Oynat"} onclick={() => player.toggle()}><Icon path={s.playing ? mdiPause : mdiPlay} size={44} /></button>
+    <button class="icon-button play" aria-label={s.playing ? "Duraklat" : "Oynat"} onclick={() => player.toggle()}>{#if player.pending}<span class="spinner"></span>{:else}<Icon path={s.playing ? mdiPause : mdiPlay} size={44} />{/if}</button>
     <button class="icon-button" aria-label="Sonraki" onclick={() => player.send({ kind: "next" })}><Icon path={mdiSkipNext} size={28} /></button>
     <span class="time">{time(position)} / {time(s.duration)}</span>
   </div>
-  <button class="middle" aria-label="Oynatıcı sayfasını aç veya kapat" onclick={() => (router.playerOpen = !router.playerOpen)}>
+  <div class="middle">
+  <button class="now" aria-label="Oynatıcı sayfasını aç veya kapat" onclick={() => (router.playerOpen = !router.playerOpen)}>
     {#if s.artwork}<img src={sized(s.artwork, 120)} alt="" />{/if}
     <span class="info"><span class="title ellipsis">{s.title}</span><span class="artist ellipsis">{s.adPlaying ? "Sponsorlu • " : ""}{s.artist}</span></span>
   </button>
+  {#if s.videoId && !s.adPlaying && !player.pending}
+    <LikeButtons videoId={s.videoId} like={s.like} />
+    <button class="icon-button" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, currentMenu())}><Icon path={mdiDotsVertical} /></button>
+  {/if}
+  </div>
   <div class="right">
     <div class="volume">
       <input type="range" min="0" max="100" value={s.muted ? 0 : s.volume} style:--fill={`${s.muted ? 0 : s.volume}%`} aria-label="Ses düzeyi"
@@ -58,9 +67,12 @@
   .right { justify-content: flex-end; color: #909090; }
   .right .on, .right .icon-button:hover { color: var(--text); }
   .play { width: 56px; height: 56px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--outline); border-top-color: var(--text); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
   .time { margin-left: 8px; color: #aaa; font-size: 12px; font-variant-numeric: tabular-nums; }
-  .middle { display: flex; align-items: center; justify-content: center; gap: 16px; min-width: 0; height: 100%; padding: 0 16px; text-align: left; }
-  .middle img { width: 40px; height: 40px; border-radius: 2px; }
+  .middle { display: flex; align-items: center; justify-content: center; min-width: 0; height: 100%; padding: 0 16px; }
+  .now { display: flex; align-items: center; gap: 16px; min-width: 0; height: 100%; margin-right: 16px; text-align: left; }
+  .now img { width: 40px; height: 40px; border-radius: 2px; }
   .info { display: grid; gap: 4px; min-width: 0; }
   .title { font-weight: 500; }
   .artist { color: var(--text-2); }

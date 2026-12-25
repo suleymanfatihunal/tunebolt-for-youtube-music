@@ -6,10 +6,11 @@ fn main() {
         "engine_response",
         "engine_queue",
         "player_command",
-        "set_engine_visible",
+        "sign_in",
         "get_snapshot",
         "get_health",
         "get_page",
+        "get_saved_page",
         "get_queue",
         "get_track_tabs",
         "get_lyrics",
@@ -18,6 +19,12 @@ fn main() {
         "search_suggestions",
         "search_history",
         "remove_search",
+        "set_like",
+        "set_subscription",
+        "get_playlist_options",
+        "create_playlist",
+        "delete_playlist",
+        "edit_playlist",
     ]);
     if let Err(error) = tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)) {
         println!("cargo:warning={error:#}");

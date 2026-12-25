@@ -11,6 +11,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::error::Result;
 
 const SEARCH_HISTORY_LIMIT: u32 = 50;
+const CACHE_LIMIT: u32 = 300;
 
 /// Her adım bir kez uygulanır; yeni sürümler sona eklenir, eskiler değiştirilmez.
 const MIGRATIONS: &[&str] = &["
@@ -58,7 +59,6 @@ impl Storage {
         self.connection.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "ayarlar ekranı Aşama 3'te kullanacak"))]
     /// Kayıtlı değer okunamazsa (eski biçim) yokmuş gibi davranır.
     pub fn setting<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         let json: Option<String> =
@@ -70,7 +70,6 @@ impl Storage {
         }))
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "ayarlar ekranı Aşama 3'te kullanacak"))]
     pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
         let json = serde_json::to_string(value)?;
         self.lock().execute(
@@ -130,11 +129,23 @@ impl Storage {
 
     pub fn cache(&self, key: &str, body: &str, lifetime: Duration) -> Result<()> {
         let expires_at = now().saturating_add_unsigned(lifetime.as_secs());
-        self.lock().execute(
+        let connection = self.lock();
+        connection.execute(
             "INSERT INTO content_cache (key, body, expires_at) VALUES (?1, ?2, ?3)
              ON CONFLICT (key) DO UPDATE SET body = excluded.body, expires_at = excluded.expires_at",
             params![key, body, expires_at],
         )?;
+        connection.execute(
+            "DELETE FROM content_cache WHERE key NOT IN
+             (SELECT key FROM content_cache ORDER BY expires_at DESC LIMIT ?1)",
+            [CACHE_LIMIT],
+        )?;
+        Ok(())
+    }
+
+    /// Verilen önekle başlayan kayıtları siler.
+    pub fn forget(&self, prefix: &str) -> Result<()> {
+        self.lock().execute("DELETE FROM content_cache WHERE substr(key, 1, length(?1)) = ?1", [prefix])?;
         Ok(())
     }
 
@@ -204,6 +215,16 @@ mod tests {
         let theme = Storage::open(&path)?.setting::<String>("theme")?;
         std::fs::remove_dir_all(&directory)?;
         assert_eq!(theme.as_deref(), Some("dark"));
+        Ok(())
+    }
+
+    #[test]
+    fn forgets_only_the_given_prefix() -> Result<()> {
+        let storage = Storage::in_memory()?;
+        storage.cache("page:a", "1", Duration::from_secs(60))?;
+        storage.cache("saved:a", "2", Duration::from_secs(60))?;
+        storage.forget("page:")?;
+        assert_eq!((storage.cached("page:a")?, storage.cached("saved:a")?), (None, Some("2".into())));
         Ok(())
     }
 }

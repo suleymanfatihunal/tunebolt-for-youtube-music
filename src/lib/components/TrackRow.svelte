@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { mdiAlphaEBox, mdiPlay, mdiVolumeHigh } from "@mdi/js";
+  import { mdiAlphaEBox, mdiDotsVertical, mdiPlay, mdiVolumeHigh } from "@mdi/js";
   import type { Item } from "../api";
   import { sized } from "../format";
+  import { itemMenu, type RowActions } from "../menus";
   import { player } from "../state/player.svelte";
   import { router } from "../state/router.svelte";
+  import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
+  import LikeButtons from "./LikeButtons.svelte";
   import Runs from "./Runs.svelte";
 
   /** `compact`: ana sayfa ve arama (iki satır). `table`: sanatçı, albüm, liste (sütunlar). */
-  let { item, variant }: { item: Item; variant: "compact" | "table" | "album" } = $props();
+  let { item, variant, actions = null }: { item: Item; variant: "compact" | "table" | "album"; actions?: RowActions | null } = $props();
   const current = $derived(!!item.videoId && item.videoId === player.snapshot.videoId);
 
   function activate() {
@@ -17,7 +20,8 @@
   }
 </script>
 
-<div class={["row", variant, { current, artist: item.kind === "artist" }]}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div oncontextmenu={(event) => ui.openMenu(event, itemMenu(item, actions))} class={["row", variant, { current, artist: item.kind === "artist" }]}>
   <button class="lead" aria-label={item.videoId ? `${item.title} çal` : item.title} onclick={activate}>
     {#if item.thumbnail}<img src={sized(item.thumbnail, 120)} alt="" loading="lazy" decoding="async" />
     {:else}<span class="index">{item.index ?? ""}</span>{/if}
@@ -35,6 +39,10 @@
   {#if variant === "table"}
     {#each item.columns as runs}<p class="column ellipsis"><Runs {runs} /></p>{/each}
   {/if}
+  <div class="tools">
+    {#if item.videoId && variant !== "compact"}<LikeButtons videoId={item.videoId} like={item.like} />{/if}
+    <button class="icon-button" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, itemMenu(item, actions))}><Icon path={mdiDotsVertical} /></button>
+  </div>
   {#if item.duration}<span class="duration">{item.duration}</span>{/if}
 </div>
 
@@ -51,6 +59,9 @@
   .title { max-width: 100%; font-weight: 500; text-align: left; }
   p { max-width: 100%; color: var(--text-2); }
   .explicit { vertical-align: -3px; }
+  .tools { display: flex; flex: none; opacity: 0; }
+  .compact .tools { width: 0; }
+  .row:hover .tools, .tools:focus-within { width: auto; opacity: 1; }
   .duration { color: var(--text-2); }
   .compact { padding: 0; }
   .table { height: 49px; border-bottom: 1px solid rgb(255 255 255 / 0.1); }

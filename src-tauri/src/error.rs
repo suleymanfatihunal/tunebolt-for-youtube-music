@@ -16,6 +16,10 @@ pub enum AppError {
     ContentTimeout,
     #[error("YouTube Music beklenmeyen bir yanıt gönderdi")]
     UnexpectedContent,
+    #[error("Bunun için oturum açman gerekiyor")]
+    SignInRequired,
+    #[error("Değişiklik kaydedilmedi. Şarkı zaten listede olabilir ya da liste değişmiş olabilir.")]
+    EditRejected,
     #[error("Pencere hatası: {0}")]
     Tauri(#[from] tauri::Error),
     #[error("Veri hatası: {0}")]

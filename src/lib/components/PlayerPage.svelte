@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { mdiPlay, mdiVolumeHigh } from "@mdi/js";
+  import { mdiDotsVertical, mdiPlay, mdiVolumeHigh } from "@mdi/js";
   import { tick, untrack } from "svelte";
   import { getLyrics, getPage, getTrackTabs, type Lyrics, type Page, type QueueItem } from "../api";
   import { sized } from "../format";
+  import { queueMenu } from "../menus";
   import { player } from "../state/player.svelte";
+  import { Reorder } from "../state/reorder.svelte";
+  import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
   import ShelfView from "./ShelfView.svelte";
   import Status from "./Status.svelte";
@@ -15,10 +18,13 @@
   let related = $state.raw<Page | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
+  const reorder = new Reorder((index, to) => {
+    player.send({ kind: "moveInQueue", index, to, videoId: player.queue.items[index].videoId });
+  });
   let request = 0;
   let list = $state<HTMLElement>();
 
-  const s = $derived(player.snapshot);
+  const s = $derived(player.shown);
   const videoId = $derived(s.adPlaying ? null : s.videoId);
 
   async function loadTab(which: Tab, id: string | null) {
@@ -57,11 +63,16 @@
 </script>
 
 {#snippet row(item: QueueItem, index: number, selected: boolean)}
-  <button class={["queue-row", { selected }]} aria-current={selected} onclick={() => (selected ? player.toggle() : player.send({ kind: "playQueueItem", index, videoId: item.videoId }))}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class={["queue-row", { selected }]} data-drop={reorder.edge(index)} oncontextmenu={(event) => ui.openMenu(event, queueMenu(item, index))}
+    {...index < player.queue.items.length ? reorder.handlers(index) : {}}>
+  <button class="open" aria-current={selected} onclick={() => (selected ? player.toggle() : player.playQueueItem(item, index))}>
     <span class="thumb"><img src={sized(item.thumbnail, 64)} alt="" loading="lazy" /><i><Icon path={selected && s.playing ? mdiVolumeHigh : mdiPlay} size={20} /></i></span>
     <span class="text"><b class="ellipsis">{item.title}</b><span class="ellipsis">{item.artist}</span></span>
     <span class="duration">{item.duration ?? ""}</span>
   </button>
+  <button class="icon-button" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, queueMenu(item, index))}><Icon path={mdiDotsVertical} size={20} /></button>
+  </div>
 {/snippet}
 
 <div class="page">
@@ -99,7 +110,10 @@
   .tabs button { flex: 1; height: 48px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--text-2); font-weight: 500; white-space: nowrap; }
   .tabs [aria-selected="true"] { border-color: var(--text); color: var(--text); }
   .panel { flex: 1; min-height: 0; padding: 8px 0; overflow: hidden auto; }
-  .queue-row { display: flex; align-items: center; gap: 16px; width: 100%; height: 57px; padding: 0 8px; border-bottom: 1px solid rgb(255 255 255 / 0.1); text-align: left; content-visibility: auto; contain-intrinsic-size: auto 57px; }
+  .open { display: flex; flex: 1; align-items: center; gap: 16px; min-width: 0; height: 100%; text-align: left; }
+  .queue-row .icon-button { width: 32px; opacity: 0; }
+  .queue-row:hover .icon-button, .queue-row .icon-button:focus-visible { opacity: 1; }
+  .queue-row { display: flex; align-items: center; height: 57px; padding-left: 8px; border-bottom: 1px solid rgb(255 255 255 / 0.1); content-visibility: auto; contain-intrinsic-size: auto 57px; }
   .queue-row:hover, .queue-row.selected { background: var(--hover); }
   .thumb { position: relative; flex: none; width: 32px; height: 32px; }
   .thumb img { width: 100%; height: 100%; }

@@ -14,6 +14,27 @@ pub enum ItemKind {
     Other,
 }
 
+/// Kullanıcının bir şarkı, albüm veya liste için verdiği oy. Albüm ve listede beğeni, kitaplığa kaydetmektir.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum LikeStatus {
+    Like,
+    Dislike,
+    #[default]
+    #[serde(other)]
+    Indifferent,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Privacy {
+    Public,
+    Unlisted,
+    #[default]
+    #[serde(other)]
+    Private,
+}
+
 /// Bir metin parçası; tıklanabiliyorsa gideceği sayfayla birlikte.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,6 +89,9 @@ pub struct Item {
     pub duration: Option<String>,
     pub index: Option<String>,
     pub explicit: bool,
+    pub like: Option<LikeStatus>,
+    /// Şarkının bu listedeki yeri; aynı şarkı bir listede birden çok kez bulunabilir.
+    pub set_video_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +128,66 @@ pub struct PageHeader {
     pub play: Option<PlayTarget>,
     pub shuffle: Option<PlayTarget>,
     pub radio: Option<PlayTarget>,
+    pub library: Option<LibraryState>,
+    pub subscription: Option<Subscription>,
+    /// Yalnızca kullanıcının kendi listesinde dolu.
+    pub editable: Option<EditablePlaylist>,
+}
+
+/// Albüm veya listenin kitaplıkta olup olmadığı.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryState {
+    pub playlist_id: String,
+    pub saved: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Subscription {
+    pub channel_id: String,
+    pub subscribed: bool,
+    pub count: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditablePlaylist {
+    pub playlist_id: String,
+    pub privacy: Privacy,
+}
+
+/// "Oynatma listesine kaydet" penceresindeki bir liste.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistOption {
+    pub playlist_id: String,
+    pub title: String,
+    pub detail: Option<String>,
+    pub thumbnail: Option<String>,
+    pub contains: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum PlaylistEdit {
+    Add {
+        video_id: String,
+    },
+    Remove {
+        video_id: String,
+        set_video_id: String,
+    },
+    /// `before` boşsa listenin sonuna taşır.
+    Move {
+        set_video_id: String,
+        before: Option<String>,
+    },
+    Details {
+        title: String,
+        description: String,
+        privacy: Privacy,
+    },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

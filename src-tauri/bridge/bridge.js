@@ -152,12 +152,34 @@
     app().dispatchEvent(new CustomEvent("yt-navigate", { bubbles: true, composed: true, detail: { endpoint } }));
   }
 
+  // Site ilk sayfasını kurarken açılan şarkı çalıyor ama kuyruğu boş kalıyor; önce sayfanın oturması beklenir.
+  const SETTLE_CHECK_MS = 100;
+  const SETTLE_LIMIT_MS = 8000;
+  const startedAt = performance.now();
+  let deferredOpen;
+  const isSettled = () =>
+    performance.now() - startedAt > SETTLE_LIMIT_MS ||
+    (document.readyState === "complete" &&
+      !!document.querySelector("ytmusic-section-list-renderer #contents > *") &&
+      !!siteState());
+
+  function open(target) {
+    clearTimeout(deferredOpen);
+    if (!isSettled()) {
+      deferredOpen = setTimeout(open, SETTLE_CHECK_MS, target);
+      return;
+    }
+    expectPlayback(target);
+    navigate(target);
+  }
+
   const commands = {
     play: () => {
       expectPlayback();
       player().playVideo();
     },
     pause: () => {
+      clearTimeout(deferredOpen);
       stopWaiting();
       player().pauseVideo();
     },
@@ -185,8 +207,7 @@
     },
     open: ({ videoId, playlistId, params }) => {
       const target = Object.fromEntries(Object.entries({ videoId, playlistId, params }).filter(([, value]) => value));
-      expectPlayback(target);
-      navigate(target);
+      open(target);
     },
   };
 

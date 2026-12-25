@@ -54,6 +54,14 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
 async fn controls(app: &AppHandle) -> Result<()> {
     log(app, "kuyruk", wait(app, 10, |_, q| q.selected.is_some() && q.items.len() + q.automix.len() > 3).await);
 
+    let queue = app.state::<EngineState>().queue();
+    tracing::info!(
+        items = queue.items.len(),
+        automix = queue.automix.len(),
+        selected = queue.selected,
+        "kuyruk ayrıntısı"
+    );
+
     let muted = app.state::<EngineState>().snapshot().muted;
     super::send(app, &PlayerCommand::ToggleMute)?;
     log(app, "sessize alma", wait(app, 5, |s, _| s.muted != muted).await);

@@ -137,11 +137,29 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
             "motor durumu"
         );
     }
+    #[cfg(debug_assertions)]
+    autoplay_for_testing(app, health.ready);
     if !changed {
         return Ok(None);
     }
     app.emit_to("main", SNAPSHOT_EVENT, &report.snapshot)?;
     Ok(Some(report.snapshot))
+}
+
+/// Yalnızca hata ayıklama derlemesi: `YTM_TEST_VIDEO` verilirse motor hazır olunca
+/// o şarkıyı kısık sesle bir kez açar. Uzun süreli denemeler elle tıklama istemesin diye.
+#[cfg(debug_assertions)]
+fn autoplay_for_testing(app: &AppHandle, ready: bool) {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let Ok(video_id) = std::env::var("YTM_TEST_VIDEO") else { return };
+    if !ready || DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    for command in [PlayerCommand::SetVolume { volume: 10 }, PlayerCommand::Open { video_id }] {
+        if let Err(error) = send(app, &command) {
+            tracing::error!(%error, "deneme şarkısı açılamadı");
+        }
+    }
 }
 
 #[cfg(test)]

@@ -1,4 +1,10 @@
 /** Bütün uygulamada tek olan yüzeyler: bildirim, menü ve oynatma listesi penceresi. */
+export interface MenuHeader {
+  title: string;
+  detail: string | null;
+  image: string | null;
+}
+
 export interface MenuEntry {
   label: string;
   icon: string;
@@ -15,8 +21,12 @@ const TOAST_MS = 4000;
 
 class Ui {
   toast = $state<string | null>(null);
-  menu = $state.raw<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
+  menu = $state.raw<{ x: number; y: number; entries: MenuEntry[]; header: MenuHeader | null } | null>(null);
   dialog = $state.raw<Dialog | null>(null);
+  /** Arama önerileri açık. */
+  searching = $state(false);
+  /** Resmi oynatıcı arayüzün üstünde ayrı bir katmandır; altında kalacak bir yüzey açılınca çekilir. */
+  covered = $derived(!!this.menu || !!this.dialog || this.searching);
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   notify(message: string) {
@@ -26,14 +36,14 @@ class Ui {
   }
 
   /** Düğmeden açılırsa düğmenin altında, sağ tıkla açılırsa imlecin yanında çıkar. */
-  openMenu(event: MouseEvent, entries: MenuEntry[]) {
+  openMenu(event: MouseEvent, entries: MenuEntry[], header: MenuHeader | null = null) {
     event.preventDefault();
     event.stopPropagation();
     const isContextMenu = event.type === "contextmenu" && event.clientX > 0;
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
     this.menu = isContextMenu
-      ? { x: event.clientX, y: event.clientY, entries }
-      : { x: box.right, y: box.bottom, entries };
+      ? { x: event.clientX, y: event.clientY, entries, header }
+      : { x: box.right, y: box.bottom, entries, header };
   }
 }
 

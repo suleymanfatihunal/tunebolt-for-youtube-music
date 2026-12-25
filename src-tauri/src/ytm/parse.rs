@@ -4,8 +4,8 @@
 use serde_json::Value;
 
 use crate::model::content::{
-    Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Page, PageHeader, PageLink, PlayTarget,
-    PlaylistOption, Shelf, ShelfLayout, Subscription, TextRun, TrackTabs,
+    Account, Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Page, PageHeader, PageLink,
+    PlayTarget, PlaylistOption, Shelf, ShelfLayout, Subscription, TextRun, TrackTabs,
 };
 
 pub fn page(response: &Value) -> Page {
@@ -349,6 +349,17 @@ fn like_status(menu: &Value) -> Option<LikeStatus> {
         .and_then(|status| serde_json::from_value(status.clone()).ok())
 }
 
+pub fn account(response: &Value) -> Option<Account> {
+    let header = array(&response["actions"])
+        .map(|action| &action["openPopupAction"]["popup"]["multiPageMenuRenderer"]["header"])
+        .find_map(|header| header.get("activeAccountHeaderRenderer"))?;
+    Some(Account {
+        name: plain_text(&header["accountName"])?,
+        detail: plain_text(&header["channelHandle"]).or_else(|| plain_text(&header["email"])),
+        photo: array(&header["accountPhoto"]["thumbnails"]).last().and_then(|photo| string(&photo["url"])),
+    })
+}
+
 pub fn playlist_options(response: &Value) -> Vec<PlaylistOption> {
     array(&response["contents"])
         .flat_map(|content| array(&content["addToPlaylistRenderer"]["playlists"]))
@@ -656,6 +667,19 @@ mod tests {
         } });
         let expected = EditablePlaylist { playlist_id: "PL1".into(), privacy: Privacy::Unlisted };
         assert_eq!(header(&own).and_then(|header| header.editable), Some(expected));
+    }
+
+    #[test]
+    fn reads_the_signed_in_account() {
+        let menu = |header: Value| json!({ "actions": [{ "openPopupAction": { "popup": { "multiPageMenuRenderer": { "header": header } } } }] });
+        let found = account(&menu(json!({ "activeAccountHeaderRenderer": {
+            "accountName": { "runs": [{ "text": "Örnek" }] },
+            "channelHandle": { "runs": [{ "text": "@ornek" }] },
+            "accountPhoto": { "thumbnails": [{ "url": "kucuk" }, { "url": "buyuk" }] } } })));
+        let expected = Account { name: "Örnek".into(), detail: Some("@ornek".into()), photo: Some("buyuk".into()) };
+        assert_eq!(found, Some(expected));
+        // Oturum kapalıyken menüde hesap başlığı bulunmaz.
+        assert_eq!(account(&menu(Value::Null)), None);
     }
 
     #[test]

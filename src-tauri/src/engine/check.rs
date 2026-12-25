@@ -13,7 +13,7 @@ use tauri::{AppHandle, Manager};
 use super::EngineState;
 use crate::error::Result;
 use crate::model::content::PlayTarget;
-use crate::model::{PlayerCommand, PlayerSnapshot, Queue, RepeatMode};
+use crate::model::{Area, PlayerCommand, PlayerSnapshot, Queue, RepeatMode};
 
 /// Motor hazır olunca bir kez çalışır.
 pub fn run_once(app: &AppHandle, ready: bool) {
@@ -135,6 +135,8 @@ async fn controls(app: &AppHandle) -> Result<()> {
         log(app, "kuyrukta atlama", false);
     }
 
+    video(app).await?;
+
     let previous = app.state::<EngineState>().snapshot().video_id;
     super::send(app, &PlayerCommand::Next)?;
     log(app, "sonraki", wait(app, 15, |s, _| s.video_id != previous && s.playing && s.duration > 0.0).await);
@@ -157,7 +159,7 @@ async fn controls(app: &AppHandle) -> Result<()> {
         }
     }
 
-    let Some(ui) = app.get_webview_window("main") else { return Ok(()) };
+    let Some(ui) = app.get_webview("main") else { return Ok(()) };
     ui.eval_with_callback(
         "(() => { const count = (selector) => document.querySelectorAll(selector).length; \
          const images = [...document.images]; \
@@ -166,6 +168,43 @@ async fn controls(app: &AppHandle) -> Result<()> {
          playerBar: count('footer'), alerts: count('[role=alert]') }; })()",
         |counts| tracing::info!(%counts, "arayüz denemesi"),
     )?;
+    Ok(())
+}
+
+/// Video sürümü olan bir şarkıda klibe geçer, oynatıcıyı pencereye yerleştirir ve şarkıya döner.
+async fn video(app: &AppHandle) -> Result<()> {
+    let queue = app.state::<EngineState>().queue();
+    let Some((index, item)) = queue.items.into_iter().enumerate().find(|(_, item)| item.counterpart_id.is_some())
+    else {
+        tracing::info!("kuyrukta video sürümü olan şarkı yok, geçiş denenmedi");
+        return Ok(());
+    };
+    super::send(app, &PlayerCommand::PlayQueueItem { index, video_id: item.video_id })?;
+    log(app, "geçiş düğmesi", wait(app, 15, |s, _| s.can_switch && s.playing && s.position > 1.0).await);
+    let before = app.state::<EngineState>().snapshot();
+    let video = !before.video_mode;
+    super::send(app, &PlayerCommand::SetVideoMode { video })?;
+    log(app, "diğer sürüme geçiş", wait(app, 15, |s, _| s.video_mode == video && s.playing).await);
+    if !video {
+        super::send(app, &PlayerCommand::SetVideoMode { video: true })?;
+    }
+    log(app, "klip görüntüsü", wait(app, 15, |s, _| s.video_shown && s.playing && s.position > 1.0).await);
+    let after = app.state::<EngineState>().snapshot();
+    tracing::info!(before = before.position, after = after.position, "geçişte konum");
+
+    super::place(app, Some(Area { x: 100.0, y: 80.0, width: 640.0, height: 360.0 }))?;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    super::webview(app)?.eval_with_callback(
+        "(() => { const box = (selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); \
+         return r && [r.x, r.y, r.width, r.height].map(Math.round); }; const video = document.querySelector('video'); \
+         return { page: [innerWidth, innerHeight], player: box('#movie_player'), video: box('video'), \
+         picture: [video?.videoWidth, video?.videoHeight], visible: document.visibilityState }; })()",
+        |layout| tracing::info!(%layout, "yerleşim denemesi"),
+    )?;
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    super::place(app, None)?;
+    super::send(app, &PlayerCommand::SetVideoMode { video: before.video_mode })?;
+    log(app, "önceki sürüme dönüş", wait(app, 15, |s, _| s.video_mode == before.video_mode && s.playing).await);
     Ok(())
 }
 

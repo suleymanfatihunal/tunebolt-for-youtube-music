@@ -2,7 +2,7 @@
 
 Rust ve Tauri 2 ile yazılan, Windows öncelikli YouTube Music masaüstü istemcisi. Google veya YouTube ile bağlantısı yoktur.
 
-Durum: Aşama 2, motor ve içerik katmanı. Günlük kullanıma hazır değil.
+Durum: Aşama 4, kitaplık ve liste düzenleme. Ana pencerede iki web görünümü vardır: kendi arayüzümüz ve klip, reklam ya da oturum sayfası gerektiğinde gösterilen resmi oynatıcı.
 
 ## Geliştirme
 

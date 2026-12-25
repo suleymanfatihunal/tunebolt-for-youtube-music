@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sized } from "../format";
   import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
 
@@ -37,6 +38,12 @@
   <div class="shade" onclick={close} onwheel={close} oncontextmenu={(event) => { event.preventDefault(); close(); }}></div>
   <div class="menu" role="menu" tabindex="-1" bind:this={element} bind:offsetWidth={width} bind:offsetHeight={height}
     style:left={`${left}px`} style:top={`${top}px`} onkeydown={onKey}>
+    {#if menu.header}
+      <div class="header">
+        {#if menu.header.image}<img src={sized(menu.header.image, 80)} alt="" />{/if}
+        <p><b class="ellipsis">{menu.header.title}</b>{#if menu.header.detail}<span class="ellipsis">{menu.header.detail}</span>{/if}</p>
+      </div>
+    {/if}
     {#each menu.entries as entry (entry.label)}
       <button role="menuitem" onclick={() => { close(); entry.run(); }}><Icon path={entry.icon} />{entry.label}</button>
     {/each}
@@ -47,6 +54,11 @@
   .shade { position: fixed; z-index: 20; inset: 0; }
   .menu { position: fixed; z-index: 21; min-width: 220px; padding: 8px 0; border: 1px solid var(--divider); border-radius: 2px; background: var(--surface); box-shadow: 0 4px 32px rgb(0 0 0 / 0.4); outline: 0; animation: appear 0.1s; }
   @keyframes appear { from { opacity: 0; } }
+  .header { display: flex; align-items: center; gap: 16px; max-width: 300px; margin-bottom: 8px; padding: 8px 16px 16px; border-bottom: 1px solid var(--divider); }
+  .header img { width: 40px; height: 40px; border-radius: 50%; }
+  .header p { display: grid; gap: 4px; min-width: 0; margin: 0; font-size: 16px; }
+  .header b { font-weight: 500; }
+  .header span { color: var(--text-2); font-size: 14px; }
   button { display: flex; align-items: center; gap: 16px; width: 100%; height: 40px; padding: 0 24px 0 16px; white-space: nowrap; }
   button:hover, button:focus-visible { background: var(--hover); outline: 0; }
 </style>

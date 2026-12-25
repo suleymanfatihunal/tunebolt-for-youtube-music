@@ -1,5 +1,5 @@
 import {
-  mdiAccountMusic, mdiAlbum, mdiArrowDown, mdiArrowUp, mdiDelete, mdiPencil, mdiPlaylistMinus, mdiPlaylistPlay, mdiPlaylistPlus,
+  mdiAccountMusic, mdiAlbum, mdiArrowDown, mdiArrowUp, mdiDelete, mdiHistory, mdiLogout, mdiPencil, mdiPlaylistMinus, mdiPlaylistPlay, mdiPlaylistPlus,
   mdiPlaylistRemove, mdiRadioTower, mdiShare, mdiShuffle, mdiThumbUp, mdiThumbUpOutline,
 } from "@mdi/js";
 import type { Item, PageHeader, QueueItem, TextRun } from "./api";
@@ -84,6 +84,13 @@ export function currentMenu(): MenuEntry[] {
     { label: "Mix'i başlat", icon: mdiRadioTower, run: () => player.open({ videoId, playlistId: `RDAMVM${videoId}` }) },
     ...trackEntries(videoId, title, like),
     { label: "Paylaş", icon: mdiShare, run: () => library.share({ videoId }) },
+  ];
+}
+
+export function accountMenu(): MenuEntry[] {
+  return [
+    { label: "Geçmiş", icon: mdiHistory, run: () => router.browse("FEmusic_history") },
+    { label: "Oturumu kapat", icon: mdiLogout, run: () => player.signOut() },
   ];
 }
 

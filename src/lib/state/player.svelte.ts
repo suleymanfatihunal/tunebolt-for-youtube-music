@@ -1,12 +1,13 @@
 import {
-  getQueue, getSnapshot, signIn, onPlayerError, onQueue, onSnapshot, playerCommand,
-  type Item, type PlayerCommand, type PlayerSnapshot, type PlayTarget, type Queue, type QueueItem,
+  cancelSignIn, getAccount, getQueue, getSnapshot, signIn, signOut, onPlayerError, onQueue, onSnapshot, playerCommand,
+  type Account, type Item, type PlayerCommand, type PlayerSnapshot, type PlayTarget, type Queue, type QueueItem,
 } from "../api";
 
 const PENDING_LIMIT_MS = 15_000;
 const EMPTY: PlayerSnapshot = {
   videoId: null, title: null, artist: null, artwork: null, playing: false, adPlaying: false,
   position: 0, duration: 0, volume: 100, muted: false, ready: false, contentReady: false, loggedIn: false, like: null,
+  videoShown: false, canSwitch: false, videoMode: false, signingIn: false,
 };
 
 class Player {
@@ -17,6 +18,7 @@ class Player {
   ready = $derived(this.snapshot.ready);
   contentReady = $derived(this.snapshot.contentReady);
   error = $state<string | null>(null);
+  account = $state.raw<Account | null>(null);
   /** Motor, siteyi açtığında bir oynatıcı hazırlar; şarkı seçilmeden çubuk gösterilmez. */
   active = $derived(!!this.pending || (!!this.snapshot.videoId && !!this.snapshot.title));
   /** Ekranda gösterilecek şarkı. */
@@ -53,13 +55,25 @@ class Player {
     this.pending = null;
   }
 
-  async signIn() {
+  signIn = () => this.#session(signIn);
+  cancelSignIn = () => this.#session(cancelSignIn);
+  signOut = () => this.#session(signOut);
+
+  async #session(step: () => Promise<void>) {
     try {
-      await signIn();
+      await step();
       this.error = null;
     } catch (error) {
       this.error = String(error);
     }
+  }
+
+  /** Hesap adı ve resmi alınamazsa menü yine de çalışır. */
+  async loadAccount() {
+    this.account = null;
+    if (!this.snapshot.loggedIn) return;
+    const account = await getAccount().catch(() => null);
+    if (this.snapshot.loggedIn) this.account = account;
   }
 
   /** Oynatıcı hâlâ yükleniyorsa komut, hazır olunca gönderilir. */

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { mdiClose } from "@mdi/js";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import EngineView from "./lib/components/EngineView.svelte";
   import Icon from "./lib/components/Icon.svelte";
   import Menu from "./lib/components/Menu.svelte";
   import PageView from "./lib/components/PageView.svelte";
   import PlayerBar from "./lib/components/PlayerBar.svelte";
   import PlayerPage from "./lib/components/PlayerPage.svelte";
   import PlaylistDialog from "./lib/components/PlaylistDialog.svelte";
+  import SignInView from "./lib/components/SignInView.svelte";
   import SideNav from "./lib/components/SideNav.svelte";
   import TopBar from "./lib/components/TopBar.svelte";
   import { forgetAll, prefetch } from "./lib/state/pages";
@@ -37,6 +39,7 @@
       session += 1;
     }
     loggedIn = now;
+    untrack(() => player.loadAccount());
   });
 
   function toggleMenu() {
@@ -78,7 +81,8 @@
     <main>
       <TopBar bind:this={topBar} scrolled={scrolled || router.playerOpen} />
       {#key `${session}${hashOf(router.route)}`}<PageView route={router.route} onScroll={(value) => (scrolled = value)} />{/key}
-      {#if router.playerOpen && player.active}<PlayerPage />{/if}
+      {#if router.playerOpen && player.active}<PlayerPage />
+      {:else if player.shown.videoShown && player.active}<div class="mini"><EngineView /></div>{/if}
       {#if !online || player.error}
         <div class="notice" role="alert">
           <span>{online ? player.error : "İnternet bağlantısı yok. Bağlantı gelince devam edebilirsin."}</span>
@@ -90,6 +94,7 @@
   {#if player.active}<PlayerBar />{/if}
   {#if ui.toast}<div class="notice toast" role="status">{ui.toast}</div>{/if}
 </div>
+{#if player.snapshot.signingIn}<SignInView />{/if}
 <Menu />
 {#key ui.dialog}{#if ui.dialog}<PlaylistDialog dialog={ui.dialog} />{/if}{/key}
 
@@ -97,6 +102,8 @@
   .app { display: flex; flex-direction: column; height: 100vh; }
   .upper { display: flex; flex: 1; min-height: 0; }
   main { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+  /* Sitedeki küçük oynatıcı gibi: klip ve reklam başka sayfadayken de görünür. */
+  .mini { position: absolute; z-index: 2; right: 24px; bottom: 16px; height: 180px; aspect-ratio: 16 / 9; background: #000; box-shadow: 0 4px 22px 3px rgb(0 0 0 / 0.4); }
   .notice.toast { position: fixed; z-index: 30; bottom: 88px; }
   .notice { position: absolute; z-index: 6; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px; border-radius: 4px; background: #f1f1f1; color: #0f0f0f; }
 </style>

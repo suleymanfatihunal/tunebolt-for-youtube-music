@@ -14,6 +14,9 @@
   const percent = $derived(s.duration ? (position / s.duration) * 100 : 0);
   const repeatLabel = $derived({ NONE: "Tekrar kapalı", ALL: "Tümünü tekrarla", ONE: "Birini tekrarla" }[player.queue.repeat]);
 
+  // Site, otomatik oynatma listesini karıştırmıyor; asıl kuyruk boşken düğme işe yaramaz.
+  const canShuffle = $derived(player.queue.items.length > 0);
+
   function commit() {
     if (dragging !== null) player.seek(dragging);
     dragging = null;
@@ -42,7 +45,7 @@
     </div>
     <button class={["icon-button", { on: player.queue.repeat !== "NONE" }]} title={repeatLabel} aria-label={repeatLabel}
       onclick={() => player.send({ kind: "cycleRepeat" })}><Icon path={player.queue.repeat === "ONE" ? mdiRepeatOnce : mdiRepeat} /></button>
-    <button class={["icon-button", { on: player.queue.shuffle }]} title="Karıştır" aria-label="Karıştır" aria-pressed={player.queue.shuffle}
+    <button class={["icon-button", { on: player.queue.shuffle }]} title={canShuffle ? "Karıştır" : "Otomatik oynatma karıştırılamaz"} aria-label="Karıştır" disabled={!canShuffle} aria-pressed={player.queue.shuffle}
       onclick={() => player.send({ kind: "toggleShuffle" })}><Icon path={mdiShuffle} /></button>
     <button class="icon-button" aria-label={router.playerOpen ? "Oynatıcı sayfasını kapat" : "Oynatıcı sayfasını aç"}
       onclick={() => (router.playerOpen = !router.playerOpen)}><Icon path={router.playerOpen ? mdiMenuDown : mdiMenuUp} size={36} /></button>

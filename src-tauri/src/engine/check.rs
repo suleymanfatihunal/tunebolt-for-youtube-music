@@ -80,7 +80,9 @@ async fn controls(app: &AppHandle) -> Result<()> {
         super::send(app, &PlayerCommand::CycleRepeat)?;
         log(app, "tekrar", wait(app, 5, |_, q| q.repeat == expected).await);
     }
-    for _ in 0..2 {
+    // Asıl kuyruk boşken site karıştırmaz; arayüzde de düğme kapalıdır.
+    let shuffles = if queue.items.is_empty() { 0 } else { 2 };
+    for _ in 0..shuffles {
         let shuffle = app.state::<EngineState>().queue().shuffle;
         super::send(app, &PlayerCommand::ToggleShuffle)?;
         log(app, "karıştırma", wait(app, 5, |_, q| q.shuffle != shuffle).await);

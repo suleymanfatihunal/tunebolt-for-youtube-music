@@ -110,6 +110,15 @@ pub fn send(app: &AppHandle, command: &PlayerCommand) -> Result<()> {
     Ok(())
 }
 
+/// Sayfanın kendi ağ katmanıyla içerik ister; yanıt `engine_response` komutuyla gelir.
+pub fn request(app: &AppHandle, request: &serde_json::Value) -> Result<()> {
+    if !app.state::<EngineState>().health().ready {
+        return Err(AppError::EngineNotReady);
+    }
+    window(app)?.eval(format!("window.__ytmBridge?.request({request})"))?;
+    Ok(())
+}
+
 /// Köprüden gelen raporu işler ve değiştiyse arayüze yayınlar.
 /// Dönen değer, yeni anlık görüntüdür (değişmediyse `None`).
 pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<PlayerSnapshot>> {
@@ -138,7 +147,7 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
         );
     }
     #[cfg(debug_assertions)]
-    autoplay_for_testing(app, health.ready);
+    run_debug_checks(app, health.ready);
     if !changed {
         return Ok(None);
     }
@@ -146,15 +155,19 @@ pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<Pla
     Ok(Some(report.snapshot))
 }
 
-/// Yalnızca hata ayıklama derlemesi: `YTM_TEST_VIDEO` verilirse motor hazır olunca
-/// o şarkıyı kısık sesle bir kez açar. Uzun süreli denemeler elle tıklama istemesin diye.
+/// Yalnızca hata ayıklama derlemesi, motor hazır olunca bir kez çalışır.
+/// `YTM_TEST_VIDEO`: verilen şarkıyı kısık sesle açar. `YTM_TEST_CONTENT`: içerik isteklerini dener.
 #[cfg(debug_assertions)]
-fn autoplay_for_testing(app: &AppHandle, ready: bool) {
+fn run_debug_checks(app: &AppHandle, ready: bool) {
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    let Ok(video_id) = std::env::var("YTM_TEST_VIDEO") else { return };
     if !ready || DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
         return;
     }
+    if std::env::var_os("YTM_TEST_CONTENT").is_some() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { crate::ytm::self_check(&app).await });
+    }
+    let Ok(video_id) = std::env::var("YTM_TEST_VIDEO") else { return };
     for command in [PlayerCommand::SetVolume { volume: 10 }, PlayerCommand::Open { video_id }] {
         if let Err(error) = send(app, &command) {
             tracing::error!(%error, "deneme şarkısı açılamadı");

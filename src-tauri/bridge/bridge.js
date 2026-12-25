@@ -5,6 +5,7 @@
   if (window.top !== window || location.origin !== "https://music.youtube.com" || window.__ytmBridge) return;
 
   const HEARTBEAT_MS = 1000;
+  const READ_ENDPOINTS = new Set(["browse", "search", "music/get_search_suggestions"]);
   const report = (payload) => window.__TAURI_INTERNALS__?.invoke("engine_report", { report: payload }).catch(() => {});
 
   const app = () => document.querySelector("ytmusic-app");
@@ -56,6 +57,18 @@
           commands[command.kind]?.(command);
         } catch (error) {
           report({ ready: isReady(), snapshot: snapshot(), error: `${command.kind}: ${error}` });
+        }
+      },
+      // Yalnızca okuma uç noktaları. Oturumu sayfanın kendi ağ katmanı ekler.
+      async request({ id, endpoint, body }) {
+        const respond = (reply) =>
+          window.__TAURI_INTERNALS__?.invoke("engine_response", { id, ...reply }).catch(() => {});
+        try {
+          if (!READ_ENDPOINTS.has(endpoint)) throw new Error("izin verilmeyen uç nokta");
+          const { responseContext, frameworkUpdates, ...content } = await app().networkManager.fetch(endpoint, body);
+          respond({ body: content });
+        } catch (error) {
+          respond({ error: String(error?.message ?? error?.status ?? "bilinmeyen hata") });
         }
       },
     }),

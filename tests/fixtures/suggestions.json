@@ -1,0 +1,91 @@
+{
+ "contents": [
+  {
+   "searchSuggestionsSectionRenderer": {
+    "contents": [
+     {
+      "searchSuggestionRenderer": {
+       "suggestion": {
+        "runs": [
+         {
+          "text": "mabel"
+         },
+         {
+          "text": " matiz"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "searchSuggestionRenderer": {
+       "suggestion": {
+        "runs": [
+         {
+          "text": "mabel"
+         },
+         {
+          "text": " matiz ha leylim"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "searchSuggestionsSectionRenderer": {
+    "contents": [
+     {
+      "musicResponsiveListItemRenderer": {
+       "flexColumns": [
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Mabel Matiz"
+            }
+           ]
+          }
+         }
+        },
+        {
+         "musicResponsiveListItemFlexColumnRenderer": {
+          "text": {
+           "runs": [
+            {
+             "text": "Aylık kitle: 30,8 Mn"
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "thumbnail": {
+        "musicThumbnailRenderer": {
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://yt3.googleusercontent.com/m=w60"
+           },
+           {
+            "url": "https://yt3.googleusercontent.com/m=w544"
+           }
+          ]
+         }
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCeHch28L__s_rBqZAqKa0zA"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

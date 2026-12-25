@@ -371,7 +371,7 @@ mod tests {
         // Zevk seçici bölümü tanınmaz ve atlanır.
         assert_eq!(page.shelves.len(), 1);
         let shelf = &page.shelves[0];
-        assert_eq!((shelf.layout, shelf.title.as_deref()), (ShelfLayout::Carousel, Some("Şarkı mix'leri")));
+        assert_eq!((shelf.layout, shelf.title.as_deref()), (ShelfLayout::RowCarousel, Some("Şarkı mix'leri")));
         let song = &shelf.items[0];
         assert_eq!((song.kind, song.title.as_str()), (ItemKind::Track, "Ha Leylim"));
         assert_eq!(song.video_id.as_deref(), Some("OW666AK0_YA"));

@@ -27,6 +27,7 @@
     {:else}<span class="index">{item.index ?? ""}</span>{/if}
     <span class="overlay"><Icon path={current && player.snapshot.playing ? mdiVolumeHigh : mdiPlay} /></span>
   </button>
+  {#if item.thumbnail && item.index}<span class="index rank">{item.index}</span>{/if}
   <div class="text">
     <button class="title ellipsis" onclick={activate}>{item.title}</button>
     {#if variant !== "table"}
@@ -52,6 +53,7 @@
   .artist .lead { border-radius: 50%; }
   img { width: 100%; height: 100%; }
   .index { color: var(--text-3); font-size: 16px; font-weight: 500; }
+  .rank { flex: none; width: 40px; color: var(--text); text-align: center; }
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); opacity: 0; }
   .album .overlay { background: var(--bg); }
   .row:hover .overlay, .current .overlay, .lead:focus-visible .overlay { opacity: 1; }

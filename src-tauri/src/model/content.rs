@@ -10,6 +10,10 @@ pub enum ItemKind {
     Artist,
     Playlist,
     Podcast,
+    /// Podcast bölümü.
+    Episode,
+    /// Yalnızca bir sayfaya götüren düğme (ruh hali, tür, keşfet başlığı).
+    Button,
     #[default]
     Other,
 }
@@ -92,6 +96,12 @@ pub struct Item {
     pub like: Option<LikeStatus>,
     /// Şarkının bu listedeki yeri; aynı şarkı bir listede birden çok kez bulunabilir.
     pub set_video_id: Option<String>,
+    /// Düğmenin sol kenarındaki renk (`#rrggbb`).
+    #[serde(default)]
+    pub color: Option<String>,
+    /// Düğmenin simgesi; sitenin simge adı.
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

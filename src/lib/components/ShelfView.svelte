@@ -6,7 +6,9 @@
   import { Reorder } from "../state/reorder.svelte";
   import { router } from "../state/router.svelte";
   import Card from "./Card.svelte";
+  import EpisodeRow from "./EpisodeRow.svelte";
   import Icon from "./Icon.svelte";
+  import NavButton from "./NavButton.svelte";
   import Runs from "./Runs.svelte";
   import TrackRow from "./TrackRow.svelte";
 
@@ -37,6 +39,8 @@
   }
 
   const top = $derived(shelf.items.at(0));
+  const buttons = $derived(top?.kind === "button");
+  const episodes = $derived(top?.kind === "episode");
 
   function update() {
     if (!scroller) return;
@@ -55,7 +59,7 @@
 
 <section>
   {#if shelf.title}
-    <header>
+    <header class={{ small: shelf.layout === "grid" }}>
       <div>
         {#if shelf.strapline}<p class="strapline">{shelf.strapline}</p>{/if}
         <h2>{shelf.title}</h2>
@@ -71,13 +75,13 @@
   {/if}
 
   {#if carousel}
-    <div class={["scroller", { rows }]} bind:this={scroller} onscroll={update}>
+    <div class={["scroller", { rows, buttons, episodes }]} bind:this={scroller} onscroll={update}>
       {#each shelf.items as item}
-        {#if rows}<TrackRow {item} variant="compact" />{:else}<Card {item} />{/if}
+        {#if rows}<TrackRow {item} variant="compact" />{:else if buttons}<NavButton {item} />{:else if episodes}<EpisodeRow {item} card />{:else}<Card {item} />{/if}
       {/each}
     </div>
   {:else if shelf.layout === "grid"}
-    <div class="grid">{#each shelf.items as item}<Card {item} />{/each}</div>
+    <div class={["grid", { buttons, tiles: top?.icon }]}>{#each shelf.items as item}{#if buttons}<NavButton {item} />{:else}<Card {item} />{/if}{/each}</div>
   {:else if shelf.layout === "topResult" && top}
     <div class="top">
       <div class={["top-main", { artist: top.kind === "artist" }]}>
@@ -91,6 +95,8 @@
       </div>
       {#each shelf.items.slice(1) as item}<TrackRow {item} variant="compact" />{/each}
     </div>
+  {:else if episodes}
+    {#each shelf.items as item}<EpisodeRow {item} />{/each}
   {:else}
     <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} /></div>{/each}</div>
     {#if shelf.more && shelf.title}
@@ -104,14 +110,25 @@
   header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
   header > div { flex: 1; min-width: 0; }
   h2 { font-size: var(--shelf-title); font-weight: 700; line-height: 1.2; }
+  .small h2 { font-size: 22px; }
   .strapline { margin-bottom: 2px; color: #aaa; }
   .arrow { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--outline); border-radius: 50%; }
   .arrow:hover:not(:disabled) { background: var(--hover); }
   .scroller { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
   .scroller > :global(*) { flex: none; scroll-snap-align: start; }
+  .scroller > :global(article) { width: var(--card); }
+  .scroller > :global(article.video) { width: calc(var(--card) * 16 / 9); }
+  .scroller.buttons { display: grid; grid-template-rows: repeat(4, 48px); grid-auto-flow: column; grid-auto-columns: var(--card); row-gap: 16px; }
+  .scroller.episodes { display: grid; grid-template-rows: repeat(3, 120px); grid-auto-flow: column; grid-auto-columns: calc((100% - 48px) / 3); row-gap: 16px; }
   .rows { display: grid; grid-template-rows: repeat(4, 48px); grid-auto-flow: column; grid-auto-columns: calc((100% - 50px) / 3); gap: 16px 25px; }
-  @media (max-width: 1149px) { .rows { grid-auto-columns: calc((100% - 25px) / 1.5); } }
+  @media (max-width: 1149px) {
+    .rows { grid-auto-columns: calc((100% - 25px) / 1.5); }
+    .scroller.episodes { grid-auto-columns: calc((100% - 16px) / 1.5); }
+  }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); justify-content: space-between; gap: 32px 24px; }
+  .grid.buttons { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .grid.tiles { gap: 24px; }
+  @media (max-width: 1149px) { .grid.tiles { gap: 16px; } }
   .slot { content-visibility: auto; contain-intrinsic-size: auto 64px; }
   .list.compact .slot { padding: 8px 0; }
   .list.table .slot { contain-intrinsic-size: auto 49px; }

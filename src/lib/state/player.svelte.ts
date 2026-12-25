@@ -81,7 +81,7 @@ class Player {
 
   /** Tek şarkı kendi radyosuyla açılır; yalnız kimlikle açılınca site kuyruğu bazen boş bırakıyor. */
   openItem(item: Item) {
-    if (item.kind === "track" && item.videoId !== this.snapshot.videoId) {
+    if ((item.kind === "track" || item.kind === "episode") && item.videoId !== this.snapshot.videoId) {
       const artist = item.columns[0]?.map((run) => run.text).join("") ?? "";
       this.#expect({ title: item.title, artist, artwork: item.thumbnail });
     }

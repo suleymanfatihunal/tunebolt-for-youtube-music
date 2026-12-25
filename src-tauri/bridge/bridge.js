@@ -184,14 +184,14 @@
     if (waited > GIVE_UP_AFTER_MS) return stopWaiting();
     // Reklam sırasında oynatıcıya dokunulmaz.
     if (!isReady() || siteState()?.player?.adPlaying) return;
-    const state = player().getPlayerState();
-    const loaded = state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
-    if (waited < (loaded ? NUDGE_LOADED_AFTER_MS : NUDGE_AFTER_MS)) return;
     const { target, before } = pending;
+    const state = player().getPlayerState();
     if (state === 1 && loadedId() !== before && !pending.started) {
       pending.started = true;
       report({ snapshot: snapshot(), notice: `şarkı ${waited} ms içinde başladı` });
     }
+    const loaded = state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    if (waited < (loaded ? NUDGE_LOADED_AFTER_MS : NUDGE_AFTER_MS)) return;
     const missed = !!target?.videoId && loadedId() === before && before !== target.videoId;
     const detail = `durum ${state}, hazırlık ${video()?.readyState}, ${waited} ms`;
     if (missed) {
@@ -376,5 +376,6 @@
   // Çalma medya tuşu gibi başka bir yoldan başlarsa sık bildirime hemen dönülür.
   document.addEventListener("play", () => schedule(HEARTBEAT_MS), true);
   document.addEventListener("canplay", ensurePlayback, true);
+  document.addEventListener("playing", ensurePlayback, true);
   schedule(STARTUP_HEARTBEAT_MS);
 })();

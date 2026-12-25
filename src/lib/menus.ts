@@ -48,7 +48,7 @@ export function itemMenu(item: Item, actions: RowActions | null = null): MenuEnt
   const list = playlistId ?? (item.kind === "playlist" && item.link ? item.link.browseId.replace(/^VL/, "") : null);
   const runs = item.columns.flat();
   return present([
-    videoId && { label: "Mix'i başlat", icon: mdiRadioTower, run: () => player.open({ videoId, playlistId: `RDAMVM${videoId}` }) },
+    videoId && item.kind !== "episode" && { label: "Mix'i başlat", icon: mdiRadioTower, run: () => player.open({ videoId, playlistId: `RDAMVM${videoId}` }) },
     ...(item.kind !== "artist" && (videoId || list) ? queueEntries({ videoId, playlistId: list }) : []),
     ...(videoId ? trackEntries(videoId, title, item.like) : []),
     actions?.moveUp && { label: "Yukarı taşı", icon: mdiArrowUp, run: actions.moveUp },

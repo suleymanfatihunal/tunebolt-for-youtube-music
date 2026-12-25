@@ -25,7 +25,7 @@
   --card: 180px;
 }
 @media (min-width: 1150px) {
-  :root { --gutter: 98px; --shelf-title: 34px; --card: 145px; }
+  :root { --gutter: 98px; --shelf-title: 34px; --card: calc((100% - 120px) / 6); }
 }
 
 * { box-sizing: border-box; }

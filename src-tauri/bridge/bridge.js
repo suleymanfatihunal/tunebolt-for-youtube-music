@@ -52,11 +52,12 @@
     return button?.target?.videoId === videoId ? (button.likeStatus ?? null) : null;
   }
 
-  // Klip, ilk karesi gelene kadar yerini kapağa bırakır. İleri sarınca kapağa dönülmez.
+  // Klip, ilk karesi çalana kadar yerini kapağa bırakır. İleri sarınca kapağa dönülmez.
+  // Sürüm değişirken öğede bir süre eski klibin karesi kalır; o sırada duraklamış görünür.
   let picturedId = null;
   function hasPicture(videoId) {
     const media = video();
-    if (media?.videoWidth && media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) picturedId = videoId;
+    if (media?.videoWidth && !media.paused && media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) picturedId = videoId;
     return picturedId === videoId;
   }
   // Şarkıda kapak, klipte ve reklamda video alanı görünür; hangisi olduğuna site karar verir.
@@ -290,7 +291,7 @@
 
   // Oynatıcı arayüzde gösterilirken sayfanın kalanı gizlenir. Reklamın kendi düğmeleri olduğu gibi kalır.
   const STAGE = "data-ytm-stage";
-  const STAGE_WAIT_MS = 1000;
+  const STAGE_WAIT_MS = 250;
   let stageTurn = 0;
   let stageTimer;
   const stageStyle = new CSSStyleSheet();
@@ -304,7 +305,7 @@
     html[${STAGE}] ytmusic-player#player {
       position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
       max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important;
-      transform: none !important; animation: none !important; visibility: visible !important;
+      transform: none !important; animation: none !important; visibility: visible !important; background: #000 !important;
     }
     html[${STAGE}] #song-video.ytmusic-player { height: 100% !important; padding: 0 !important; }
     html[${STAGE}] #song-video.ytmusic-player, html[${STAGE}] #song-video.ytmusic-player * { visibility: inherit !important; }
@@ -416,15 +417,9 @@
           clearTimeout(stageTimer);
           window.__TAURI_INTERNALS__?.invoke("engine_staged").catch(() => {});
         };
-        // İkinci karede yeni görünüm çizilmiştir. Çalan klibin yeni boyutta bir karesi de beklenir;
-        // reklamın düğmeleri beklemez. Kare hiç gelmezse süre dolunca yine gösterilir.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            const media = video();
-            if (isAdPlaying() || !media?.videoWidth || media.paused) report();
-            else media.requestVideoFrameCallback(() => requestAnimationFrame(report));
-          }),
-        );
+        // İkinci karede yeni görünüm çizilmiştir; pencere görünmüyorken kare gelmez, süre beklenir.
+        // Ekran dışında video karesi bildirilmediği için klibin karesi ayrıca beklenmez.
+        requestAnimationFrame(() => requestAnimationFrame(report));
         stageTimer = setTimeout(report, STAGE_WAIT_MS);
       },
       rememberLike(videoId, status) {

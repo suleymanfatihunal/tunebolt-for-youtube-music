@@ -132,7 +132,7 @@
   {:else}
     <button class="icon-button account" aria-label="Hesap" aria-haspopup="menu" onclick={openAccountMenu}>
       {#if player.account?.photo}<img src={sized(player.account.photo, 64)} alt="" />
-      {:else if player.accountPending}<span class="blank"></span>
+      {:else if !player.account && !player.accountMissing}<span class="blank"></span>
       {:else}<Icon path={mdiAccountCircle} size={32} />{/if}
     </button>
   {/if}

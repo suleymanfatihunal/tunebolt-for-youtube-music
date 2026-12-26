@@ -37,6 +37,8 @@ pub enum AppError {
     UpdateRejected,
     #[error("{}: {}", t("The update couldn't be completed"), .0)]
     Update(String),
+    #[error("{}", t("Couldn't load synced lyrics"))]
+    Lyrics,
     #[error("{}: {}", t("Window error"), .0)]
     Tauri(#[from] tauri::Error),
     #[error("{}: {}", t("Data error"), .0)]

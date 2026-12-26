@@ -29,6 +29,8 @@ pub struct Settings {
     /// Pencere görünmüyorken yeni şarkıyı bildirir.
     pub notifications: bool,
     pub shortcuts: bool,
+    /// Satır zamanlarını LRCLIB'den ister.
+    pub synced_lyrics: bool,
     /// Kaydı Windows'ta durur; burada yalnızca son bilinen değeri vardır.
     pub autostart: bool,
 }
@@ -42,6 +44,7 @@ impl Default for Settings {
             notifications: true,
             // Genel kısayollar başka programlarla çakışabilir; kullanıcı açar.
             shortcuts: false,
+            synced_lyrics: true,
             autostart: false,
         }
     }

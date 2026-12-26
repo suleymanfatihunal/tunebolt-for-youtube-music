@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::model::content::{
     Account, Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Owner, Page, PageHeader,
-    PageLink, PlayTarget, PlaylistEdit, PlaylistOption, Shelf, ShelfLayout, SortOption, Subscription, TextRun,
+    PageLink, PlayTarget, PlaylistEdit, PlaylistOption, Shelf, ShelfLayout, SortOption, Subscription, TextRun, Track,
     TrackTabs,
 };
 
@@ -96,7 +96,7 @@ pub fn suggestions(response: &Value) -> Vec<String> {
         .collect()
 }
 
-pub fn track_tabs(response: &Value) -> TrackTabs {
+pub fn track_tabs(response: &Value, video_id: &str) -> TrackTabs {
     let tabs = &response["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]["watchNextTabbedResultsRenderer"]
         ["tabs"];
     // Sekme adları dile göre değişir, sayfa kimliğinin öneki değişmez.
@@ -106,7 +106,27 @@ pub fn track_tabs(response: &Value) -> TrackTabs {
             .map(|link| link.browse_id)
             .find(|id| id.starts_with(prefix))
     };
-    TrackTabs { lyrics: with_prefix("MPLY"), related: with_prefix("MPTR") }
+    let track = array(tabs)
+        .flat_map(|tab| {
+            array(&tab["tabRenderer"]["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"]["contents"])
+        })
+        .flat_map(|entry| {
+            let wrapper = &entry["playlistPanelVideoWrapperRenderer"];
+            [entry, &wrapper["primaryRenderer"], &wrapper["counterpart"][0]["counterpartRenderer"]]
+        })
+        .map(|entry| &entry["playlistPanelVideoRenderer"])
+        .find(|item| item["videoId"] == video_id)
+        .and_then(track);
+    TrackTabs { lyrics: with_prefix("MPLY"), related: with_prefix("MPTR"), track }
+}
+
+fn track(item: &Value) -> Option<Track> {
+    // "4:05" ya da "1:02:03"
+    let duration = plain_text(&item["lengthText"])?
+        .split(':')
+        .try_fold(0u32, |total, part| total.checked_mul(60)?.checked_add(part.parse().ok()?))?;
+    let artist = runs(&item["shortBylineText"]).into_iter().next()?.text;
+    Some(Track { title: plain_text(&item["title"])?, artist, duration })
 }
 
 pub fn lyrics(response: &Value) -> Option<Lyrics> {
@@ -776,8 +796,8 @@ mod tests {
         let tabs = serde_json::json!({ "tabs": [tab(None), tab(Some("MPLYt_a")), tab(Some("MPTRt_b"))] });
         let response = serde_json::json!({ "contents": { "singleColumnMusicWatchNextResultsRenderer": {
             "tabbedRenderer": { "watchNextTabbedResultsRenderer": tabs } } } });
-        let expected = TrackTabs { lyrics: Some("MPLYt_a".into()), related: Some("MPTRt_b".into()) };
-        assert_eq!(track_tabs(&response), expected);
+        let expected = TrackTabs { lyrics: Some("MPLYt_a".into()), related: Some("MPTRt_b".into()), track: None };
+        assert_eq!(track_tabs(&response, "v1"), expected);
         let shelf = serde_json::json!({
             "description": { "runs": [{ "text": "bir\niki" }] }, "footer": { "runs": [{ "text": "Kaynak: X" }] } });
         let response = serde_json::json!({ "contents": { "sectionListRenderer": {
@@ -785,6 +805,26 @@ mod tests {
         let expected = Lyrics { text: "bir\niki".into(), source: Some("Kaynak: X".into()) };
         assert_eq!(lyrics(&response), Some(expected));
         assert_eq!(lyrics(&Value::Null), None);
+    }
+
+    #[test]
+    fn finds_the_track_or_its_other_version() {
+        let item = |id: &str, title: &str, length: &str| {
+            serde_json::json!({ "playlistPanelVideoRenderer": {
+                "videoId": id, "title": { "runs": [{ "text": title }] }, "lengthText": { "runs": [{ "text": length }] },
+                "shortBylineText": { "runs": [{ "text": "A" }, { "text": " ve " }, { "text": "B" }] } } })
+        };
+        let pair = serde_json::json!({ "playlistPanelVideoWrapperRenderer": {
+            "primaryRenderer": item("song", "Şarkı", "4:05"),
+            "counterpart": [{ "counterpartRenderer": item("video", "Klip", "1:00:01") }] } });
+        let queue = serde_json::json!({ "musicQueueRenderer": { "content": { "playlistPanelRenderer": {
+            "contents": [item("other", "Başka", "1:00"), pair, item("broken", "Canlı", "?")] } } } });
+        let response = serde_json::json!({ "contents": { "singleColumnMusicWatchNextResultsRenderer": {
+            "tabbedRenderer": { "watchNextTabbedResultsRenderer": { "tabs": [{ "tabRenderer": { "content": queue } }] } } } } });
+        let track = |title: &str, duration| Some(Track { title: title.into(), artist: "A".into(), duration });
+        assert_eq!(track_tabs(&response, "song").track, track("Şarkı", 245));
+        assert_eq!(track_tabs(&response, "video").track, track("Klip", 3601));
+        assert_eq!(track_tabs(&response, "broken").track, None);
     }
 
     #[test]

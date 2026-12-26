@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mdiDotsVertical, mdiPlay, mdiVolumeHigh } from "@mdi/js";
   import { tick, untrack } from "svelte";
-  import { getLyrics, getPage, getTrackTabs, type Lyrics, type Page, type QueueItem } from "../api";
+  import { getLyrics, getPage, getSyncedLyrics, getTrackTabs, type LyricLine, type Lyrics, type Page, type QueueItem } from "../api";
   import { sized } from "../format";
   import { queueMenu } from "../menus";
   import { player } from "../state/player.svelte";
@@ -11,12 +11,14 @@
   import Icon from "./Icon.svelte";
   import ShelfView from "./ShelfView.svelte";
   import Status from "./Status.svelte";
+  import SyncedLyrics from "./SyncedLyrics.svelte";
   import { t } from "../i18n";
 
   type Tab = "queue" | "lyrics" | "related";
   const tabs: [Tab, string][] = [["queue", t("UP NEXT")], ["lyrics", t("LYRICS")], ["related", t("RELATED")]];
   let tab = $state<Tab>("queue");
   let lyrics = $state.raw<Lyrics | null>(null);
+  let synced = $state.raw<LyricLine[] | null>(null);
   let related = $state.raw<Page | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
@@ -32,6 +34,7 @@
   async function loadTab(which: Tab, id: string | null) {
     const current = ++request;
     lyrics = null;
+    synced = null;
     related = null;
     error = null;
     loading = which !== "queue" && !!id;
@@ -39,9 +42,17 @@
     try {
       const pages = await getTrackTabs(id);
       if (current !== request) return;
-      if (which === "lyrics" && pages.lyrics) {
-        const found = await getLyrics(pages.lyrics);
-        if (current === request) lyrics = found;
+      if (which === "lyrics") {
+        // Hangisi önce gelirse gösterilir; zamanlı sözler gelince düz sözlerin yerini alır.
+        const timed = pages.track && getSyncedLyrics(pages.track).catch(() => null).then((found) => {
+          if (current === request) synced = found;
+          if (found && current === request) loading = false;
+        });
+        const plain = pages.lyrics && getLyrics(pages.lyrics).then((found) => {
+          if (current === request) lyrics = found;
+          if (found && current === request) loading = false;
+        });
+        await Promise.all([timed, plain]);
       } else if (which === "related" && pages.related) {
         const found = await getPage(pages.related);
         if (current === request) related = found;
@@ -103,9 +114,10 @@
           {#each player.queue.automix as item, i}{@render row(item, player.queue.items.length + i, player.queue.items.length + i === player.queue.selected)}{/each}
         {/if}
       {:else if loading}<Status loading />
-      {:else if error}<Status message={error} onRetry={() => loadTab(tab, videoId)} />
+      {:else if error && !synced}<Status message={error} onRetry={() => loadTab(tab, videoId)} />
       {:else if tab === "lyrics"}
-        {#if lyrics}<p class="lyrics">{lyrics.text}</p>{#if lyrics.source}<p class="source">{lyrics.source}</p>{/if}
+        {#if synced}<SyncedLyrics lines={synced} scroller={list} /><p class="source">{t("Lyrics from {0}", "LRCLIB")}</p>
+        {:else if lyrics}<p class="lyrics">{lyrics.text}</p>{#if lyrics.source}<p class="source">{lyrics.source}</p>{/if}
         {:else}<Status message={t("Lyrics not available")} />{/if}
       {:else if related?.shelves.length}<div class="related">{#each related.shelves as shelf}<ShelfView {shelf} />{/each}</div>
       {:else}<Status message={t("No related content")} />{/if}

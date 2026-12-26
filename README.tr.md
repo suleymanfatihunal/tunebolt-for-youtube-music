@@ -16,7 +16,7 @@ TuneBolt, YouTube Music'i kendi penceresinde açar. Alıştığın görünümü 
 
 - **Küçük.** Kurulum dosyası yaklaşık 5 MB, çünkü içinde tarayıcı taşımaz; Windows'la gelen WebView2'yi kullanır.
 - **Hızlı.** 2020 model bir dizüstünde (Core i5-10300H) yaklaşık iki saniyede açılır, daha önce girdiğin sayfalar hemen gelir.
-- **Gizliliğine saygılı.** Oturumu Google'ın kendi sayfasında açarsın. TuneBolt kendi reklamını, izlemesini ya da sunucusunu eklemez.
+- **Gizliliğine saygılı.** Oturumu Google'ın kendi sayfasında açarsın. TuneBolt kendi reklamını, izlemesini ya da sunucusunu eklemez. Müzikle ilerleyen sözler için şarkının adını, sanatçısını ve süresini [LRCLIB](https://lrclib.net)'de arar; bunu Ayarlar'dan kapatabilirsin.
 
 ## Ekran görüntüleri
 
@@ -30,7 +30,7 @@ TuneBolt, YouTube Music'i kendi penceresinde açar. Alıştığın görünümü 
 
 **Müzik**
 - Ana sayfa, keşfet, kitaplık, arama, albüm, sanatçı, oynatma listesi ve podcast sayfaları
-- Sıra, karıştırma, tekrar, şarkı sözleri, benzer şarkılar, şarkı ile klip arasında geçiş
+- Sıra, karıştırma, tekrar, müzikle ilerleyen şarkı sözleri, benzer şarkılar, şarkı ile klip arasında geçiş
 - Beğenme; liste oluşturma, düzenleme ve sıralama
 
 **Windows**

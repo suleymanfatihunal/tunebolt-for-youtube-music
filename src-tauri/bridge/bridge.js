@@ -238,7 +238,9 @@
         NETWORK_WAIT_MS,
       );
     }
-    const loaded = state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    // Site istenen şarkıdan önce başkasını (klibini) yüklemiş olabilir; o hemen başlatılmaz.
+    const awaited = !target?.videoId || loadedId() === target.videoId;
+    const loaded = awaited && state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
     if (waited < (loaded ? NUDGE_LOADED_AFTER_MS : NUDGE_AFTER_MS)) return;
     const missed = !!target?.videoId && loadedId() === before && before !== target.videoId;
     const detail = `durum ${state}, hazırlık ${video()?.readyState}, ${waited} ms`;
@@ -267,9 +269,7 @@
   let deferredOpen;
   const isSettled = () =>
     performance.now() - startedAt > SETTLE_LIMIT_MS ||
-    (document.readyState === "complete" &&
-      !!document.querySelector("ytmusic-section-list-renderer #contents > *") &&
-      !!siteState());
+    (!!document.querySelector("ytmusic-section-list-renderer #contents > *") && !!siteState());
 
   function open(target) {
     clearTimeout(deferredOpen);
@@ -413,8 +413,13 @@
       expectPlayback();
       click(queueRows()[row]?.querySelector("ytmusic-play-button-renderer"));
     },
-    open: ({ videoId, playlistId, params }) => {
-      const target = Object.fromEntries(Object.entries({ videoId, playlistId, params }).filter(([, value]) => value));
+    open: ({ videoId, playlistId, params, videoType }) => {
+      // Site şarkıyı mı klibi mi çalacağına bu bilgiyle karar verir; yoksa önce klibi yükler.
+      const watchEndpointMusicSupportedConfigs = videoId &&
+        videoType && { watchEndpointMusicConfig: { musicVideoType: videoType } };
+      const target = Object.fromEntries(
+        Object.entries({ videoId, playlistId, params, watchEndpointMusicSupportedConfigs }).filter(([, value]) => value),
+      );
       open(target);
     },
   };

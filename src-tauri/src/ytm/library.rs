@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn likes_a_track_before_its_playlist() {
-        let track = PlayTarget { video_id: Some("v".into()), playlist_id: Some("p".into()), params: None };
+        let track = PlayTarget { video_id: Some("v".into()), playlist_id: Some("p".into()), ..Default::default() };
         let request = like_request(&track, LikeStatus::Like).ok();
         assert_eq!(request, Some((Endpoint::Like, json!({ "target": { "videoId": "v" } }))));
         let album = PlayTarget { playlist_id: Some("p".into()), ..Default::default() };

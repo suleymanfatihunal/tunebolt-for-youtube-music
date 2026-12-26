@@ -94,7 +94,12 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
     super::send(app, &PlayerCommand::SetVolume { volume: 0 })?;
     // Arayüz de tek şarkıyı kendi radyosuyla açar.
     let playlist_id = Some(format!("RDAMVM{video_id}"));
-    let target = PlayTarget { video_id: Some(video_id.into()), playlist_id, params: None };
+    let target = PlayTarget {
+        video_id: Some(video_id.into()),
+        playlist_id,
+        video_type: Some("MUSIC_VIDEO_TYPE_ATV".into()),
+        ..Default::default()
+    };
     super::send(app, &PlayerCommand::Open { target })?;
     let opened = wait(app, 20, |s, _| s.video_id.as_deref() == Some(video_id) && s.playing && !s.ad_playing).await;
     log(app, "şarkı açma", opened);

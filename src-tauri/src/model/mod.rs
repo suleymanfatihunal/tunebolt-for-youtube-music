@@ -167,6 +167,7 @@ impl PlayerCommand {
                 (target.video_id.is_some() || target.playlist_id.is_some())
                     && target.video_id.as_ref().is_none_or(|id| id.len() == 11 && is_id(id))
                     && target.playlist_id.as_ref().is_none_or(is_id)
+                    && target.video_type.as_ref().is_none_or(is_id)
             }
             _ => true,
         }
@@ -178,8 +179,11 @@ mod tests {
     use super::*;
 
     fn open(video_id: Option<&str>, playlist_id: Option<&str>) -> PlayerCommand {
-        let target =
-            PlayTarget { video_id: video_id.map(Into::into), playlist_id: playlist_id.map(Into::into), params: None };
+        let target = PlayTarget {
+            video_id: video_id.map(Into::into),
+            playlist_id: playlist_id.map(Into::into),
+            ..Default::default()
+        };
         PlayerCommand::Open { target }
     }
 
@@ -192,8 +196,9 @@ mod tests {
     #[test]
     fn commands_use_the_bridge_wire_format() {
         let json = serde_json::to_value(open(Some("OW666AK0_YA"), Some("RDAMVM"))).ok();
-        let expected =
-            serde_json::json!({"kind": "open", "videoId": "OW666AK0_YA", "playlistId": "RDAMVM", "params": null});
+        let expected = serde_json::json!({
+            "kind": "open", "videoId": "OW666AK0_YA", "playlistId": "RDAMVM", "params": null, "videoType": null
+        });
         assert_eq!(json, Some(expected));
         // Arayüz boş alanları göndermeyebilir.
         let parsed: Option<PlayerCommand> = serde_json::from_str(r#"{"kind":"open","videoId":"OW666AK0_YA"}"#).ok();

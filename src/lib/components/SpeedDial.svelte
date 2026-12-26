@@ -51,7 +51,7 @@
   .measure { width: 100%; height: 0; margin-right: calc(-100% - 16px); }
   .page { display: grid; align-content: start; gap: 12px 16px; width: 100%; }
   article { position: relative; overflow: hidden; border-radius: 8px; background: var(--surface); color: #fff; }
-  .open { position: relative; display: block; width: 100%; }
+  .open { position: relative; z-index: 0; display: block; width: 100%; }
   img { width: 100%; aspect-ratio: 1; }
   .title { position: absolute; z-index: 1; inset: 0; display: flex; align-items: flex-end; padding: 8px; background: linear-gradient(to top, rgb(0 0 0 / 0.8), transparent 50%); font-weight: 500; line-height: 20px; }
   .title :global(svg) { flex: none; margin: 0 0 -2px -2px; }

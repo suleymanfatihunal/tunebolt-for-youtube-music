@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { mdiChevronLeft, mdiChevronRight } from "@mdi/js";
-  import type { Item, Shelf } from "../api";
+  import { mdiChevronLeft, mdiChevronRight, mdiSortVariant } from "@mdi/js";
+  import type { Item, Shelf, SortOption } from "../api";
   import { sized } from "../format";
   import type { RowActions } from "../menus";
   import { player } from "../state/player.svelte";
   import { Reorder } from "../state/reorder.svelte";
   import { router } from "../state/router.svelte";
+  import { ui } from "../state/ui.svelte";
   import Card from "./Card.svelte";
   import EpisodeRow from "./EpisodeRow.svelte";
   import Icon from "./Icon.svelte";
@@ -16,13 +17,21 @@
 
   /** Kullanıcının kendi listesinde satırlar sıralanabilir ve kaldırılabilir. */
   interface Editing {
-    move: (from: number, to: number) => void;
+    /** Başka bir sırayla bakılırken satırlar taşınamaz. */
+    move: ((from: number, to: number) => void) | null;
     remove: (index: number) => void;
   }
 
-  let { shelf, listVariant = "compact", editing = null, onAdd = null }:
-    { shelf: Shelf; listVariant?: "compact" | "table" | "album"; editing?: Editing | null; onAdd?: ((item: Item) => void) | null } = $props();
-  const reorder = new Reorder((from, to) => editing?.move(from, to));
+  interface Props {
+    shelf: Shelf;
+    listVariant?: "compact" | "table" | "album";
+    editing?: Editing | null;
+    onAdd?: ((item: Item) => void) | null;
+    onSort?: ((option: SortOption) => void) | null;
+  }
+
+  let { shelf, listVariant = "compact", editing = null, onAdd = null, onSort = null }: Props = $props();
+  const reorder = new Reorder((from, to) => editing?.move?.(from, to));
   let scroller = $state<HTMLDivElement>();
   let atStart = $state(true);
   let atEnd = $state(false);
@@ -36,14 +45,18 @@
     const { move, remove } = editing;
     return {
       remove: () => remove(index),
-      moveUp: index > 0 ? () => move(index, index - 1) : null,
-      moveDown: index < shelf.items.length - 1 ? () => move(index, index + 1) : null,
+      moveUp: move && index > 0 ? () => move(index, index - 1) : null,
+      moveDown: move && index < shelf.items.length - 1 ? () => move(index, index + 1) : null,
     };
   }
 
   const top = $derived(shelf.items.at(0));
   const buttons = $derived(top?.kind === "button");
   const episodes = $derived(top?.kind === "episode");
+
+  function openSorts(event: MouseEvent) {
+    ui.openOptions(event.currentTarget as HTMLElement, shelf.sorts.map((option) => ({ ...option, run: () => onSort?.(option) })));
+  }
 
   function update() {
     if (!scroller) return;
@@ -103,7 +116,8 @@
   {:else if episodes}
     {#each shelf.items as item}<EpisodeRow {item} />{/each}
   {:else}
-    <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} {onAdd} /></div>{/each}</div>
+    {#if onSort && shelf.sorts.length}<button class="sort" aria-haspopup="menu" onclick={openSorts}><Icon path={mdiSortVariant} />Sırala</button>{/if}
+    <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing?.move ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} {onAdd} /></div>{/each}</div>
     {#if shelf.more && shelf.title}
       <button class="pill outlined all" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>Tümünü göster</button>
     {/if}
@@ -139,6 +153,7 @@
   .list.compact .slot { padding: 8px 0; }
   .list.table .slot { contain-intrinsic-size: auto 49px; }
   .list.album .slot { padding-bottom: 8px; contain-intrinsic-size: auto 76px; }
+  .sort { display: flex; align-items: center; gap: 8px; height: 24px; margin-bottom: 18px; font-weight: 500; }
   .all { margin-top: 16px; }
   .top { display: grid; gap: 16px; padding-bottom: 16px; border-radius: 8px; background: rgb(var(--ink) / 0.08); }
   .top > :global(.row) { padding: 0 16px; }

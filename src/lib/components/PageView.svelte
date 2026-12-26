@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { getContinuation, type Chip, type Item, type Page, type PlaylistEdit } from "../api";
+  import { getContinuation, type Chip, type Item, type Page, type PlaylistEdit, type SortOption } from "../api";
   import { append, load, recall, reload, remember, saved } from "../state/pages";
   import { library } from "../state/library.svelte";
   import { player } from "../state/player.svelte";
@@ -37,6 +37,7 @@
       const keep = stale && page && !page.header && scroll > 200;
       page = keep && page ? { ...page, continuation: loaded.continuation } : loaded;
       stale = false;
+      sorting = null;
     } catch (cause) {
       if (!alive) return;
       if (page) ui.notify(String(cause));
@@ -79,6 +80,25 @@
     page = { ...page, shelves: [{ ...page.shelves[0], items }, ...page.shelves.slice(1)] };
     const message = change.kind === "remove" ? "Oynatma listesinden kaldırıldı" : null;
     if (!(await library.edit(editable.playlistId, change, message))) await refresh(reload);
+  }
+
+  let sorting: SortOption | null = null;
+  const order = $derived(page?.shelves[0]?.sorts.find((option) => option.selected)?.label ?? null);
+  const movable = $derived(!page?.ownOrder || page.ownOrder === order);
+
+  /** Listeyi seçilen sırayla yeniden ister; listenin kendisi değişmez. */
+  async function sort(option: SortOption) {
+    if (option.label === order) return;
+    sorting = option;
+    try {
+      const next = await getContinuation(option.token);
+      // Bu sırada başka bir sıra seçilmiş veya sayfa yenilenmiş olabilir.
+      if (!alive || !page || sorting !== option || !next.shelves.length) return;
+      const { shelves, continuation, after } = next;
+      page = { ...page, shelves, continuation, after, ownOrder: page.ownOrder ?? order };
+    } catch (cause) {
+      if (alive && sorting === option) ui.notify(String(cause));
+    }
   }
 
   const editing = {
@@ -157,7 +177,8 @@
             {/each}
           </div>
         {/if}
-        {#each page.shelves as shelf, i}<ShelfView {shelf} {listVariant} editing={page.header?.editable && i === 0 ? editing : null}
+        {#each page.shelves as shelf, i}<ShelfView {shelf} {listVariant} editing={page.header?.editable && i === 0 ? { ...editing, move: movable ? editing.move : null } : null}
+          onSort={i === 0 && !stale ? sort : null}
           onAdd={page.header?.editable && i > 0 ? addItem : null} />{:else}
           {#if route.name === "search"}<Status message="Sonuç bulunamadı" />{/if}
         {/each}

@@ -147,7 +147,19 @@ pub struct Shelf {
     /// "Tümünü oynat" düğmesi.
     #[serde(default)]
     pub play_all: Option<PlayTarget>,
+    /// "Sırala" menüsü; sıralanamayan raflarda boştur.
+    #[serde(default)]
+    pub sorts: Vec<SortOption>,
     pub items: Vec<Item>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SortOption {
+    pub label: String,
+    pub selected: bool,
+    /// Listenin bu sırayla yeniden istenmesi için belirteç.
+    pub token: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -252,4 +264,7 @@ pub struct Page {
     pub shelves: Vec<Shelf>,
     /// Sayfanın devamını istemek için belirteç.
     pub continuation: Option<String>,
+    /// `continuation` bitince istenecek bölümler (uzun listenin ardından gelen öneriler).
+    #[serde(default)]
+    pub after: Option<String>,
 }

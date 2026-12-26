@@ -51,5 +51,5 @@ Once:
 For each version:
 
 1. Raise the version in `src-tauri/Cargo.toml` (the only place) and write its notes in `CHANGELOG.md`.
-2. Push to `main`. GitHub Actions builds and signs the installer and opens a draft release.
+2. Push to `main`. GitHub Actions builds and signs the installer and opens a draft release. The signing key is used in a job of its own, not while the dependencies are being compiled.
 3. Check the draft on the Releases page and press "Publish release". Users see the update only after that. If something changes before that, run the "Sürüm" workflow by hand to rebuild the draft.

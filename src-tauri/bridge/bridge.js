@@ -73,8 +73,16 @@
   }
   const versionSwitch = () => document.querySelector("ytmusic-av-toggle:not([toggle-disabled])");
 
+  // Site sıradaki şarkıyı aynı ses akışına ekleyebiliyor: öğenin konumu o zaman şarkı değişince sıfırlanmaz.
+  // Şarkının kendi konumunu oynatıcı bilir; reklamınki ise öğededir.
+  function timing() {
+    if (isAdPlaying()) return { position: video()?.currentTime, duration: video()?.duration };
+    return { position: player()?.getCurrentTime?.(), duration: player()?.getDuration?.() };
+  }
+
   function snapshot() {
     const media = video();
+    const { position, duration } = timing();
     const data = player()?.getVideoData?.();
     const meta = navigator.mediaSession?.metadata;
     const artwork = meta?.artwork;
@@ -86,8 +94,8 @@
       artwork: artwork?.length ? artwork[artwork.length - 1].src : null,
       playing: !!media && !media.paused && !media.ended,
       adPlaying: isAdPlaying(),
-      position: finite(media?.currentTime),
-      duration: finite(media?.duration),
+      position: finite(position),
+      duration: finite(duration),
       muted: player()?.isMuted?.() === true,
       volume: Math.round(finite(player()?.getVolume?.())),
       ready: isReady(),
@@ -233,7 +241,7 @@
     const { target, before, since } = pending;
     const state = player().getPlayerState();
     // İstenen şarkı çalmaya başladıysa izleme biter; yoksa kullanıcının sonraki duraklatması geri alınır.
-    const arrived = pending.resuming || loadedId() !== before || video()?.currentTime * 1000 < waited;
+    const arrived = pending.resuming || loadedId() !== before || player().getCurrentTime() * 1000 < waited;
     pending.playingSince = state === 1 && arrived ? (pending.playingSince ?? Date.now()) : null;
     if (state === 1 && loadedId() !== before && !pending.started) {
       pending.started = true;

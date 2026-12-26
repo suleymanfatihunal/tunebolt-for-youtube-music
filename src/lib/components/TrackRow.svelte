@@ -14,7 +14,7 @@
   /** `compact`: ana sayfa ve arama (iki satır). `table`: sanatçı, albüm, liste (sütunlar). */
   let { item, variant, actions = null, onAdd = null }:
     { item: Item; variant: "compact" | "table" | "album"; actions?: RowActions | null; onAdd?: ((item: Item) => void) | null } = $props();
-  const current = $derived(!!item.videoId && item.videoId === player.snapshot.videoId);
+  const current = $derived(!!item.videoId && item.videoId === player.videoId);
 
   function activate() {
     if (item.kind !== "track" && item.link) router.browse(item.link.browseId, item.link.params);
@@ -27,7 +27,7 @@
   <button class="lead" aria-label={item.videoId ? t("Play {0}", item.title) : item.title} onclick={activate}>
     {#if item.thumbnail}<img src={sized(item.thumbnail, 120)} alt="" loading="lazy" decoding="async" />
     {:else}<span class="index">{item.index ?? ""}</span>{/if}
-    <span class="overlay"><Icon path={current && player.snapshot.playing ? mdiVolumeHigh : mdiPlay} /></span>
+    <span class="overlay"><Icon path={current && player.playing ? mdiVolumeHigh : mdiPlay} /></span>
   </button>
   {#if item.thumbnail && item.index}<span class="index rank">{item.index}</span>{/if}
   <div class="text">

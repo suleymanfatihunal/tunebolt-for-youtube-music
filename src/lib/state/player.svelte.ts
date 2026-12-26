@@ -24,6 +24,9 @@ class Player {
   ready = $derived(this.snapshot.ready);
   contentReady = $derived(this.snapshot.contentReady);
   loggedIn = $derived(this.snapshot.loggedIn);
+  /** Uzun listelerde her satır bunlara bakar; ayrı tutulur ki saniyelik konum bildirimi satırları dolaştırmasın. */
+  videoId = $state<string | null>(null);
+  playing = $state(false);
   error = $state<string | null>(null);
   account = $state.raw<Account | null>(null);
   /** Hesap bilgisi istendi ama alınamadı. */
@@ -57,6 +60,8 @@ class Player {
   #accept(snapshot: PlayerSnapshot) {
     this.#positionAt = performance.now();
     this.snapshot = snapshot;
+    this.videoId = snapshot.videoId;
+    this.playing = snapshot.playing;
     if (this.pending && snapshot.playing && snapshot.videoId !== this.pending.from) this.#settle();
     const change = this.#switch;
     if (change && snapshot.videoMode === change.video && (snapshot.playing || !change.wasPlaying)) this.#switch = null;

@@ -33,6 +33,7 @@ pub fn run() -> Result<()> {
         .manage(ytm::Requests::default())
         .manage(window::MiniWindow::default())
         .manage(memory::MemoryLevels::default())
+        .manage(tray::Tooltip::default())
         .manage(notify::LastTrack::default())
         .manage(update::FoundUpdate::default())
         .plugin(tauri_plugin_notification::init())

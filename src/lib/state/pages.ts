@@ -36,8 +36,10 @@ export function forgetAll() {
 /** Kısa süre önce istenen sayfa (örneğin üzerine gelindiğinde) yeniden istenmez. */
 export function load(route: Route): Promise<Page> {
   const key = hashOf(route);
+  // Süresi dolan yanıtlar bellekte birikmesin.
+  for (const [other, { at }] of requests) if (Date.now() - at >= PREFETCH_MS) requests.delete(other);
   const known = requests.get(key);
-  if (known && Date.now() - known.at < PREFETCH_MS) return known.page;
+  if (known) return known.page;
   const page = route.name === "search" ? search(route.query, route.params) : getPage(route.browseId, route.params);
   requests.set(key, { at: Date.now(), page });
   // Hata saklanmaz ki "Yeniden dene" gerçekten yeniden istesin.

@@ -186,6 +186,7 @@
   const NUDGE_AFTER_MS = 2000;
   const RETRY_AFTER_MS = 3000;
   const GIVE_UP_AFTER_MS = 15000;
+  const STARTED_AFTER_MS = 1000;
   const WAITING_STATES = new Set([-1, 2, 5]); // başlamadı, duraklatıldı, sıraya alındı
   let pending = null;
 
@@ -209,9 +210,9 @@
   }
 
   const loadedId = () => player()?.getVideoData?.()?.video_id || null;
-  function expectPlayback(target = null) {
+  function expectPlayback(target = null, resuming = false) {
     stopWaiting();
-    pending = { since: Date.now(), nudgedAt: 0, before: loadedId(), target, retried: false };
+    pending = { since: Date.now(), nudgedAt: 0, before: loadedId(), target, resuming, retried: false };
     ensurePlayback();
   }
 
@@ -230,6 +231,9 @@
     if (!isReady() || isAdPlaying()) return;
     const { target, before, since } = pending;
     const state = player().getPlayerState();
+    // İstenen şarkı çalmaya başladıysa izleme biter; yoksa kullanıcının sonraki duraklatması geri alınır.
+    const arrived = pending.resuming || loadedId() !== before || video()?.currentTime * 1000 < waited;
+    pending.playingSince = state === 1 && arrived ? (pending.playingSince ?? Date.now()) : null;
     if (state === 1 && loadedId() !== before && !pending.started) {
       pending.started = true;
       // Ağ kayıtları istek bitince gelir.
@@ -238,6 +242,7 @@
         NETWORK_WAIT_MS,
       );
     }
+    if (pending.playingSince && Date.now() - pending.playingSince >= STARTED_AFTER_MS) return stopWaiting();
     // Site istenen şarkıdan önce başkasını (klibini) yüklemiş olabilir; o hemen başlatılmaz.
     const awaited = !target?.videoId || loadedId() === target.videoId;
     const loaded = awaited && state === -1 && video()?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
@@ -391,7 +396,7 @@
       dispatch("MOVE_ITEM", { fromIndex: editablePosition(index, videoId), toIndex: Math.min(to, last) });
     },
     play: () => {
-      expectPlayback();
+      expectPlayback(null, true);
       player().playVideo();
     },
     pause: () => {
@@ -442,6 +447,17 @@
     const idle = isReady() && (!media || media.paused) && Date.now() > busyUntil;
     schedule(!isReady() ? STARTUP_HEARTBEAT_MS : idle ? IDLE_HEARTBEAT_MS : HEARTBEAT_MS);
   }
+
+  // Sitede klibin üstünü kaplayan katman burada yok. O olmayınca tıklamaya hem site hem oynatıcısı yanıt veriyor
+  // ve klip durup yeniden başlıyordu; tıklama yalnızca burada işlenir. Reklama yapılan tıklama reklamındır.
+  const CLIP = "#movie_player, #movie_player .html5-video-container, #movie_player video";
+  const PLAYING_STATES = new Set([1, 3]); // çalıyor, yükleniyor
+  function onClipClick(event) {
+    if (!event.isTrusted || event.button !== 0 || !isReady() || isAdPlaying() || !event.target.matches?.(CLIP)) return;
+    event.stopImmediatePropagation();
+    window.__ytmBridge.run({ kind: PLAYING_STATES.has(player().getPlayerState()) ? "pause" : "play" });
+  }
+  window.addEventListener("click", onClipClick, true);
 
   Object.defineProperty(window, "__ytmBridge", {
     value: Object.freeze({

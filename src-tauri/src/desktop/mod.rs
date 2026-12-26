@@ -1,6 +1,8 @@
 //! Windows masaüstü entegrasyonu.
 
 pub mod autostart;
+#[cfg(windows)]
+pub mod memory;
 pub mod notify;
 pub mod shortcuts;
 pub mod tray;

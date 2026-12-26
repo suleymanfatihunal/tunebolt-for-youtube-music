@@ -3,6 +3,7 @@
 //! - `YTM_TEST_CONTENT`: içerik isteklerini dener.
 //! - `YTM_TEST_VIDEO=<kimlik>`: şarkıyı sessizce açar, sonunda duraklatıp ses düzeyini geri verir.
 //! - `YTM_TEST_PLAY_SECONDS=<saniye>`: ölçüm için, duraklatmadan önce bu kadar çalar.
+//! - `YTM_TEST_MEMORY=<saniye>,<saniye>`: hazır olduktan bu kadar sonra motoru düşük bellek düzeyine (yeniden) alır.
 //! - `YTM_TEST_DESKTOP`: ayarları, temayı ve mini pencereyi dener, sonra eski haline döndürür.
 //! - `YTM_TEST_CONTROLS`: ardından oynatıcı komutlarını, parça geçişini ve arayüzü dener.
 
@@ -23,6 +24,20 @@ pub fn run_once(app: &AppHandle, ready: bool) {
     static STARTED: AtomicBool = AtomicBool::new(false);
     if !ready || STARTED.swap(true, Ordering::Relaxed) {
         return;
+    }
+    #[cfg(windows)]
+    if let Ok(times) = std::env::var("YTM_TEST_MEMORY") {
+        for seconds in times.split(',').filter_map(|time| time.parse().ok()) {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(seconds)).await;
+                let lowered = super::webview(&app).and_then(|engine| {
+                    crate::desktop::memory::set_low(&engine, false)?;
+                    crate::desktop::memory::set_low(&engine, true)
+                });
+                tracing::info!(seconds, ok = lowered.is_ok(), "bellek düzeyi denemesi");
+            });
+        }
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {

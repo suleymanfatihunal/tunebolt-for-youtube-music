@@ -7,6 +7,7 @@
   import { router } from "../state/router.svelte";
   import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
+  import { t } from "../i18n";
 
   let { scrolled }: { scrolled: boolean } = $props();
   let input: HTMLInputElement;
@@ -98,14 +99,14 @@
 </script>
 
 <header class={{ scrolled }}>
-  <button class="icon-button back" aria-label="Geri" onclick={() => window.history.back()}><Icon path={mdiArrowLeft} /></button>
+  <button class="icon-button back" aria-label={t("Back")} onclick={() => window.history.back()}><Icon path={mdiArrowLeft} /></button>
   <div class={["box", { open }]}>
     <Icon path={mdiMagnify} />
     <input bind:this={input} bind:value={query} type="text" spellcheck="false" autocomplete="off"
-      placeholder="Şarkı, albüm, sanatçı veya podcast arayın" aria-label="Ara" role="combobox" aria-expanded={open} aria-controls="search-options"
+      placeholder={t("Search songs, albums, artists, podcasts")} aria-label={t("Search")} role="combobox" aria-expanded={open} aria-controls="search-options"
       onfocus={onFocus} onblur={() => (focused = false)} oninput={onInput} onkeydown={onKey} />
     {#if query}
-      <button class="icon-button" aria-label="Aramayı temizle" onmousedown={(e) => e.preventDefault()}
+      <button class="icon-button" aria-label={t("Clear search")} onmousedown={(e) => e.preventDefault()}
         onclick={() => { query = ""; input.focus(); }}><Icon path={mdiClose} /></button>
     {/if}
     {#if open}
@@ -116,7 +117,7 @@
               <Icon path={fromHistory ? mdiHistory : mdiMagnify} /><span class="ellipsis">{option}</span>
             </button>
             {#if fromHistory}
-              <button class="icon-button" tabindex="-1" aria-label="Geçmişten kaldır" onmousedown={(e) => e.preventDefault()}
+              <button class="icon-button" tabindex="-1" aria-label={t("Remove from history")} onmousedown={(e) => e.preventDefault()}
                 onclick={() => forget(option)}><Icon path={mdiClose} size={20} /></button>
             {/if}
           </li>
@@ -126,11 +127,11 @@
   </div>
   {#if !player.loggedIn}
     <div class="signed-out">
-      <button class="icon-button" title="Ayarlar" aria-label="Ayarlar" aria-haspopup="menu" onclick={(event) => ui.openMenu(event, appMenu())}><Icon path={mdiDotsVertical} /></button>
-      {#if player.ready}<button class="pill filled" disabled={openingSignIn} onclick={signIn}>{openingSignIn ? "Açılıyor…" : "Oturum aç"}</button>{/if}
+      <button class="icon-button" title={t("Settings")} aria-label={t("Settings")} aria-haspopup="menu" onclick={(event) => ui.openMenu(event, appMenu())}><Icon path={mdiDotsVertical} /></button>
+      {#if player.ready}<button class="pill filled" disabled={openingSignIn} onclick={signIn}>{openingSignIn ? t("Opening…") : t("Sign in")}</button>{/if}
     </div>
   {:else}
-    <button class="icon-button account" aria-label="Hesap" aria-haspopup="menu" onclick={openAccountMenu}>
+    <button class="icon-button account" aria-label={t("Account")} aria-haspopup="menu" onclick={openAccountMenu}>
       {#if player.account?.photo}<img src={sized(player.account.photo, 64)} alt="" />
       {:else if !player.account && !player.accountMissing}<span class="blank"></span>
       {:else}<Icon path={mdiAccountCircle} size={32} />{/if}

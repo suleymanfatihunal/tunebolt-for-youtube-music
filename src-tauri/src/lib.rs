@@ -2,6 +2,7 @@ mod commands;
 mod desktop;
 mod engine;
 mod error;
+mod i18n;
 mod logging;
 mod model;
 mod settings;

@@ -7,6 +7,7 @@
   import Icon from "./Icon.svelte";
   import LikeButtons from "./LikeButtons.svelte";
   import SeekBar from "./SeekBar.svelte";
+  import { t } from "../i18n";
 
   const s = $derived(player.shown);
 </script>
@@ -20,14 +21,14 @@
     <SeekBar />
     {#if player.error}<p class="error" role="alert">{player.error}</p>
     {:else}
-      <div class="info"><b class="ellipsis">{s.title ?? "Çalan şarkı yok"}</b><span class="ellipsis">{s.adPlaying ? "Sponsorlu • " : ""}{s.artist}</span></div>
+      <div class="info"><b class="ellipsis">{s.title ?? t("Nothing is playing")}</b><span class="ellipsis">{s.adPlaying ? `${t("Sponsored")} • ` : ""}{s.artist}</span></div>
     {/if}
     <div class="controls">
       <span class="side">{#if s.videoId && !s.adPlaying && !player.pending}<LikeButtons videoId={s.videoId} like={s.like} />{/if}</span>
-      <button class="icon-button" aria-label="Önceki" onclick={() => player.send({ kind: "previous" })}><Icon path={mdiSkipPrevious} size={28} /></button>
-      <button class="icon-button play" aria-label={s.playing ? "Duraklat" : "Oynat"} onclick={() => player.toggle()}><Icon path={s.playing ? mdiPause : mdiPlay} size={40} /></button>
-      <button class="icon-button" aria-label="Sonraki" onclick={() => player.send({ kind: "next" })}><Icon path={mdiSkipNext} size={28} /></button>
-      <span class="side end"><button class="icon-button" title="Mini oynatıcıyı kapat" aria-label="Mini oynatıcıyı kapat" onclick={() => ui.setMini(false)}><Icon path={mdiArrowExpand} /></button></span>
+      <button class="icon-button" aria-label={t("Previous")} onclick={() => player.send({ kind: "previous" })}><Icon path={mdiSkipPrevious} size={28} /></button>
+      <button class="icon-button play" aria-label={s.playing ? t("Pause") : t("Play")} onclick={() => player.toggle()}><Icon path={s.playing ? mdiPause : mdiPlay} size={40} /></button>
+      <button class="icon-button" aria-label={t("Next")} onclick={() => player.send({ kind: "next" })}><Icon path={mdiSkipNext} size={28} /></button>
+      <span class="side end"><button class="icon-button" title={t("Close miniplayer")} aria-label={t("Close miniplayer")} onclick={() => ui.setMini(false)}><Icon path={mdiArrowExpand} /></button></span>
     </div>
   </div>
 </div>

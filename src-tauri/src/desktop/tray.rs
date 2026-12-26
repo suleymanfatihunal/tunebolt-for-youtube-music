@@ -7,6 +7,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use super::window;
 use crate::engine;
 use crate::error::Result;
+use crate::i18n::t;
 use crate::model::{PlayerCommand, PlayerSnapshot};
 
 const ID: &str = "main";
@@ -15,13 +16,13 @@ const TOOLTIP_LIMIT: usize = 120;
 
 pub fn create(app: &AppHandle) -> Result<()> {
     let menu = MenuBuilder::new(app)
-        .text("show", "Pencereyi göster")
+        .text("show", t("Show window"))
         .separator()
-        .text("toggle", "Oynat / Duraklat")
-        .text("next", "Sonraki")
-        .text("previous", "Önceki")
+        .text("toggle", t("Play / Pause"))
+        .text("next", t("Next"))
+        .text("previous", t("Previous"))
         .separator()
-        .text("quit", "Çıkış")
+        .text("quit", t("Quit"))
         .build()?;
     let mut builder = TrayIconBuilder::with_id(ID)
         .tooltip("TuneBolt")

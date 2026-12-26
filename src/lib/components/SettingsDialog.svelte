@@ -4,21 +4,22 @@
   import { ui } from "../state/ui.svelte";
   import { updater } from "../state/update.svelte";
   import Status from "./Status.svelte";
+  import { t } from "../i18n";
 
   type Toggle = Exclude<keyof Settings, "theme">;
   const groups: { title: string; toggles: { key: Toggle; label: string; detail: string }[] }[] = [
     {
-      title: "Uygulama",
+      title: t("App"),
       toggles: [
-        { key: "closeToTray", label: "Kapatınca arka planda çalış", detail: "Müzik sürer. Uygulama, saatin yanındaki simgesinden açılır ya da kapatılır." },
-        { key: "autostart", label: "Bilgisayarla birlikte başlat", detail: "Pencere açılmaz, uygulama saatin yanında bekler." },
-        { key: "alwaysOnTop", label: "Pencereyi her zaman üstte tut", detail: "Mini oynatıcı bu ayar kapalıyken de üstte kalır." },
-        { key: "notifications", label: "Yeni şarkıyı bildir", detail: "Yalnızca pencere görünmüyorken bildirim gelir." },
+        { key: "closeToTray", label: t("Keep running when closed"), detail: t("Music keeps playing. Open or quit the app from its icon next to the clock.") },
+        { key: "autostart", label: t("Start with Windows"), detail: t("The window stays hidden and the app waits next to the clock.") },
+        { key: "alwaysOnTop", label: t("Always on top"), detail: t("The miniplayer stays on top even when this is off.") },
+        { key: "notifications", label: t("Song notifications"), detail: t("Shown only while the window is out of sight.") },
       ],
     },
     {
-      title: "Klavye",
-      toggles: [{ key: "shortcuts", label: "Genel kısayollar", detail: "Başka bir programdayken de çalışır." }],
+      title: t("Keyboard"),
+      toggles: [{ key: "shortcuts", label: t("Global shortcuts"), detail: t("They also work while you are using another app.") }],
     },
   ];
 
@@ -60,16 +61,16 @@
 </script>
 
 <dialog bind:this={element} onclose={close} onclick={(event) => event.target === element && close()} aria-labelledby="settings-title">
-  <h2 id="settings-title">Ayarlar</h2>
+  <h2 id="settings-title">{t("Settings")}</h2>
   {#if settings}
     <div class="body">
-      <h3>Görünüm</h3>
+      <h3>{t("Appearance")}</h3>
       <label class="row">
-        <span><b>Tema</b></span>
+        <span><b>{t("Theme")}</b></span>
         <select value={settings.theme} onchange={(event) => change({ theme: event.currentTarget.value as Settings["theme"] })}>
-          <option value="dark">Koyu</option>
-          <option value="light">Açık</option>
-          <option value="auto">Windows ile aynı</option>
+          <option value="dark">{t("Dark")}</option>
+          <option value="light">{t("Light")}</option>
+          <option value="auto">{t("Same as Windows")}</option>
         </select>
       </label>
       {#each groups as { title, toggles } (title)}
@@ -83,32 +84,32 @@
       {/each}
       <dl class={{ off: !settings.shortcuts }}>
         {#each shortcuts as { action, key, active } (key)}
-          <dt>{action}{#if settings.shortcuts && !active}<em>Bu tuşları başka bir program kullanıyor</em>{/if}</dt>
+          <dt>{action}{#if settings.shortcuts && !active}<em>{t("Another app is using these keys")}</em>{/if}</dt>
           <dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>{key}</kbd></dd>
         {/each}
       </dl>
-      <h3>Güncelleme</h3>
+      <h3>{t("Updates")}</h3>
       <div class="row">
         <span>
           <b>TuneBolt {version}</b>
           <span role="status">
             {#if updater.error}{updater.error}
-            {:else if updater.step === "checking"}Denetleniyor…
-            {:else if updater.step === "current"}En güncel sürümü kullanıyorsun.
-            {:else if updater.step === "found"}Sürüm {updater.version} hazır. Kurulurken müzik durur, bitince uygulama yeniden açılır.
-            {:else if updater.step === "downloading"}Sürüm {updater.version} indiriliyor: %{updater.percent}
-            {:else if updater.step === "installing"}Kuruluyor…{/if}
+            {:else if updater.step === "checking"}{t("Checking…")}
+            {:else if updater.step === "current"}{t("You have the latest version.")}
+            {:else if updater.step === "found"}{t("Version {0} is ready. Music stops while it installs, then the app reopens.", updater.version)}
+            {:else if updater.step === "downloading"}{t("Downloading version {0}: {1}%", updater.version, updater.percent)}
+            {:else if updater.step === "installing"}{t("Installing…")}{/if}
           </span>
         </span>
-        {#if updater.step === "found"}<button class="pill filled" onclick={() => updater.install()}>Güncelle</button>
-        {:else}<button class="pill outlined" disabled={updater.busy} onclick={() => updater.check()}>Güncellemeleri denetle</button>{/if}
+        {#if updater.step === "found"}<button class="pill filled" onclick={() => updater.install()}>{t("Update")}</button>
+        {:else}<button class="pill outlined" disabled={updater.busy} onclick={() => updater.check()}>{t("Check for updates")}</button>{/if}
       </div>
       {#if updater.step === "found" && updater.notes}<p>{updater.notes}</p>{/if}
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {:else if error}<Status message={error} onRetry={load} />
   {:else}<Status loading />{/if}
-  <footer><button class="pill filled" onclick={close}>Kapat</button></footer>
+  <footer><button class="pill filled" onclick={close}>{t("Close")}</button></footer>
 </dialog>
 
 <style>

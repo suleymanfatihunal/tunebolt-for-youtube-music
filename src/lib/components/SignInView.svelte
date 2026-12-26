@@ -3,14 +3,15 @@
   import { player } from "../state/player.svelte";
   import EngineView from "./EngineView.svelte";
   import Icon from "./Icon.svelte";
+  import { t } from "../i18n";
 </script>
 
 <svelte:window onkeydown={(event) => event.key === "Escape" && player.cancelSignIn()} />
 
 <div class="view">
   <header>
-    <button class="icon-button" aria-label="Oturum açmaktan vazgeç" onclick={player.cancelSignIn}><Icon path={mdiArrowLeft} /></button>
-    <h1>Google ile oturum aç</h1>
+    <button class="icon-button" aria-label={t("Cancel sign-in")} onclick={player.cancelSignIn}><Icon path={mdiArrowLeft} /></button>
+    <h1>{t("Sign in with Google")}</h1>
   </header>
   <div class="page"><EngineView /></div>
 </div>

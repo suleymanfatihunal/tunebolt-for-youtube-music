@@ -6,6 +6,7 @@ import {
 import { forgetAll } from "./pages";
 import { LIBRARY, router } from "./router.svelte";
 import { ui } from "./ui.svelte";
+import { t } from "../i18n";
 
 const SITE = "https://music.youtube.com";
 
@@ -41,7 +42,7 @@ class Library {
     const before = this.likeOf(videoId, known);
     const status = before === wanted ? "INDIFFERENT" : wanted;
     this.#likes.set(videoId, status);
-    const message = { LIKE: "Beğenilen şarkılara eklendi", DISLIKE: "Beğenmediğin kaydedildi", INDIFFERENT: "Oyun geri alındı" };
+    const message = { LIKE: t("Added to liked songs"), DISLIKE: t("Dislike saved"), INDIFFERENT: t("Rating removed") };
     if (await this.#run(() => setLike({ videoId }, status), message[status])) forgetAll();
     else this.#likes.set(videoId, before);
   }
@@ -49,14 +50,14 @@ class Library {
   async setSaved(playlistId: string, saved: boolean): Promise<boolean> {
     const done = await this.#run(
       () => setLike({ playlistId }, saved ? "LIKE" : "INDIFFERENT"),
-      saved ? "Kitaplığa kaydedildi" : "Kitaplıktan kaldırıldı",
+      saved ? t("Saved to library") : t("Removed from library"),
     );
     if (done) this.#changed();
     return done;
   }
 
   async setSubscribed(channelId: string, subscribed: boolean): Promise<boolean> {
-    const done = await this.#run(() => setSubscription(channelId, subscribed), subscribed ? "Abone olundu" : "Abonelikten çıkıldı");
+    const done = await this.#run(() => setSubscription(channelId, subscribed), subscribed ? t("Subscribed") : t("Unsubscribed"));
     if (done) forgetAll();
     return done;
   }
@@ -69,7 +70,7 @@ class Library {
 
   async create(details: PlaylistDetails, videoId: string | null): Promise<boolean> {
     let id = "";
-    const done = await this.#run(async () => (id = await createPlaylist(details, videoId)), "Oynatma listesi oluşturuldu");
+    const done = await this.#run(async () => (id = await createPlaylist(details, videoId)), t("Playlist created"));
     if (!done) return false;
     this.#changed();
     if (!videoId) router.browse(`VL${id}`);
@@ -77,7 +78,7 @@ class Library {
   }
 
   async delete(playlistId: string): Promise<boolean> {
-    const done = await this.#run(() => deletePlaylist(playlistId), "Oynatma listesi silindi");
+    const done = await this.#run(() => deletePlaylist(playlistId), t("Playlist deleted"));
     if (!done) return false;
     this.#changed();
     router.browse(LIBRARY);
@@ -95,7 +96,7 @@ class Library {
           : target.playlistId
             ? `${SITE}/playlist?list=${target.playlistId}`
             : `${SITE}/browse/${page}`;
-    return this.#run(() => navigator.clipboard.writeText(url), "Bağlantı kopyalandı");
+    return this.#run(() => navigator.clipboard.writeText(url), t("Link copied"));
   }
 }
 

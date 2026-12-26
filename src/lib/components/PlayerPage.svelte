@@ -11,9 +11,10 @@
   import Icon from "./Icon.svelte";
   import ShelfView from "./ShelfView.svelte";
   import Status from "./Status.svelte";
+  import { t } from "../i18n";
 
   type Tab = "queue" | "lyrics" | "related";
-  const tabs: [Tab, string][] = [["queue", "SIRADAKİ"], ["lyrics", "ŞARKI SÖZLERİ"], ["related", "BENZER"]];
+  const tabs: [Tab, string][] = [["queue", t("UP NEXT")], ["lyrics", t("LYRICS")], ["related", t("RELATED")]];
   let tab = $state<Tab>("queue");
   let lyrics = $state.raw<Lyrics | null>(null);
   let related = $state.raw<Page | null>(null);
@@ -72,16 +73,16 @@
     <span class="text"><b class="ellipsis">{item.title}</b><span class="ellipsis">{item.artist}</span></span>
     <span class="duration">{item.duration ?? ""}</span>
   </button>
-  <button class="icon-button" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, queueMenu(item, index))}><Icon path={mdiDotsVertical} size={20} /></button>
+  <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, queueMenu(item, index))}><Icon path={mdiDotsVertical} size={20} /></button>
   </div>
 {/snippet}
 
 <div class={["page", { "with-video": player.videoShown }]}>
   <div class="main">
     {#if s.canSwitch && !s.adPlaying}
-      <div class="versions" role="group" aria-label="Sürüm">
-        <button aria-pressed={!s.videoMode} onclick={() => player.setVideoMode(false)}>Şarkı</button>
-        <button aria-pressed={s.videoMode} onclick={() => player.setVideoMode(true)}>Video</button>
+      <div class="versions" role="group" aria-label={t("Version")}>
+        <button aria-pressed={!s.videoMode} onclick={() => player.setVideoMode(false)}>{t("Song")}</button>
+        <button aria-pressed={s.videoMode} onclick={() => player.setVideoMode(true)}>{t("Video")}</button>
       </div>
     {/if}
     <div class="stage">
@@ -96,18 +97,18 @@
     <div class="panel" role="tabpanel" bind:this={list}>
       {#if tab === "queue"}
         {#each player.queue.items as item, i}{@render row(item, i, i === player.queue.selected)}{/each}
-        {#if !player.queue.items.length && !player.queue.automix.length}<Status message="Sırada şarkı yok" />{/if}
+        {#if !player.queue.items.length && !player.queue.automix.length}<Status message={t("The queue is empty")} />{/if}
         {#if player.queue.automix.length}
-          <h2>Otomatik oynatma</h2>
+          <h2>{t("Autoplay")}</h2>
           {#each player.queue.automix as item, i}{@render row(item, player.queue.items.length + i, player.queue.items.length + i === player.queue.selected)}{/each}
         {/if}
       {:else if loading}<Status loading />
       {:else if error}<Status message={error} onRetry={() => loadTab(tab, videoId)} />
       {:else if tab === "lyrics"}
         {#if lyrics}<p class="lyrics">{lyrics.text}</p>{#if lyrics.source}<p class="source">{lyrics.source}</p>{/if}
-        {:else}<Status message="Bu şarkının sözleri yok" />{/if}
+        {:else}<Status message={t("Lyrics not available")} />{/if}
       {:else if related?.shelves.length}<div class="related">{#each related.shelves as shelf}<ShelfView {shelf} />{/each}</div>
-      {:else}<Status message="Benzer içerik yok" />{/if}
+      {:else}<Status message={t("No related content")} />{/if}
     </div>
   </aside>
 </div>

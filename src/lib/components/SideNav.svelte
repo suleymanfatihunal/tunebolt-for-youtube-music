@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiBookmark, mdiBookmarkOutline, mdiCompass, mdiCompassOutline, mdiHome, mdiHomeOutline, mdiMenu, mdiPlus } from "@mdi/js";
+  import { mdiBookmark, mdiBookmarkOutline, mdiCompass, mdiCompassOutline, mdiHome, mdiHomeOutline, mdiMenu, mdiPin, mdiPlay, mdiPlus } from "@mdi/js";
   import { untrack } from "svelte";
   import { getPage, getSavedPage, type Item, type Page } from "../api";
   import { library } from "../state/library.svelte";
@@ -16,11 +16,10 @@
     { id: LIBRARY, label: "Kitaplık", icon: mdiBookmarkOutline, active: mdiBookmark },
   ];
   let playlists = $state.raw<Item[]>([]);
-  const PLAYLISTS = "FEmusic_liked_playlists";
+  const PLAYLISTS = "guide";
   const signedIn = $derived(player.contentReady && player.loggedIn);
   const signedOut = $derived(player.ready && !player.loggedIn);
-  const show = (page: Page) =>
-    (playlists = page.shelves.flatMap((shelf) => shelf.items).filter((item) => item.kind === "playlist"));
+  const show = (page: Page) => (playlists = page.shelves.flatMap((shelf) => shelf.items));
 
   // Listeler alınamazsa menü yine çalışır; aynı içerik ve hata Kitaplık sayfasında görünür.
   $effect(() => {
@@ -49,10 +48,15 @@
     <hr />
     <button class="sign-in" onclick={() => (ui.dialog = { kind: "create", videoId: null })}><Icon path={mdiPlus} size={20} /> Yeni oynatma listesi</button>
     {#each playlists as playlist (playlist.link?.browseId)}
-      <button data-prefetch={hashOf({ name: "browse", ...playlist.link! })} class={["playlist", { active: isActive(playlist.link!.browseId) }]} onclick={() => router.browse(playlist.link!.browseId)}>
-        <span class="ellipsis">{playlist.title}</span>
-        <span class="detail ellipsis">{playlist.columns.flat().map((run) => run.text).join("")}</span>
-      </button>
+      <div class="playlist-row">
+        <button data-prefetch={hashOf({ name: "browse", ...playlist.link! })} class={["playlist", { active: isActive(playlist.link!.browseId) }]} onclick={() => router.browse(playlist.link!.browseId)}>
+          <span class="ellipsis">{playlist.title}</span>
+          <span class="detail ellipsis">{#if playlist.pinned}<Icon path={mdiPin} size={12} />{/if}{playlist.columns.flat().map((run) => run.text).join("")}</span>
+        </button>
+        {#if playlist.playlistId}
+          <button class="play" aria-label={`${playlist.title} çal`} onclick={() => player.openItem(playlist)}><Icon path={mdiPlay} size={18} /></button>
+        {/if}
+      </div>
     {/each}
   {:else if signedOut && !collapsed}
     <hr />
@@ -70,9 +74,14 @@
   .entry.active { background: var(--hover); }
   hr { margin: 24px 16px; border: 0; border-top: 1px solid var(--divider); }
   .playlist { display: grid; gap: 3px; width: 100%; padding: 8px 16px; border-radius: 8px; font-weight: 500; text-align: left; }
+  .playlist-row { position: relative; }
+  .playlist-row:hover .playlist, .playlist-row:focus-within .playlist { padding-right: 52px; }
+  .play { position: absolute; top: 50%; right: 16px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--button); color: var(--button-text); opacity: 0; transform: translateY(-50%); }
+  .playlist-row:hover .play, .play:focus-visible { opacity: 1; }
   .playlist:hover { background: var(--hover-strong); }
   .playlist.active { background: var(--hover); }
   .detail { color: var(--text-2); font-size: 12px; font-weight: 400; }
+  .detail :global(svg) { margin-right: 6px; vertical-align: -2px; transform: rotate(45deg); }
   .sign-in { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); height: 36px; margin: 0 16px 12px; border-radius: 18px; background: rgb(var(--ink) / 0.1); font-weight: 500; }
   .sign-in:hover { background: var(--hover-strong); }
   p { margin: 0 16px; color: var(--text-3); font-size: 12px; line-height: 1.5; }

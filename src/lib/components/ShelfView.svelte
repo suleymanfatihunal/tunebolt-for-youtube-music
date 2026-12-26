@@ -1,8 +1,9 @@
 <script lang="ts">
   import { mdiChevronLeft, mdiChevronRight } from "@mdi/js";
-  import type { Shelf } from "../api";
+  import type { Item, Shelf } from "../api";
   import { sized } from "../format";
   import type { RowActions } from "../menus";
+  import { player } from "../state/player.svelte";
   import { Reorder } from "../state/reorder.svelte";
   import { router } from "../state/router.svelte";
   import Card from "./Card.svelte";
@@ -10,6 +11,7 @@
   import Icon from "./Icon.svelte";
   import NavButton from "./NavButton.svelte";
   import Runs from "./Runs.svelte";
+  import SpeedDial from "./SpeedDial.svelte";
   import TrackRow from "./TrackRow.svelte";
 
   /** Kullanıcının kendi listesinde satırlar sıralanabilir ve kaldırılabilir. */
@@ -18,15 +20,16 @@
     remove: (index: number) => void;
   }
 
-  let { shelf, listVariant = "compact", editing = null }:
-    { shelf: Shelf; listVariant?: "compact" | "table" | "album"; editing?: Editing | null } = $props();
+  let { shelf, listVariant = "compact", editing = null, onAdd = null }:
+    { shelf: Shelf; listVariant?: "compact" | "table" | "album"; editing?: Editing | null; onAdd?: ((item: Item) => void) | null } = $props();
   const reorder = new Reorder((from, to) => editing?.move(from, to));
   let scroller = $state<HTMLDivElement>();
   let atStart = $state(true);
   let atEnd = $state(false);
 
   const rows = $derived(shelf.layout === "rowCarousel");
-  const carousel = $derived(rows || shelf.layout === "carousel");
+  const dial = $derived(shelf.layout === "speedDial");
+  const carousel = $derived(rows || dial || shelf.layout === "carousel");
 
   function rowActions(index: number): RowActions | null {
     if (!editing || !shelf.items[index].setVideoId) return null;
@@ -64,8 +67,10 @@
         {#if shelf.strapline}<p class="strapline">{shelf.strapline}</p>{/if}
         <h2>{shelf.title}</h2>
       </div>
-      {#if shelf.more && carousel}
-        <button class="pill outlined" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>Daha fazla</button>
+      {#if shelf.playAll}
+        <button class="pill outlined" onclick={() => player.open(shelf.playAll!)}>{shelf.moreLabel ?? "Tümünü oynat"}</button>
+      {:else if shelf.more && carousel}
+        <button class="pill outlined" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>{shelf.moreLabel ?? "Daha fazla"}</button>
       {/if}
       {#if carousel && !(atStart && atEnd)}
         <button class="arrow" aria-label="Önceki" disabled={atStart} onclick={() => page(-1)}><Icon path={mdiChevronLeft} /></button>
@@ -75,10 +80,10 @@
   {/if}
 
   {#if carousel}
-    <div class={["scroller", { rows, buttons, episodes }]} bind:this={scroller} onscroll={update}>
-      {#each shelf.items as item}
+    <div class={["scroller", { rows, buttons, episodes, dial }]} bind:this={scroller} onscroll={update}>
+      {#if dial}<SpeedDial items={shelf.items} />{:else}{#each shelf.items as item}
         {#if rows}<TrackRow {item} variant="compact" />{:else if buttons}<NavButton {item} />{:else if episodes}<EpisodeRow {item} card />{:else}<Card {item} />{/if}
-      {/each}
+      {/each}{/if}
     </div>
   {:else if shelf.layout === "grid"}
     <div class={["grid", { buttons, tiles: top?.icon }]}>{#each shelf.items as item}{#if buttons}<NavButton {item} />{:else}<Card {item} />{/if}{/each}</div>
@@ -98,7 +103,7 @@
   {:else if episodes}
     {#each shelf.items as item}<EpisodeRow {item} />{/each}
   {:else}
-    <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} /></div>{/each}</div>
+    <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} {onAdd} /></div>{/each}</div>
     {#if shelf.more && shelf.title}
       <button class="pill outlined all" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>Tümünü göster</button>
     {/if}
@@ -120,6 +125,7 @@
   .scroller > :global(article.video) { width: calc(var(--card) * 16 / 9); }
   .scroller.buttons { display: grid; grid-template-rows: repeat(4, 48px); grid-auto-flow: column; grid-auto-columns: var(--card); row-gap: 16px; }
   .scroller.episodes { display: grid; grid-template-rows: repeat(3, 120px); grid-auto-flow: column; grid-auto-columns: calc((100% - 48px) / 3); row-gap: 16px; }
+  .scroller.dial { gap: 16px; scroll-snap-type: x mandatory; }
   .rows { display: grid; grid-template-rows: repeat(4, 48px); grid-auto-flow: column; grid-auto-columns: calc((100% - 50px) / 3); gap: 16px 25px; }
   @media (max-width: 1149px) {
     .rows { grid-auto-columns: calc((100% - 25px) / 1.5); }

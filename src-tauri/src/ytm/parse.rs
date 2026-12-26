@@ -4,8 +4,8 @@
 use serde_json::Value;
 
 use crate::model::content::{
-    Account, Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Page, PageHeader, PageLink,
-    PlayTarget, PlaylistOption, Shelf, ShelfLayout, Subscription, TextRun, TrackTabs,
+    Account, Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Owner, Page, PageHeader,
+    PageLink, PlayTarget, PlaylistOption, Shelf, ShelfLayout, Subscription, TextRun, TrackTabs,
 };
 
 pub fn page(response: &Value) -> Page {
@@ -46,6 +46,40 @@ pub fn page(response: &Value) -> Page {
     }
     page.header = page.header.take().or_else(|| header(&response["header"]));
     page
+}
+
+/// Kenar menüsündeki oynatma listeleri.
+pub fn guide(response: &Value) -> Page {
+    let items = array(&response["items"])
+        .flat_map(|section| array(&section["guideSectionRenderer"]["items"]))
+        .filter_map(|entry| {
+            let entry = &entry["guideEntryRenderer"];
+            let play = &entry["mouseOverButton"]["musicPlayButtonRenderer"]["playNavigationEndpoint"];
+            let mut item = with_endpoints(&[&entry["navigationEndpoint"], play]);
+            item.title = plain_text(&entry["formattedTitle"])?;
+            item.columns = vec![runs(&entry["formattedSubtitle"])];
+            item.pinned = array(&entry["subtitleBadges"])
+                .any(|badge| badge["musicInlineBadgeRenderer"]["icon"]["iconType"] == "KEEP");
+            Some(with_kind(item)).filter(|item| item.kind == ItemKind::Playlist)
+        })
+        .collect();
+    Page { shelves: vec![Shelf { items, ..Default::default() }], ..Default::default() }
+}
+
+/// Bazı listelerin başlığındaki oynat düğmesi hedefini taşımaz; hedef listenin kendisidir.
+pub fn complete_playlist(page: &mut Page, browse_id: &str) {
+    const PLAY: &str = "wAEB";
+    const SHUFFLE: &str = "wAEB8gECKAE%3D";
+    let Some(playlist_id) = browse_id.strip_prefix("VL") else { return };
+    let has_items = page.shelves.first().is_some_and(|shelf| !shelf.items.is_empty());
+    let Some(header) = page.header.as_mut().filter(|_| has_items) else { return };
+    let target = |params: &str| PlayTarget {
+        playlist_id: Some(playlist_id.into()),
+        params: Some(params.into()),
+        ..Default::default()
+    };
+    header.play.get_or_insert_with(|| target(PLAY));
+    header.shuffle.get_or_insert_with(|| target(SHUFFLE));
 }
 
 pub fn suggestions(response: &Value) -> Vec<String> {
@@ -135,6 +169,10 @@ fn shelf(section: &Value) -> Option<Shelf> {
         items.extend(array(&card["contents"]).filter_map(item));
         return Some(Shelf { layout: ShelfLayout::TopResult, items, ..Default::default() });
     }
+    let speed_dial = &section["musicGridCarouselShelfViewModel"];
+    if speed_dial.is_object() {
+        return speed_dial_shelf(speed_dial);
+    }
     let (body, layout) = [
         ("musicCarouselShelfRenderer", ShelfLayout::Carousel),
         ("musicImmersiveCarouselShelfRenderer", ShelfLayout::Carousel),
@@ -166,15 +204,48 @@ fn shelf(section: &Value) -> Option<Shelf> {
         ],
     );
     let title = if header.is_object() { &header["title"] } else { &body["title"] };
+    let more_button = &header["moreContentButton"]["buttonRenderer"];
     Some(Shelf {
         layout,
         title: plain_text(title),
         strapline: plain_text(&header["strapline"]),
         more: page_link(&title["runs"][0]["navigationEndpoint"])
-            .or_else(|| page_link(&header["moreContentButton"]["buttonRenderer"]["navigationEndpoint"]))
+            .or_else(|| page_link(&more_button["navigationEndpoint"]))
             .or_else(|| page_link(&body["bottomEndpoint"])),
+        more_label: plain_text(&more_button["text"]),
+        play_all: play_target(&more_button["navigationEndpoint"]),
         items,
     })
+}
+
+fn speed_dial_shelf(body: &Value) -> Option<Shelf> {
+    let items: Vec<Item> =
+        array(&body["contents"]).filter_map(|entry| speed_dial_item(&entry["lockupViewModel"])).collect();
+    let button = &body["headerTrailingButton"]["buttonViewModel"];
+    (!items.is_empty()).then(|| Shelf {
+        layout: ShelfLayout::SpeedDial,
+        title: string(&body["header"]["sectionHeaderViewModel"]["headline"]["content"]),
+        more: page_link(&button["onTap"]["innertubeCommand"]),
+        more_label: string(&button["title"]),
+        items,
+        ..Default::default()
+    })
+}
+
+fn on_tap(view_model: &Value) -> &Value {
+    &view_model["rendererContext"]["commandContext"]["onTap"]["innertubeCommand"]
+}
+
+fn speed_dial_item(card: &Value) -> Option<Item> {
+    let image = &card["contentImage"]["thumbnailViewModel"];
+    let play = array(&image["overlays"])
+        .map(|overlay| on_tap(&overlay["thumbnailHoverOverlayViewModel"]))
+        .find(|c| c.is_object());
+    let mut item = with_endpoints(&[on_tap(card), play.unwrap_or(&Value::Null)]);
+    item.title = string(&card["metadata"]["lockupMetadataViewModel"]["title"]["content"])?;
+    item.thumbnail = largest_source(image);
+    item.pinned = array(&image["overlays"]).any(|overlay| overlay.get("thumbnailOverlayBadgeViewModel").is_some());
+    Some(with_kind(item))
 }
 
 fn item(value: &Value) -> Option<Item> {
@@ -321,6 +392,7 @@ fn header(value: &Value) -> Option<PageHeader> {
             count: plain_text(&subscribe["subscriberCountText"]),
         }),
         editable: None,
+        owner: owner(&body["facepile"]["avatarStackViewModel"]),
         play: buttons().find_map(|button| play_target(&button["musicPlayButtonRenderer"]["playNavigationEndpoint"])),
         shuffle,
         radio,
@@ -330,6 +402,14 @@ fn header(value: &Value) -> Option<PageHeader> {
         second_subtitle: runs(&body["secondSubtitle"]),
         description: plain_text(if nested.is_object() { nested } else { description }),
         thumbnail: thumbnail(&body["thumbnail"]).or_else(|| thumbnail(&body["foregroundThumbnail"])),
+    })
+}
+
+fn owner(stack: &Value) -> Option<Owner> {
+    Some(Owner {
+        name: string(&stack["text"]["content"])?,
+        photo: largest_source(&stack["avatars"][0]["avatarViewModel"]),
+        browse_id: page_link(on_tap(stack)).map(|link| link.browse_id),
     })
 }
 
@@ -446,6 +526,11 @@ fn is_explicit(badges: &Value) -> bool {
 fn thumbnail(value: &Value) -> Option<String> {
     let renderer = first(value, &["musicThumbnailRenderer", "croppedSquareThumbnailRenderer"]);
     string(&array(&renderer["thumbnail"]["thumbnails"]).last()?["url"])
+}
+
+/// Yeni biçimli bölümlerin görseli; en büyüğü yine sondadır.
+fn largest_source(view_model: &Value) -> Option<String> {
+    string(&array(&view_model["image"]["sources"]).last()?["url"])
 }
 
 fn runs(text: &Value) -> Vec<TextRun> {
@@ -711,5 +796,70 @@ mod tests {
             play_target(&endpoint).and_then(|target| target.video_type).as_deref(),
             Some("MUSIC_VIDEO_TYPE_ATV")
         );
+    }
+
+    #[test]
+    fn parses_speed_dial() {
+        let song = serde_json::json!({ "lockupViewModel": {
+            "contentImage": { "thumbnailViewModel": { "image": { "sources": [{ "url": "s" }, { "url": "l" }] },
+                "overlays": [{ "thumbnailHoverOverlayViewModel": { "style": "THUMBNAIL_HOVER_OVERLAY_STYLE_COVER" } }] } },
+            "metadata": { "lockupMetadataViewModel": { "title": { "content": "Şarkı" } } },
+            "rendererContext": { "commandContext": { "onTap": { "innertubeCommand": { "watchEndpoint": {
+                "videoId": "v1", "watchEndpointMusicSupportedConfigs": {
+                    "watchEndpointMusicConfig": { "musicVideoType": "MUSIC_VIDEO_TYPE_ATV" } } } } } } } } });
+        let list = serde_json::json!({ "lockupViewModel": {
+            "contentImage": { "thumbnailViewModel": { "overlays": [
+                { "thumbnailOverlayBadgeViewModel": {} },
+                { "thumbnailHoverOverlayViewModel": { "rendererContext": { "commandContext": { "onTap": {
+                    "innertubeCommand": { "watchPlaylistEndpoint": { "playlistId": "LM" } } } } } } }] } },
+            "metadata": { "lockupMetadataViewModel": { "title": { "content": "Liste" } } },
+            "rendererContext": { "commandContext": { "onTap": { "innertubeCommand": {
+                "browseEndpoint": { "browseId": "VLLM" } } } } } } });
+        let page = page(&serde_json::json!({ "contents": { "sectionListRenderer": { "contents": [
+            { "musicGridCarouselShelfViewModel": {
+                "header": { "sectionHeaderViewModel": { "headline": { "content": "Hızlı arama" } } },
+                "contents": [list, song],
+                "headerTrailingButton": { "buttonViewModel": { "title": "Geçmiş", "onTap": { "innertubeCommand": {
+                    "browseEndpoint": { "browseId": "FEmusic_history" } } } } } } }] } } }));
+        let shelf = &page.shelves[0];
+        assert_eq!((shelf.layout, shelf.title.as_deref()), (ShelfLayout::SpeedDial, Some("Hızlı arama")));
+        assert_eq!(shelf.more_label.as_deref(), Some("Geçmiş"));
+        let (list, song) = (&shelf.items[0], &shelf.items[1]);
+        assert_eq!((list.kind, list.playlist_id.as_deref(), list.pinned), (ItemKind::Playlist, Some("LM"), true));
+        assert_eq!((song.kind, song.video_id.as_deref(), song.pinned), (ItemKind::Track, Some("v1"), false));
+        assert_eq!((song.thumbnail.as_deref(), song.link.is_none()), (Some("l"), true));
+    }
+
+    #[test]
+    fn own_playlist_can_be_played() {
+        let header = serde_json::json!({ "musicEditablePlaylistDetailHeaderRenderer": {
+            "playlistId": "PL1", "header": { "musicResponsiveHeaderRenderer": {
+                "title": { "runs": [{ "text": "Liste" }] },
+                "buttons": [{ "musicPlayButtonRenderer": { "onTapCommandEntityKey": "k" } }],
+                "facepile": { "avatarStackViewModel": { "text": { "content": "Ad" }, "avatars": [
+                    { "avatarViewModel": { "image": { "sources": [{ "url": "u" }] } } }] } } } } } });
+        let row = serde_json::json!({ "musicResponsiveListItemRenderer": { "flexColumns": [
+            { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Şarkı" }] } } }] } });
+        let mut page = page(&serde_json::json!({ "contents": { "sectionListRenderer": { "contents": [
+            header, { "musicPlaylistShelfRenderer": { "contents": [row] } }] } } }));
+        complete_playlist(&mut page, "VLPL1");
+        let header = page.header.unwrap_or_default();
+        assert_eq!(header.play.and_then(|target| target.playlist_id).as_deref(), Some("PL1"));
+        assert!(header.shuffle.is_some_and(|target| target.params.is_some()));
+        assert_eq!(header.owner.map(|owner| (owner.name, owner.photo)), Some(("Ad".into(), Some("u".into()))));
+    }
+
+    #[test]
+    fn guide_lists_playlists_only() {
+        let entry = |id: &str| {
+            serde_json::json!({ "guideEntryRenderer": {
+            "navigationEndpoint": { "browseEndpoint": { "browseId": id } },
+            "formattedTitle": { "runs": [{ "text": id }] } } })
+        };
+        let page = guide(&serde_json::json!({ "items": [
+            { "guideSectionRenderer": { "items": [entry("FEmusic_home")] } },
+            { "guideSectionRenderer": { "items": [entry("VLLM"), entry("VLSE")] } }] }));
+        let titles: Vec<_> = page.shelves[0].items.iter().map(|item| item.title.as_str()).collect();
+        assert_eq!(titles, ["VLLM", "VLSE"]);
     }
 }

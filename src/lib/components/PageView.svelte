@@ -99,6 +99,12 @@
     },
   };
 
+  /** Önerilen şarkıyı açık olan listeye ekler. */
+  function addItem({ videoId }: Item) {
+    const header = page?.header;
+    if (videoId && header?.editable) library.edit(header.editable.playlistId, { kind: "add", videoId }, `${header.title} listesine kaydedildi`);
+  }
+
   // İçerik istenebilir olunca yüklenir; o zamana kadar varsa saklanan hali görünür.
   $effect(() => {
     if (player.contentReady && !visit) untrack(refresh);
@@ -151,7 +157,8 @@
             {/each}
           </div>
         {/if}
-        {#each page.shelves as shelf, i}<ShelfView {shelf} {listVariant} editing={page.header?.editable && i === 0 ? editing : null} />{:else}
+        {#each page.shelves as shelf, i}<ShelfView {shelf} {listVariant} editing={page.header?.editable && i === 0 ? editing : null}
+          onAdd={page.header?.editable && i > 0 ? addItem : null} />{:else}
           {#if route.name === "search"}<Status message="Sonuç bulunamadı" />{/if}
         {/each}
         {#if moreFailed}<Status message="Devamı yüklenemedi" onRetry={more} />
@@ -172,8 +179,8 @@
   .chips button[aria-pressed="true"] { background: var(--button); color: var(--button-text); }
   .two-columns .head { display: flex; justify-content: center; margin-bottom: 32px; }
   @media (min-width: 1150px) {
-    .two-columns { display: grid; grid-template-columns: 261px minmax(0, 1fr); gap: 40px; padding-inline: 60px; }
-    .two-columns .head { position: sticky; top: calc(var(--nav-height) + 8px); align-self: start; max-height: calc(100vh - 170px); overflow: hidden auto; scrollbar-width: none; }
+    .two-columns { display: grid; grid-template-columns: 261px minmax(0, 1fr); gap: 40px; padding-inline: 96px 82px; }
+    .two-columns .head { margin-inline: -16px; position: sticky; top: calc(var(--nav-height) + 8px); align-self: start; max-height: calc(100vh - 170px); padding-top: 56px; overflow: hidden auto; scrollbar-width: none; }
     .two-columns .body { padding-top: 56px; }
   }
 </style>

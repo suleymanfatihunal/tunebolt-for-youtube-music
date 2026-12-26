@@ -122,13 +122,17 @@ export interface Item {
   setVideoId: string | null;
   color: string | null;
   icon: string | null;
+  pinned: boolean;
 }
 
 export interface Shelf {
-  layout: "list" | "carousel" | "rowCarousel" | "grid" | "topResult";
+  layout: "list" | "carousel" | "rowCarousel" | "grid" | "topResult" | "speedDial";
   title: string | null;
   strapline: string | null;
   more: PageLink | null;
+  /** `more` düğmesinin yazısı. */
+  moreLabel: string | null;
+  playAll: PlayTarget | null;
   items: Item[];
 }
 
@@ -146,6 +150,7 @@ export interface PageHeader {
   library: { playlistId: string; saved: boolean } | null;
   subscription: { channelId: string; subscribed: boolean; count: string | null } | null;
   editable: { playlistId: string; privacy: Privacy } | null;
+  owner: { name: string; photo: string | null; browseId: string | null } | null;
 }
 
 export interface PlaylistOption {

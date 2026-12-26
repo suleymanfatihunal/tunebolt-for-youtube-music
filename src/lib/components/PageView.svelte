@@ -186,7 +186,7 @@
           {#if route.name === "search"}<Status message={t("No results found")} />{/if}
         {/each}
         {#if moreFailed}<Status message={t("Couldn't load more")} onRetry={more} />
-        {:else if page.continuation}<div bind:this={sentinel}><Status loading /></div>{/if}
+        {:else if page.continuation}<div class="next" bind:this={sentinel}><Status loading /></div>{/if}
       </div>
     {/if}
   </div>
@@ -194,6 +194,8 @@
 
 <style>
   .viewport { position: absolute; z-index: 0; inset: 0; overflow: hidden auto; }
+  /* Ekranın dışındaki gösterge dönmesin; sürekli çizim işlemciyi yoruyordu. */
+  .next { content-visibility: auto; contain-intrinsic-size: auto 160px; }
   .content { padding: calc(var(--nav-height) + 8px) var(--gutter) 48px; animation: appear 0.2s; }
   @keyframes appear { from { opacity: 0; } }
   .chips { display: flex; gap: 12px; margin: 38px 0 46px; overflow-x: auto; scrollbar-width: none; }

@@ -7,6 +7,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use super::window;
 use crate::engine;
 use crate::error::{AppError, Result};
+use crate::i18n::t;
 use crate::model::PlayerCommand;
 
 #[derive(Debug, Clone, Copy)]
@@ -20,19 +21,19 @@ enum Action {
 impl Action {
     fn label(self) -> &'static str {
         match self {
-            Self::Toggle => "Oynat veya duraklat",
-            Self::Next => "Sonraki şarkı",
-            Self::Previous => "Önceki şarkı",
-            Self::ShowWindow => "Pencereyi göster",
+            Self::Toggle => t("Play or pause"),
+            Self::Next => t("Next song"),
+            Self::Previous => t("Previous song"),
+            Self::ShowWindow => t("Show window"),
         }
     }
 }
 
 /// Kısayol, ekranda görünen adı ve işi. Türkçe klavyede Ctrl+Alt (AltGr) ile karakter yazan tuşlar kullanılmaz.
 const SHORTCUTS: [(&str, &str, Action); 4] = [
-    ("ctrl+alt+down", "Aşağı ok", Action::Toggle),
-    ("ctrl+alt+right", "Sağ ok", Action::Next),
-    ("ctrl+alt+left", "Sol ok", Action::Previous),
+    ("ctrl+alt+down", "Down arrow", Action::Toggle),
+    ("ctrl+alt+right", "Right arrow", Action::Next),
+    ("ctrl+alt+left", "Left arrow", Action::Previous),
     ("ctrl+alt+home", "Home", Action::ShowWindow),
 ];
 
@@ -51,7 +52,7 @@ pub fn list(app: &AppHandle) -> Vec<ShortcutInfo> {
         .into_iter()
         .map(|(keys, key, action)| ShortcutInfo {
             action: action.label(),
-            key,
+            key: t(key),
             active: app.global_shortcut().is_registered(keys),
         })
         .collect()

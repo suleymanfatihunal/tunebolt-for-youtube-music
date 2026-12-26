@@ -6,6 +6,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 use super::window;
+use crate::i18n::t;
 use crate::model::PlayerSnapshot;
 use crate::settings;
 use crate::storage::Storage;
@@ -35,7 +36,7 @@ pub fn tray_hint(app: &AppHandle) {
     if storage.setting::<bool>(TRAY_HINT_SHOWN).ok().flatten() == Some(true) {
         return;
     }
-    show(app, "YTM Desktop çalışmaya devam ediyor", "Kapatmak için tepsideki simgeye sağ tıklayıp Çıkış'ı seç.");
+    show(app, t("TuneBolt is still running"), t("To close it, right-click the tray icon and choose Quit."));
     if let Err(error) = storage.set_setting(TRAY_HINT_SHOWN, &true) {
         tracing::warn!(%error, "tepsi ipucu kaydedilemedi");
     }

@@ -1,6 +1,6 @@
-# YTM Desktop
+# TuneBolt for YouTube Music
 
-Windows için YouTube Music masaüstü istemcisi. Rust ve Tauri 2 ile yazıldı. Google veya YouTube ile bağlantısı yoktur.
+YouTube Music için resmi olmayan Windows masaüstü uygulaması. Rust ve Tauri 2 ile yazıldı. Google veya YouTube ile bağlantısı yoktur.
 
 ## Özellikler
 
@@ -27,7 +27,7 @@ Ana pencerede iki web görünümü vardır: kendi arayüzümüz ve resmi music.y
 
 - Reklamlar engellenmez ve atlanmaz. DRM'e dokunulmaz.
 - Oturum Google'ın kendi sayfasında açılır. Parola uygulamadan geçmez; çerezler yalnızca WebView2 profilinde durur.
-- Ayarlar, arama geçmişi ve son açılan sayfalar bu bilgisayarda `%LOCALAPPDATA%\io.github.suleymanfatihunal.ytmdesktop` klasöründe saklanır.
+- Ayarlar, arama geçmişi ve son açılan sayfalar bu bilgisayarda `%LOCALAPPDATA%\io.github.suleymanfatihunal.tunebolt` klasöründe saklanır.
 
 ### Sınırlar
 
@@ -57,7 +57,7 @@ Denetimler: `npm run check`, `src-tauri` içinde `cargo test` ve `cargo clippy -
 
 Hata ayıklama derlemesi, `YTM_TEST_HIDDEN` ile pencere göstermeden denenebilir. Diğer `YTM_TEST_*` değişkenleri `src-tauri/src/engine/check.rs` başında yazılıdır. Denemeler gerçek veriye karışmasın diye ayrı bir kimlikle derlenmelidir.
 
-Günlükler: `%LOCALAPPDATA%\io.github.suleymanfatihunal.ytmdesktop\logs`. Ayrıntı düzeyi `YTM_LOG` ile değişir.
+Günlükler: `%LOCALAPPDATA%\io.github.suleymanfatihunal.tunebolt\logs`. Ayrıntı düzeyi `YTM_LOG` ile değişir.
 
 ### Kurulum dosyası
 
@@ -83,4 +83,4 @@ Her sürümde:
 
 1. `src-tauri/Cargo.toml` içindeki sürüm artırılır (tek yer burasıdır) ve `CHANGELOG.md` dosyasına o sürümün notları yazılır.
 2. `main` dalına gönderilince GitHub kurulum dosyasını derler, imzalar ve taslak yayın açar.
-3. Taslak GitHub'daki Releases sayfasında denetlenip "Publish release" ile yayınlanır. Kullanıcılar güncellemeyi ancak bundan sonra görür.
+3. Taslak GitHub'daki Releases sayfasında denetlenip "Publish release" ile yayınlanır. Yayınlanmadan önce değişen bir şey olursa taslak, Actions sayfasındaki "Sürüm" çalışması elle başlatılarak yenilenir. Kullanıcılar güncellemeyi ancak bundan sonra görür.

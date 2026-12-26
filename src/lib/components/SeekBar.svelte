@@ -1,6 +1,7 @@
 <script lang="ts">
   import { time } from "../format";
   import { player } from "../state/player.svelte";
+  import { t } from "../i18n";
 
   /** Sürüklenirken seçilen saniye; bırakılınca şarkı oraya atlar. */
   let { dragging = $bindable(null) }: { dragging?: number | null } = $props();
@@ -15,7 +16,7 @@
 </script>
 
 <input class="range" type="range" min="0" max={s.duration || 1} step="1" value={position} style:--fill={`${percent}%`}
-  aria-label="Konum" aria-valuetext={`${time(position)} / ${time(s.duration)}`} disabled={s.adPlaying}
+  aria-label={t("Seek")} aria-valuetext={`${time(position)} / ${time(s.duration)}`} disabled={s.adPlaying}
   oninput={(e) => (dragging = Number(e.currentTarget.value))} onchange={commit} />
 
 <style>

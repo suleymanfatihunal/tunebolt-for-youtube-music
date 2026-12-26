@@ -11,46 +11,47 @@
   import Icon from "./Icon.svelte";
   import LikeButtons from "./LikeButtons.svelte";
   import SeekBar from "./SeekBar.svelte";
+  import { t } from "../i18n";
 
   let dragging = $state<number | null>(null);
   const s = $derived(player.shown);
   const position = $derived(Math.min(dragging ?? s.position, s.duration || 0));
-  const repeatLabel = $derived({ NONE: "Tekrar kapalı", ALL: "Tümünü tekrarla", ONE: "Birini tekrarla" }[player.queue.repeat]);
+  const repeatLabel = $derived({ NONE: t("Repeat off"), ALL: t("Repeat all"), ONE: t("Repeat one") }[player.queue.repeat]);
 
   // Site, otomatik oynatma listesini karıştırmıyor; asıl kuyruk boşken düğme işe yaramaz.
   const canShuffle = $derived(player.queue.items.length > 0);
 </script>
 
-<footer aria-label="Oynatıcı">
+<footer aria-label={t("Player")}>
   <SeekBar bind:dragging />
   <div class="left">
-    <button class="icon-button" aria-label="Önceki" onclick={() => player.send({ kind: "previous" })}><Icon path={mdiSkipPrevious} size={28} /></button>
-    <button class="icon-button play" aria-label={s.playing ? "Duraklat" : "Oynat"} onclick={() => player.toggle()}>{#if player.pending}<span class="spinner"></span>{:else}<Icon path={s.playing ? mdiPause : mdiPlay} size={44} />{/if}</button>
-    <button class="icon-button" aria-label="Sonraki" onclick={() => player.send({ kind: "next" })}><Icon path={mdiSkipNext} size={28} /></button>
+    <button class="icon-button" aria-label={t("Previous")} onclick={() => player.send({ kind: "previous" })}><Icon path={mdiSkipPrevious} size={28} /></button>
+    <button class="icon-button play" aria-label={s.playing ? t("Pause") : t("Play")} onclick={() => player.toggle()}>{#if player.pending}<span class="spinner"></span>{:else}<Icon path={s.playing ? mdiPause : mdiPlay} size={44} />{/if}</button>
+    <button class="icon-button" aria-label={t("Next")} onclick={() => player.send({ kind: "next" })}><Icon path={mdiSkipNext} size={28} /></button>
     <span class="time">{time(position)} / {time(s.duration)}</span>
   </div>
   <div class="middle">
-  <button class="now" aria-label="Oynatıcı sayfasını aç veya kapat" onclick={() => (router.playerOpen = !router.playerOpen)}>
+  <button class="now" aria-label={t("Open or close the player page")} onclick={() => (router.playerOpen = !router.playerOpen)}>
     {#if s.artwork}<img src={sized(s.artwork, 120)} alt="" />{/if}
-    <span class="info"><span class="title ellipsis">{s.title}</span><span class="artist ellipsis">{s.adPlaying ? "Sponsorlu • " : ""}{s.artist}</span></span>
+    <span class="info"><span class="title ellipsis">{s.title}</span><span class="artist ellipsis">{s.adPlaying ? `${t("Sponsored")} • ` : ""}{s.artist}</span></span>
   </button>
   {#if s.videoId && !s.adPlaying && !player.pending}
     <LikeButtons videoId={s.videoId} like={s.like} />
-    <button class="icon-button" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, currentMenu())}><Icon path={mdiDotsVertical} /></button>
+    <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, currentMenu())}><Icon path={mdiDotsVertical} /></button>
   {/if}
   </div>
   <div class="right">
     <div class="volume">
-      <input class="range" type="range" min="0" max="100" value={s.muted ? 0 : s.volume} style:--fill={`${s.muted ? 0 : s.volume}%`} aria-label="Ses düzeyi"
+      <input class="range" type="range" min="0" max="100" value={s.muted ? 0 : s.volume} style:--fill={`${s.muted ? 0 : s.volume}%`} aria-label={t("Volume")}
         oninput={(e) => player.setVolume(Number(e.currentTarget.value))} />
-      <button class="icon-button" aria-label={s.muted ? "Sesi aç" : "Sesi kapat"} onclick={() => player.send({ kind: "toggleMute" })}><Icon path={s.muted ? mdiVolumeOff : mdiVolumeHigh} /></button>
+      <button class="icon-button" aria-label={s.muted ? t("Unmute") : t("Mute")} onclick={() => player.send({ kind: "toggleMute" })}><Icon path={s.muted ? mdiVolumeOff : mdiVolumeHigh} /></button>
     </div>
     <button class={["icon-button", { on: player.queue.repeat !== "NONE" }]} title={repeatLabel} aria-label={repeatLabel}
       onclick={() => player.send({ kind: "cycleRepeat" })}><Icon path={player.queue.repeat === "ONE" ? mdiRepeatOnce : mdiRepeat} /></button>
-    <button class={["icon-button", { on: player.queue.shuffle }]} title={canShuffle ? "Karıştır" : "Otomatik oynatma karıştırılamaz"} aria-label="Karıştır" disabled={!canShuffle} aria-pressed={player.queue.shuffle}
+    <button class={["icon-button", { on: player.queue.shuffle }]} title={canShuffle ? t("Shuffle") : t("Autoplay can't be shuffled")} aria-label={t("Shuffle")} disabled={!canShuffle} aria-pressed={player.queue.shuffle}
       onclick={() => player.send({ kind: "toggleShuffle" })}><Icon path={mdiShuffle} /></button>
-    <button class="icon-button" title="Mini oynatıcıyı aç" aria-label="Mini oynatıcıyı aç" onclick={() => ui.setMini(true)}><Icon path={mdiPictureInPictureBottomRight} /></button>
-    <button class="icon-button" aria-label={router.playerOpen ? "Oynatıcı sayfasını kapat" : "Oynatıcı sayfasını aç"}
+    <button class="icon-button" title={t("Open miniplayer")} aria-label={t("Open miniplayer")} onclick={() => ui.setMini(true)}><Icon path={mdiPictureInPictureBottomRight} /></button>
+    <button class="icon-button" aria-label={router.playerOpen ? t("Close player page") : t("Open player page")}
       onclick={() => (router.playerOpen = !router.playerOpen)}><Icon path={router.playerOpen ? mdiMenuDown : mdiMenuUp} size={36} /></button>
   </div>
 </footer>

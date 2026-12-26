@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Url
 
 use crate::desktop::window::DARK;
 use crate::error::{AppError, Result};
+use crate::i18n::t;
 use crate::model::content::LikeStatus;
 use crate::model::{Area, EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
 use health::HealthMonitor;
@@ -76,6 +77,11 @@ impl EngineState {
 
     pub fn queue(&self) -> Queue {
         self.lock().queue.clone()
+    }
+
+    /// Motor şu an arayüzün ayırdığı alanda görünüyor mu?
+    pub fn is_shown(&self) -> bool {
+        self.lock().area.is_some()
     }
 
     /// Oturum durumu son hazır rapordan beri değiştiyse (veya ilk kez öğrenildiyse) `true`.
@@ -299,7 +305,7 @@ pub fn request(app: &AppHandle, request: &serde_json::Value) -> Result<()> {
 pub fn accept_report(app: &AppHandle, report: EngineReport) -> Result<Option<PlayerSnapshot>> {
     if let Some(error) = &report.error {
         tracing::warn!(%error, "köprü komutu başarısız");
-        app.emit_to("main", ERROR_EVENT, "YouTube Music bu işlemi yapamadı")?;
+        app.emit_to("main", ERROR_EVENT, t("YouTube Music couldn't do that"))?;
     }
     if let Some(notice) = &report.notice {
         tracing::info!(%notice, "köprü");

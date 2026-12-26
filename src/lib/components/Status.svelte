@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { t } from "../i18n";
   let { loading = false, message = null, onRetry }: { loading?: boolean; message?: string | null; onRetry?: () => void } = $props();
 </script>
 
 <div role="status">
-  {#if loading}<span class="spinner" aria-label="Yükleniyor"></span>{/if}
+  {#if loading}<span class="spinner" aria-label={t("Loading")}></span>{/if}
   {#if message}<p>{message}</p>{/if}
-  {#if onRetry}<button class="pill filled" onclick={onRetry}>Yeniden dene</button>{/if}
+  {#if onRetry}<button class="pill filled" onclick={onRetry}>{t("Try again")}</button>{/if}
 </div>
 
 <style>

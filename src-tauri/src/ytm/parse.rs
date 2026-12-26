@@ -377,12 +377,18 @@ pub fn playlist_options(response: &Value) -> Vec<PlaylistOption> {
         .collect()
 }
 
+fn video_type(endpoint: &Value) -> Option<String> {
+    let config = &endpoint["watchEndpoint"]["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"];
+    string(&config["musicVideoType"])
+}
+
 fn play_target(endpoint: &Value) -> Option<PlayTarget> {
     let watch = first(endpoint, &["watchEndpoint", "watchPlaylistEndpoint"]);
     let target = PlayTarget {
         video_id: string(&watch["videoId"]),
         playlist_id: string(&watch["playlistId"]),
         params: string(&watch["params"]),
+        video_type: video_type(endpoint),
     };
     (target.video_id.is_some() || target.playlist_id.is_some()).then_some(target)
 }
@@ -397,6 +403,7 @@ fn with_endpoints(endpoints: &[&Value]) -> Item {
     Item {
         video_id: find(|e| string(&e["watchEndpoint"]["videoId"])),
         playlist_id: find(|e| string(&first(e, &["watchEndpoint", "watchPlaylistEndpoint"])["playlistId"])),
+        video_type: find(video_type),
         link: endpoints.iter().find_map(|endpoint| page_link(endpoint)),
         ..Default::default()
     }
@@ -693,5 +700,16 @@ mod tests {
         let options = playlist_options(&response);
         assert_eq!(options.len(), 1);
         assert!(options.first().is_some_and(|option| option.contains && option.title == "Listem"));
+    }
+
+    #[test]
+    fn keeps_whether_an_item_is_a_song_or_a_clip() {
+        let endpoint = serde_json::json!({ "watchEndpoint": { "videoId": "v1", "watchEndpointMusicSupportedConfigs": {
+            "watchEndpointMusicConfig": { "musicVideoType": "MUSIC_VIDEO_TYPE_ATV" } } } });
+        assert_eq!(with_endpoints(&[&endpoint]).video_type.as_deref(), Some("MUSIC_VIDEO_TYPE_ATV"));
+        assert_eq!(
+            play_target(&endpoint).and_then(|target| target.video_type).as_deref(),
+            Some("MUSIC_VIDEO_TYPE_ATV")
+        );
     }
 }

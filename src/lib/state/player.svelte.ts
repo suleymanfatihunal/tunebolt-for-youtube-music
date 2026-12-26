@@ -5,6 +5,9 @@ import {
 
 const PENDING_LIMIT_MS = 15_000;
 const SWITCH_LIMIT_MS = 5_000;
+/** Türü bilinmeyen parça şarkı sayılır. */
+const SONG = "MUSIC_VIDEO_TYPE_ATV";
+const videoTypeOf = (item: Item) => item.videoType ?? (item.kind === "track" ? SONG : null);
 const EMPTY: PlayerSnapshot = {
   videoId: null, title: null, artist: null, artwork: null, playing: false, adPlaying: false,
   position: 0, duration: 0, volume: 100, muted: false, ready: false, contentReady: false, loggedIn: false, like: null,
@@ -103,8 +106,7 @@ class Player {
   }
 
   open(target: PlayTarget) {
-    const { videoId, playlistId, params } = target;
-    return this.send({ kind: "open", videoId, playlistId, params });
+    return this.send({ kind: "open", ...target });
   }
 
   /** Tek şarkı kendi radyosuyla açılır; yalnız kimlikle açılınca site kuyruğu bazen boş bırakıyor. */
@@ -113,8 +115,12 @@ class Player {
       const artist = item.columns[0]?.map((run) => run.text).join("") ?? "";
       this.#expect({ title: item.title, artist, artwork: item.thumbnail });
     }
-    const radio = item.kind === "track" && item.videoId ? `RDAMVM${item.videoId}` : null;
-    return this.open({ videoId: item.videoId, playlistId: item.playlistId ?? radio });
+    if (item.kind === "track" && item.videoId && !item.playlistId) return this.openRadio(item.videoId, item.videoType);
+    return this.open({ videoId: item.videoId, playlistId: item.playlistId, videoType: videoTypeOf(item) });
+  }
+
+  openRadio(videoId: string, videoType: string | null) {
+    return this.open({ videoId, playlistId: `RDAMVM${videoId}`, videoType: videoType ?? SONG });
   }
 
   playQueueItem(item: QueueItem, index: number) {

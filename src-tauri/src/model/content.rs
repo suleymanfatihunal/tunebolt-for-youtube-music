@@ -72,6 +72,8 @@ pub struct PlayTarget {
     pub video_id: Option<String>,
     pub playlist_id: Option<String>,
     pub params: Option<String>,
+    /// Şarkı mı klip mi (`MUSIC_VIDEO_TYPE_…`). Bilinmezse site önce klibi yükleyip sonra şarkıya dönüyor.
+    pub video_type: Option<String>,
 }
 
 /// Oynatıcı sayfasındaki sekmelerin sayfa kimlikleri.
@@ -99,6 +101,8 @@ pub struct Item {
     pub thumbnail: Option<String>,
     pub video_id: Option<String>,
     pub playlist_id: Option<String>,
+    #[serde(default)]
+    pub video_type: Option<String>,
     pub link: Option<PageLink>,
     pub duration: Option<String>,
     pub index: Option<String>,

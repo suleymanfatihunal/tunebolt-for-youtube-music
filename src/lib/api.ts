@@ -79,6 +79,8 @@ export interface PlayTarget {
   videoId?: string | null;
   playlistId?: string | null;
   params?: string | null;
+  /** Şarkı mı klip mi; sitenin verdiği değer. */
+  videoType?: string | null;
 }
 
 export type PlayerCommand =
@@ -111,6 +113,7 @@ export interface Item {
   thumbnail: string | null;
   videoId: string | null;
   playlistId: string | null;
+  videoType: string | null;
   link: PageLink | null;
   duration: string | null;
   index: string | null;

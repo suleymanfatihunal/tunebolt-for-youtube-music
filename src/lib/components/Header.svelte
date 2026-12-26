@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiBookmark, mdiBookmarkOutline, mdiDotsVertical, mdiPencil, mdiPlay, mdiRadioTower, mdiShuffle } from "@mdi/js";
+  import { mdiBookmark, mdiBookmarkOutline, mdiDotsVertical, mdiPencil, mdiPlay, mdiRadioTower, mdiShare, mdiShuffle } from "@mdi/js";
   import type { PageHeader } from "../api";
   import { sized } from "../format";
   import { headerMenu } from "../menus";
@@ -56,8 +56,12 @@
     {#if header.strapline.length}<p class="strapline"><Runs runs={header.strapline} /></p>{/if}
     {#if header.thumbnail}<img class="cover" src={sized(header.thumbnail, 544)} alt="" />{/if}
     <h1>{header.title}</h1>
+    {#if header.owner}
+      <p class="owner">{#if header.owner.photo}<img src={header.owner.photo} alt="" />{/if}<Runs runs={[{ text: header.owner.name, browseId: header.owner.browseId ?? undefined }]} /></p>
+    {/if}
     <p class="secondary"><Runs runs={header.subtitle} /><br /><Runs runs={header.secondSubtitle} /></p>
-    <div class="actions">
+    {@render description()}
+    <div class={["actions", { many: header.editable }]}>
       {#if header.editable}
         <button class="round" title="Düzenle" aria-label="Oynatma listesini düzenle"
           onclick={() => (ui.dialog = { kind: "edit", title: header.title, description: header.description ?? "", ...header.editable! })}><Icon path={mdiPencil} /></button>
@@ -65,10 +69,15 @@
         <button class="round" title={saved ? "Kitaplıktan kaldır" : "Kitaplığa kaydet"} aria-label="Kitaplığa kaydet" aria-pressed={saved}
           onclick={() => toggleSaved(header.library!.playlistId)}><Icon path={saved ? mdiBookmark : mdiBookmarkOutline} /></button>
       {/if}
+      {#if header.editable && header.shuffle}
+        <button class="round" title="Karıştır" aria-label="Karıştır" onclick={() => player.open(header.shuffle!)}><Icon path={mdiShuffle} /></button>
+      {/if}
       {#if header.play}<button class="round big" title="Oynat" aria-label="Oynat" onclick={() => player.open(header.play!)}><Icon path={mdiPlay} size={36} /></button>{/if}
+      {#if header.editable}
+        <button class="round" title="Paylaş" aria-label="Paylaş" onclick={() => library.share({ link: { browseId, params: null } })}><Icon path={mdiShare} /></button>
+      {/if}
       <button class="round" title="İşlem menüsü" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, headerMenu(header, browseId))}><Icon path={mdiDotsVertical} /></button>
     </div>
-    {@render description()}
   </div>
 {:else}
   <h1 class="plain">{header.title}</h1>
@@ -94,9 +103,14 @@
   .album { display: flex; flex-direction: column; align-items: center; width: 261px; text-align: center; }
   .strapline { margin: 8px 0 16px; }
   .cover { width: 245px; height: 245px; border-radius: 12px; }
-  .album h1 { margin-top: 16px; font-size: 20px; }
-  .album .secondary { margin-top: 8px; line-height: 1.35; }
-  .album .actions { gap: 32px; margin: 24px 0; }
+  .album h1 { display: -webkit-box; margin-top: 16px; overflow: hidden; line-height: 1.2; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .album .secondary, .album .description { color: var(--text-2); font-size: 16px; line-height: 19.2px; }
+  .album .secondary { margin-top: 12px; }
+  .album .description { margin-top: 8px; }
+  .owner { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; }
+  .owner img { width: 24px; height: 24px; border-radius: 50%; }
+  .album .actions { gap: 32px; margin: 16px 0 24px; }
+  .album .actions.many { gap: 16px; }
   .round { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--chip); }
   .round:hover { background: var(--hover-strong); }
   .round.big { width: 64px; height: 64px; background: var(--button); color: var(--button-text); }

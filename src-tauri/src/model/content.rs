@@ -116,6 +116,9 @@ pub struct Item {
     /// Düğmenin simgesi; sitenin simge adı.
     #[serde(default)]
     pub icon: Option<String>,
+    /// "Hızlı arama"ya sabitlenmiş.
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,6 +130,8 @@ pub enum ShelfLayout {
     RowCarousel,
     Grid,
     TopResult,
+    /// Adı kapağın üstünde yazan kartlar ("Hızlı arama"); sayfa sayfa kayar.
+    SpeedDial,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -136,6 +141,12 @@ pub struct Shelf {
     pub title: Option<String>,
     pub strapline: Option<String>,
     pub more: Option<PageLink>,
+    /// `more` düğmesinin yazısı ("Daha fazla", "Geçmiş").
+    #[serde(default)]
+    pub more_label: Option<String>,
+    /// "Tümünü oynat" düğmesi.
+    #[serde(default)]
+    pub play_all: Option<PlayTarget>,
     pub items: Vec<Item>,
 }
 
@@ -156,6 +167,17 @@ pub struct PageHeader {
     pub subscription: Option<Subscription>,
     /// Yalnızca kullanıcının kendi listesinde dolu.
     pub editable: Option<EditablePlaylist>,
+    /// Listeyi oluşturan kişi.
+    #[serde(default)]
+    pub owner: Option<Owner>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Owner {
+    pub name: String,
+    pub photo: Option<String>,
+    pub browse_id: Option<String>,
 }
 
 /// Albüm veya listenin kitaplıkta olup olmadığı.

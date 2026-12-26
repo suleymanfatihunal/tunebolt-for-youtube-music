@@ -11,6 +11,7 @@
   const BUSY_AFTER_COMMAND_MS = 10000;
   const READ_ENDPOINTS = new Set([
     "browse",
+    "guide",
     "search",
     "next",
     "music/get_search_suggestions",

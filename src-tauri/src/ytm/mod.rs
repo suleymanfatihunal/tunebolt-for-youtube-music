@@ -20,6 +20,8 @@ pub use library::{create_playlist, delete_playlist, edit_playlist, playlist_opti
 
 use crate::model::content::{Account, Lyrics, Page, TrackTabs};
 
+/// Kenar menüsü; kendi uç noktasından gelse de diğer sayfalar gibi istenir ve saklanır.
+const GUIDE: &str = "guide";
 const RELATED_PREFIX: &str = "MPTR";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -27,6 +29,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 enum Endpoint {
     #[serde(rename = "browse")]
     Browse,
+    #[serde(rename = "guide")]
+    Guide,
     #[serde(rename = "search")]
     Search,
     #[serde(rename = "next")]
@@ -112,12 +116,16 @@ async fn request(app: &AppHandle, endpoint: Endpoint, body: Value) -> Result<Val
 }
 
 pub async fn page(app: &AppHandle, browse_id: &str, params: Option<&str>) -> Result<Page> {
+    if browse_id == GUIDE {
+        return Ok(parse::guide(&request(app, Endpoint::Guide, json!({})).await?));
+    }
     let mut body = json!({ "browseId": browse_id });
     if let Some(params) = params {
         body["params"] = params.into();
     }
     let response = request(app, Endpoint::Browse, body).await?;
-    let page = parse::page(&response);
+    let mut page = parse::page(&response);
+    parse::complete_playlist(&mut page, browse_id);
     if page.header.is_some() || !page.shelves.is_empty() {
         return Ok(page);
     }

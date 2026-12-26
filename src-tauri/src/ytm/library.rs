@@ -9,6 +9,9 @@ use crate::engine::EngineState;
 use crate::error::{AppError, Result};
 use crate::model::content::{LikeStatus, PlayTarget, PlaylistEdit, PlaylistOption, Privacy};
 
+/// Sitenin sıra değiştirirken gönderdiği sabit değer.
+const ORDER_PARAMS: &str = "CAE%3D";
+
 async fn signed_in_request(app: &AppHandle, endpoint: Endpoint, body: Value) -> Result<Value> {
     if !app.state::<EngineState>().snapshot().logged_in {
         return Err(AppError::SignInRequired);
@@ -72,7 +75,10 @@ pub async fn delete_playlist(app: &AppHandle, playlist_id: &str) -> Result<()> {
 }
 
 pub async fn edit_playlist(app: &AppHandle, playlist_id: &str, edit: &PlaylistEdit) -> Result<()> {
-    let body = json!({ "playlistId": bare_id(playlist_id), "actions": edit_actions(edit) });
+    let mut body = json!({ "playlistId": bare_id(playlist_id), "actions": edit_actions(edit) });
+    if matches!(edit, PlaylistEdit::Order { .. }) {
+        body["params"] = ORDER_PARAMS.into();
+    }
     let reply = signed_in_request(app, Endpoint::EditPlaylist, body).await?;
     if reply["status"] == "STATUS_SUCCEEDED" { Ok(()) } else { Err(AppError::EditRejected) }
 }
@@ -100,6 +106,12 @@ fn edit_actions(edit: &PlaylistEdit) -> Value {
             { "action": "ACTION_SET_PLAYLIST_DESCRIPTION", "playlistDescription": description.trim() },
             { "action": "ACTION_SET_PLAYLIST_PRIVACY", "playlistPrivacy": privacy },
         ]),
+        PlaylistEdit::Order { value } => {
+            json!([{ "action": "ACTION_SET_PLAYLIST_VIDEO_ORDER", "playlistVideoOrder": value }])
+        }
+        PlaylistEdit::SortPreference { value } => {
+            json!([{ "action": "ACTION_SET_PLAYLIST_DYNAMIC_SORT_PREFERENCE", "playlistDynamicSortPreference": value }])
+        }
     }
 }
 
@@ -126,6 +138,7 @@ mod tests {
             PlaylistEdit::Details { title: " Ad ".into(), description: String::new(), privacy: Privacy::Unlisted };
         assert_eq!(edit_actions(&details)[0]["playlistName"], "Ad");
         assert_eq!(edit_actions(&details)[2]["playlistPrivacy"], "UNLISTED");
+        assert_eq!(edit_actions(&PlaylistEdit::Order { value: 1 })[0]["playlistVideoOrder"], 1);
         assert_eq!((bare_id("VLPL1"), bare_id("PL1")), ("PL1", "PL1"));
     }
 }

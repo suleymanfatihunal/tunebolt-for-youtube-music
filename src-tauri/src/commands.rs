@@ -77,8 +77,10 @@ pub async fn cancel_sign_in(app: AppHandle) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn sign_out(app: AppHandle) -> Result<()> {
-    engine::sign_out(&app)
+pub async fn sign_out(app: AppHandle, storage: State<'_, Storage>) -> Result<()> {
+    engine::sign_out(&app)?;
+    // Bilgisayarı sonra kullanan kişi önceki hesabın aramalarını görmesin.
+    storage.clear_searches()
 }
 
 /// Hesap adı ve resmi yalnızca bellekte tutulur; önbelleğe ve günlüğe yazılmaz.

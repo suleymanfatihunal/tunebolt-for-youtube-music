@@ -114,6 +114,11 @@ impl Storage {
         Ok(())
     }
 
+    pub fn clear_searches(&self) -> Result<()> {
+        self.lock().execute("DELETE FROM search_history", [])?;
+        Ok(())
+    }
+
     pub fn cached(&self, key: &str) -> Result<Option<String>> {
         self.cached_at(key, now())
     }
@@ -193,6 +198,8 @@ mod tests {
         assert_eq!(&searches[..2], ["q20", "q59"]);
         storage.remove_search("q20")?;
         assert_eq!(storage.searches()?.first().map(String::as_str), Some("q59"));
+        storage.clear_searches()?;
+        assert!(storage.searches()?.is_empty());
         Ok(())
     }
 

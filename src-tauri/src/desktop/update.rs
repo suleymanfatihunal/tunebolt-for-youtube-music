@@ -28,9 +28,11 @@ fn describe(error: Error) -> AppError {
     match error {
         Error::ReleaseNotFound => AppError::UpdateNotPublished,
         Error::Reqwest(_) | Error::Network(_) => AppError::UpdateConnection,
-        Error::Minisign(_) | Error::SignatureUtf8(_) | Error::Base64(_) | Error::SignedVersionMismatch { .. } => {
-            AppError::UpdateRejected
-        }
+        Error::Minisign(_)
+        | Error::SignatureUtf8(_)
+        | Error::Base64(_)
+        | Error::MissingSignedVersion
+        | Error::SignedVersionMismatch { .. } => AppError::UpdateRejected,
         other => AppError::Update(other.to_string()),
     }
 }

@@ -1,7 +1,13 @@
-# Sürüm notları
+# Changelog
 
-Her sürümün notları uygulamanın Ayarlar penceresinde ve GitHub yayınında görünür.
+The notes of each version appear in the app's Settings and in the GitHub release.
 
 ## 0.1.0
 
-İlk sürüm.
+First public version of TuneBolt, an unofficial YouTube Music desktop app for Windows.
+
+- Home, Explore, Library, search, albums, artists, playlists and podcasts
+- Queue, lyrics, related songs, and switching between song and video
+- Miniplayer, system tray, media keys, global shortcuts and song notifications
+- Dark and light themes, English and Turkish
+- Updates from inside the app

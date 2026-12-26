@@ -225,10 +225,20 @@ async fn controls(app: &AppHandle) -> Result<()> {
     super::send(app, &PlayerCommand::Next)?;
     log(app, "sonraki", wait(app, 15, |s, _| s.video_id != previous && s.playing && s.duration > 0.0).await);
 
-    let snapshot = app.state::<EngineState>().snapshot();
-    super::send(app, &PlayerCommand::Seek { seconds: snapshot.duration - 8.0 })?;
-    let advanced = wait(app, 40, |s, _| s.video_id != snapshot.video_id && s.playing && s.position > 1.0).await;
-    log(app, "kendiliğinden geçiş", advanced);
+    // Site sıradaki şarkıyı aynı akışa ekleyebilir; konum yine de her şarkıda sıfırdan başlamalı.
+    for _ in 0..2 {
+        let snapshot = app.state::<EngineState>().snapshot();
+        super::send(app, &PlayerCommand::Seek { seconds: snapshot.duration - 25.0 })?;
+        let advanced = wait(app, 60, |s, _| s.video_id != snapshot.video_id && s.playing && s.position > 1.0).await;
+        log(app, "kendiliğinden geçiş", advanced);
+        let after = app.state::<EngineState>().snapshot();
+        log(app, "yeni şarkının konumu", after.position < 15.0 && after.duration > after.position);
+        super::webview(app)?.eval_with_callback(
+            "(() => { const media = document.querySelector('video'), player = document.querySelector('#movie_player'); \
+             return { media: [media.currentTime, media.duration], player: [player.getCurrentTime(), player.getDuration()] }; })()",
+            |times| tracing::info!(%times, "öğenin ve oynatıcının konumu"),
+        )?;
+    }
 
     if let Some(id) = app.state::<EngineState>().snapshot().video_id {
         let tabs = crate::ytm::track_tabs(app, &id).await?;

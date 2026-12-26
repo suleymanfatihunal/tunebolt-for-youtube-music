@@ -11,7 +11,7 @@
 
   /** Podcast bölümü. `card`: raflarda büyük kapaklı, değilse podcast sayfasında açıklamalı satır. */
   let { item, card = false }: { item: Item; card?: boolean } = $props();
-  const current = $derived(!!item.videoId && item.videoId === player.snapshot.videoId);
+  const current = $derived(!!item.videoId && item.videoId === player.videoId);
   const [meta, detail] = $derived([item.columns[0] ?? [], item.columns[1] ?? []]);
 </script>
 
@@ -19,7 +19,7 @@
 <div class={["episode", { card, current }]} oncontextmenu={(event) => ui.openMenu(event, itemMenu(item))}>
   <button class="lead" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}>
     <img src={sized(item.thumbnail, 240)} alt="" loading="lazy" decoding="async" />
-    <span class="overlay"><Icon path={current && player.snapshot.playing ? mdiVolumeHigh : mdiPlay} /></span>
+    <span class="overlay"><Icon path={current && player.playing ? mdiVolumeHigh : mdiPlay} /></span>
   </button>
   <button class="title" onclick={() => player.openItem(item)}>{item.title}</button>
   <p class="detail"><Runs runs={detail} /></p>

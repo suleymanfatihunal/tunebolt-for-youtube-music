@@ -17,7 +17,7 @@
 
   /** Kullanıcının kendi listesinde satırlar sıralanabilir ve kaldırılabilir. */
   interface Editing {
-    /** Başka bir sırayla bakılırken satırlar taşınamaz. */
+    /** Yalnızca elle sıralanan listede doludur. */
     move: ((from: number, to: number) => void) | null;
     remove: (index: number) => void;
   }

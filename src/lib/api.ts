@@ -137,11 +137,12 @@ export interface Shelf {
   items: Item[];
 }
 
-/** "Sırala" menüsündeki bir seçenek; `token` listeyi bu sırayla ister. */
+/** "Sırala" menüsündeki bir seçenek: `token` listeyi bu sırayla ister, `edit` kendi listesinin ayarını değiştirir. */
 export interface SortOption {
   label: string;
   selected: boolean;
-  token: string;
+  token: string | null;
+  edit: PlaylistEdit | null;
 }
 
 export interface PageHeader {
@@ -179,7 +180,8 @@ export type PlaylistEdit =
   | { kind: "add"; videoId: string }
   | { kind: "remove"; videoId: string; setVideoId: string }
   | { kind: "move"; setVideoId: string; before: string | null }
-  | ({ kind: "details" } & PlaylistDetails);
+  | ({ kind: "details" } & PlaylistDetails)
+  | { kind: "order" | "sortPreference"; value: number };
 
 export interface Chip {
   label: string;
@@ -194,8 +196,6 @@ export interface Page {
   continuation: string | null;
   /** `continuation` bitince istenecek bölümler. */
   after: string | null;
-  /** Başka bir sırayla bakılan listenin kendi sırası; yalnızca arayüz yazar. */
-  ownOrder?: string | null;
 }
 
 export interface TrackTabs {

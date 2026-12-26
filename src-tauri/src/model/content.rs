@@ -159,7 +159,9 @@ pub struct SortOption {
     pub label: String,
     pub selected: bool,
     /// Listenin bu sırayla yeniden istenmesi için belirteç.
-    pub token: String,
+    pub token: Option<String>,
+    /// Kullanıcının kendi listesinde sıra, listenin bir ayarıdır ve düzenleme isteğiyle değişir.
+    pub edit: Option<PlaylistEdit>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -226,7 +228,7 @@ pub struct PlaylistOption {
     pub contains: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum PlaylistEdit {
     Add {
@@ -245,6 +247,14 @@ pub enum PlaylistEdit {
         title: String,
         description: String,
         privacy: Privacy,
+    },
+    /// Elle, eklenme zamanına veya oya göre; sayılar sitenindir.
+    Order {
+        value: u64,
+    },
+    /// Başlık, sanatçı veya albüme göre.
+    SortPreference {
+        value: u64,
     },
 }
 

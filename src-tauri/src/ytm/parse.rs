@@ -5,7 +5,8 @@ use serde_json::Value;
 
 use crate::model::content::{
     Account, Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Owner, Page, PageHeader,
-    PageLink, PlayTarget, PlaylistOption, Shelf, ShelfLayout, SortOption, Subscription, TextRun, TrackTabs,
+    PageLink, PlayTarget, PlaylistEdit, PlaylistOption, Shelf, ShelfLayout, SortOption, Subscription, TextRun,
+    TrackTabs,
 };
 
 pub fn page(response: &Value) -> Page {
@@ -46,12 +47,9 @@ pub fn page(response: &Value) -> Page {
     }
     page.header = page.header.take().or_else(|| header(&response["header"]));
     for shelf in &mut page.shelves {
-        shelf.sorts.retain_mut(|option| match string(&response["reloads"][&option.token]) {
-            Some(token) => {
-                option.token = token;
-                true
-            }
-            None => false,
+        shelf.sorts.retain_mut(|option| {
+            option.token = option.token.as_ref().and_then(|key| string(&response["reloads"][key]));
+            option.token.is_some() || option.edit.is_some()
         });
     }
     page
@@ -238,13 +236,23 @@ fn sort_options(header: &Value) -> Vec<SortOption> {
         .chain(array(&header["endItems"]))
         .flat_map(|entry| array(&entry["sortFilterSubMenuRenderer"]["subMenuItems"]))
         .filter_map(|option| {
+            let endpoint = first(option, &["navigationEndpoint", "serviceEndpoint"]);
             Some(SortOption {
                 label: string(&option["title"])?,
                 selected: option["selected"].as_bool().unwrap_or(false),
-                token: string(&option["navigationEndpoint"]["executeEntityCommand"]["commandEntityKey"])?,
+                token: string(&endpoint["executeEntityCommand"]["commandEntityKey"]),
+                edit: sort_edit(&endpoint["playlistEditEndpoint"]["actions"][0]),
             })
         })
         .collect()
+}
+
+fn sort_edit(action: &Value) -> Option<PlaylistEdit> {
+    let order = action["playlistVideoOrder"].as_u64().map(|value| PlaylistEdit::Order { value });
+    order.or_else(|| {
+        let value = action["playlistDynamicSortPreference"].as_u64()?;
+        Some(PlaylistEdit::SortPreference { value })
+    })
 }
 
 fn speed_dial_shelf(body: &Value) -> Option<Shelf> {
@@ -728,7 +736,8 @@ mod tests {
         };
         let list = json!({ "contents": [{ "musicPlaylistShelfRenderer": {
                 "header": { "musicSideAlignedItemRenderer": { "startItems": [{ "sortFilterSubMenuRenderer": {
-                    "subMenuItems": [option("Manuel", "k1", true), option("Başlık", "k2", false), option("?", "k3", false)] } }] } },
+                    "subMenuItems": [option("Manuel", "k1", true), option("Başlık", "k2", false), option("?", "k3", false),
+                        { "title": "Eskiden yeniye", "serviceEndpoint": { "playlistEditEndpoint": { "actions": [{ "playlistVideoOrder": 2 }] } } }] } }] } },
                 "contents": [
                     { "musicResponsiveListItemRenderer": { "playlistItemData": { "videoId": "v1" }, "flexColumns": [
                         { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Şarkı" }] } } }] } },
@@ -740,9 +749,14 @@ mod tests {
         let sorted = page(&json!({ "reloads": reloads, "continuationContents": { "sectionListContinuation": list } }));
         for page in [opened, sorted] {
             assert_eq!((page.continuation.as_deref(), page.after.as_deref()), (Some("ROWS"), Some("BELOW")));
-            // Belirteci gelmeyen seçenek gösterilmez.
-            let sorts: Vec<_> = page.shelves[0].sorts.iter().map(|s| (&*s.label, s.selected, &*s.token)).collect();
-            assert_eq!(sorts, [("Manuel", true, "MANUAL"), ("Başlık", false, "TITLE")]);
+            // Ne belirteci ne düzenlemesi olan seçenek gösterilmez.
+            let sorts: Vec<_> =
+                page.shelves[0].sorts.iter().map(|s| (&*s.label, s.selected, s.token.as_deref())).collect();
+            assert_eq!(
+                sorts,
+                [("Manuel", true, Some("MANUAL")), ("Başlık", false, Some("TITLE")), ("Eskiden yeniye", false, None)]
+            );
+            assert_eq!(page.shelves[0].sorts[2].edit, Some(PlaylistEdit::Order { value: 2 }));
         }
     }
 

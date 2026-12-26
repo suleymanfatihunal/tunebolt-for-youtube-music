@@ -83,19 +83,21 @@
   }
 
   let sorting: SortOption | null = null;
-  const order = $derived(page?.shelves[0]?.sorts.find((option) => option.selected)?.label ?? null);
-  const movable = $derived(!page?.ownOrder || page.ownOrder === order);
+  const order = $derived(page?.shelves[0]?.sorts.find((option) => option.selected));
+  /** Satırlar yalnızca elle sıralanan listede taşınabilir. */
+  const movable = $derived(!order?.edit || (order.edit.kind === "order" && order.edit.value === 0));
 
-  /** Listeyi seçilen sırayla yeniden ister; listenin kendisi değişmez. */
+  /** Listeyi seçilen sırayla ister. Site bu seçimi hesapta saklar. */
   async function sort(option: SortOption) {
-    if (option.label === order) return;
+    if (option.selected) return;
+    // Kendi listesi değişince sayfa zaten yeniden yüklenir.
+    if (option.edit && route.name === "browse") return void library.edit(route.browseId, option.edit, null);
+    if (!option.token) return;
     sorting = option;
     try {
-      const next = await getContinuation(option.token);
+      const { shelves, continuation, after } = await getContinuation(option.token);
       // Bu sırada başka bir sıra seçilmiş veya sayfa yenilenmiş olabilir.
-      if (!alive || !page || sorting !== option || !next.shelves.length) return;
-      const { shelves, continuation, after } = next;
-      page = { ...page, shelves, continuation, after, ownOrder: page.ownOrder ?? order };
+      if (alive && page && sorting === option && shelves.length) page = { ...page, shelves, continuation, after };
     } catch (cause) {
       if (alive && sorting === option) ui.notify(String(cause));
     }

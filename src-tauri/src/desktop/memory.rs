@@ -1,6 +1,7 @@
-//! Görünmeyen web görünümlerini düşük bellek düzeyine alır.
+//! Görünmeyen web görünümlerini düşük bellek düzeyine alır, pencere görünmüyorken arayüzün çizimini durdurur.
 //!
 //! Düşük düzeyde sayfa çalışmaya devam eder; Windows, kullanılmayan belleğini geri alabilir.
+//! Gizlenen sayfanın betikleri de çalışır, yalnızca canlandırmaları ve çizimi durur.
 //! Yeni şarkı yüklenirken normal düzeye dönülür ki geçiş yavaşlamasın.
 
 use std::sync::{Mutex, PoisonError};
@@ -60,6 +61,13 @@ impl EngineLevel {
     }
 }
 
+/// Komuttan önce çağrılır: sayfa normal düzeye döner ve yeniden oturması beklenir.
+pub fn wake(app: &AppHandle) {
+    let levels = app.state::<MemoryLevels>();
+    levels.0.lock().unwrap_or_else(PoisonError::into_inner).engine.scene = None;
+    update(app);
+}
+
 /// Motorun her raporunda ve pencere öne gelince çağrılır.
 pub fn update(app: &AppHandle) {
     if crate::is_test() && std::env::var_os("YTM_TEST_MEMORY_OFF").is_some() {
@@ -77,15 +85,21 @@ pub fn update(app: &AppHandle) {
     };
     for (label, low) in [(ENGINE_LABEL, engine), ("main", ui)] {
         if let (Some(low), Some(webview)) = (low, app.get_webview(label))
-            && let Err(error) = set_level(&webview, low)
+            && let Err(error) = set_level(&webview, low, draws(label, low))
         {
             tracing::warn!(%error, label, "bellek düzeyi değiştirilemedi");
         }
     }
 }
 
+/// Motor hep çizer: gizli sayfada site kuyruk satırlarını oluşturmuyor.
+fn draws(label: &str, low: bool) -> bool {
+    let engine_draws = !(crate::is_test() && std::env::var_os("YTM_TEST_ENGINE_HIDDEN").is_some());
+    !low || (label == ENGINE_LABEL && engine_draws)
+}
+
 #[cfg(windows)]
-fn set_level(webview: &Webview, low: bool) -> Result<()> {
+fn set_level(webview: &Webview, low: bool, visible: bool) -> Result<()> {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW as LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL as NORMAL,
         ICoreWebView2_19,
@@ -98,13 +112,18 @@ fn set_level(webview: &Webview, low: bool) -> Result<()> {
         // SAFETY: denetleyici canlı görünüme ait ve çağrı onun iş parçacığında yapılıyor.
         #[allow(unsafe_code)]
         let done = unsafe {
-            platform.controller().CoreWebView2().and_then(|core| core.cast::<ICoreWebView2_19>()).and_then(|core| {
-                core.SetMemoryUsageTargetLevel(NORMAL)?;
-                if low { core.SetMemoryUsageTargetLevel(LOW) } else { Ok(()) }
-            })
+            let controller = platform.controller();
+            controller
+                .SetIsVisible(visible)
+                .and_then(|()| controller.CoreWebView2())
+                .and_then(|core| core.cast::<ICoreWebView2_19>())
+                .and_then(|core| {
+                    core.SetMemoryUsageTargetLevel(NORMAL)?;
+                    if low { core.SetMemoryUsageTargetLevel(LOW) } else { Ok(()) }
+                })
         };
         match done {
-            Ok(()) => tracing::debug!(label, low, "bellek düzeyi"),
+            Ok(()) => tracing::debug!(label, low, visible, "bellek düzeyi"),
             Err(error) => tracing::warn!(%error, label, "bellek düzeyi değiştirilemedi"),
         }
     })?;
@@ -112,7 +131,7 @@ fn set_level(webview: &Webview, low: bool) -> Result<()> {
 }
 
 #[cfg(not(windows))]
-fn set_level(_: &Webview, _: bool) -> Result<()> {
+fn set_level(_: &Webview, _: bool, _: bool) -> Result<()> {
     Ok(())
 }
 

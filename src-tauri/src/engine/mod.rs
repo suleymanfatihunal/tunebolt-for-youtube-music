@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, PageLoadPayload, WebviewBuilder};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl, WebviewWindow};
 
+use crate::desktop::memory;
 use crate::desktop::window::DARK;
 use crate::error::{AppError, Result};
 use crate::i18n::t;
@@ -294,6 +295,7 @@ pub fn send(app: &AppHandle, command: &PlayerCommand) -> Result<()> {
     if !app.state::<EngineState>().snapshot().ready {
         return Err(AppError::EngineNotReady);
     }
+    memory::wake(app);
     let json = serde_json::to_string(command)?;
     webview(app)?.eval(format!("window.__ytmBridge?.run({json})"))?;
     Ok(())

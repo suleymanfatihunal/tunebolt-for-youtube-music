@@ -125,7 +125,7 @@
   /** Önerilen şarkıyı açık olan listeye ekler. */
   function addItem({ videoId }: Item) {
     const header = page?.header;
-    if (videoId && header?.editable) library.edit(header.editable.playlistId, { kind: "add", videoId }, `${header.title} listesine kaydedildi`);
+    if (videoId && header?.editable) library.edit(header.editable.playlistId, { kind: "add", videoId }, t("Saved to {0}", header.title));
   }
 
   // İçerik istenebilir olunca yüklenir; o zamana kadar varsa saklanan hali görünür.

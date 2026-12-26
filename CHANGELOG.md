@@ -2,6 +2,10 @@
 
 The notes of each version appear in the app's Settings and in the GitHub release.
 
+## 0.1.2
+
+- After you quit the app, it opens on Home, which appears right away, instead of the page you left
+
 ## 0.1.1
 
 First public version of TuneBolt, an unofficial YouTube Music desktop app for Windows.

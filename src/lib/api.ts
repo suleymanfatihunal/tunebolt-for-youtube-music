@@ -37,6 +37,7 @@ export interface Settings {
   alwaysOnTop: boolean;
   notifications: boolean;
   shortcuts: boolean;
+  syncedLyrics: boolean;
   autostart: boolean;
 }
 
@@ -201,6 +202,21 @@ export interface Page {
 export interface TrackTabs {
   lyrics: string | null;
   related: string | null;
+  track: Track | null;
+}
+
+/** Zamanlı sözleri aramak için şarkının künyesi. */
+export interface Track {
+  title: string;
+  artist: string;
+  duration: number;
+}
+
+export interface LyricLine {
+  /** Satırın başladığı saniye. */
+  start: number;
+  /** Yalnızca çalgı olan bölümlerde boş. */
+  text: string;
 }
 
 export interface Lyrics {
@@ -236,6 +252,7 @@ export const searchHistory = () => invoke<string[]>("search_history");
 export const removeSearch = (query: string) => invoke<void>("remove_search", { query });
 export const getTrackTabs = (videoId: string) => invoke<TrackTabs>("get_track_tabs", { videoId });
 export const getLyrics = (browseId: string) => invoke<Lyrics | null>("get_lyrics", { browseId });
+export const getSyncedLyrics = (track: Track) => invoke<LyricLine[] | null>("get_synced_lyrics", { track });
 
 export const setLike = (target: PlayTarget, status: LikeStatus) => invoke<void>("set_like", { target, status });
 export const setSubscription = (channelId: string, subscribed: boolean) =>

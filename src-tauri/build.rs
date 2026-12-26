@@ -25,6 +25,7 @@ fn main() {
         "get_queue",
         "get_track_tabs",
         "get_lyrics",
+        "get_synced_lyrics",
         "get_continuation",
         "search",
         "search_suggestions",

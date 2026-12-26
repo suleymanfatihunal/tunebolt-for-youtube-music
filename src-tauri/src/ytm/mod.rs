@@ -155,7 +155,7 @@ pub async fn suggestions(app: &AppHandle, input: &str) -> Result<Vec<String>> {
 
 pub async fn track_tabs(app: &AppHandle, video_id: &str) -> Result<TrackTabs> {
     let body = json!({ "videoId": video_id, "isAudioOnly": true });
-    Ok(parse::track_tabs(&request(app, Endpoint::Next, body).await?))
+    Ok(parse::track_tabs(&request(app, Endpoint::Next, body).await?, video_id))
 }
 
 pub async fn account(app: &AppHandle) -> Result<Account> {

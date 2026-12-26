@@ -11,8 +11,9 @@ use crate::desktop::update::{self, UpdateInfo};
 use crate::desktop::{MediaControls, memory, notify, tray, window};
 use crate::engine::{self, EngineState};
 use crate::error::Result;
+use crate::lyrics::{self, Line};
 use crate::model::content::{
-    Account, LikeStatus, Lyrics, Page, PlayTarget, PlaylistEdit, PlaylistOption, Privacy, TrackTabs,
+    Account, LikeStatus, Lyrics, Page, PlayTarget, PlaylistEdit, PlaylistOption, Privacy, Track, TrackTabs,
 };
 use crate::model::{Area, EngineHealth, EngineReport, PlayerCommand, PlayerSnapshot, Queue};
 use crate::settings::{self, Settings};
@@ -215,6 +216,15 @@ pub async fn get_track_tabs(app: AppHandle, video_id: String) -> Result<TrackTab
 #[tauri::command]
 pub async fn get_lyrics(app: AppHandle, browse_id: String) -> Result<Option<Lyrics>> {
     ytm::lyrics(&app, &browse_id).await
+}
+
+/// Ayar kapalıysa başka bir siteye istek gitmez.
+#[tauri::command]
+pub async fn get_synced_lyrics(storage: State<'_, Storage>, track: Track) -> Result<Option<Vec<Line>>> {
+    if !settings::load(&storage).synced_lyrics {
+        return Ok(None);
+    }
+    lyrics::synced(&track).await
 }
 
 // Aşağıdakiler kullanıcının hesabını değiştirir. Albüm ve sanatçı sayfaları eski durumu göstermesin diye yeniden istenir.

@@ -9,7 +9,9 @@ export interface MenuHeader {
 
 export interface MenuEntry {
   label: string;
-  icon: string;
+  /** Seçenek menüsünde simge yoktur. */
+  icon?: string;
+  selected?: boolean;
   run: () => void;
 }
 
@@ -48,6 +50,12 @@ class Ui {
     } catch (error) {
       this.notify(String(error));
     }
+  }
+
+  /** Sıralama gibi, biri seçili olan seçenekler; düğmenin sol kenarına hizalanır. */
+  openOptions(button: HTMLElement, entries: MenuEntry[]) {
+    const box = button.getBoundingClientRect();
+    this.menu = { x: box.left, y: box.bottom + 12, entries, header: null };
   }
 
   /** Düğmeden açılırsa düğmenin altında, sağ tıkla açılırsa imlecin yanında çıkar. */

@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::model::content::{
     Account, Chip, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Owner, Page, PageHeader,
-    PageLink, PlayTarget, PlaylistOption, Shelf, ShelfLayout, Subscription, TextRun, TrackTabs,
+    PageLink, PlayTarget, PlaylistOption, Shelf, ShelfLayout, SortOption, Subscription, TextRun, TrackTabs,
 };
 
 pub fn page(response: &Value) -> Page {
@@ -45,6 +45,15 @@ pub fn page(response: &Value) -> Page {
         }
     }
     page.header = page.header.take().or_else(|| header(&response["header"]));
+    for shelf in &mut page.shelves {
+        shelf.sorts.retain_mut(|option| match string(&response["reloads"][&option.token]) {
+            Some(token) => {
+                option.token = token;
+                true
+            }
+            None => false,
+        });
+    }
     page
 }
 
@@ -135,8 +144,12 @@ fn add_section_list(page: &mut Page, list: &Value) {
             page.continuation = array(&shelf["contents"]).find_map(continuation_item).or_else(|| next_token(shelf));
         }
     }
+    // Uzun listenin kalan şarkıları, listenin altındaki bölümlerden önce gelir.
     if let Some(token) = next_token(list) {
-        page.continuation = Some(token);
+        match page.continuation {
+            Some(_) => page.after = Some(token),
+            None => page.continuation = Some(token),
+        }
     }
 }
 
@@ -214,8 +227,24 @@ fn shelf(section: &Value) -> Option<Shelf> {
             .or_else(|| page_link(&body["bottomEndpoint"])),
         more_label: plain_text(&more_button["text"]),
         play_all: play_target(&more_button["navigationEndpoint"]),
+        sorts: sort_options(&body["header"]["musicSideAlignedItemRenderer"]),
         items,
     })
+}
+
+/// Belirteçler ayrı listede gelir; burada yalnızca anahtarları vardır, `page` belirteçle değiştirir.
+fn sort_options(header: &Value) -> Vec<SortOption> {
+    array(&header["startItems"])
+        .chain(array(&header["endItems"]))
+        .flat_map(|entry| array(&entry["sortFilterSubMenuRenderer"]["subMenuItems"]))
+        .filter_map(|option| {
+            Some(SortOption {
+                label: string(&option["title"])?,
+                selected: option["selected"].as_bool().unwrap_or(false),
+                token: string(&option["navigationEndpoint"]["executeEntityCommand"]["commandEntityKey"])?,
+            })
+        })
+        .collect()
 }
 
 fn speed_dial_shelf(body: &Value) -> Option<Shelf> {
@@ -689,6 +718,32 @@ mod tests {
         assert_eq!(episode.duration.as_deref(), Some("19 dk."));
         assert_eq!(text(&episode.columns[0]), "433 B görüntüleme");
         assert_eq!(text(&episode.columns[1]), "Podcast");
+    }
+
+    #[test]
+    fn a_long_list_continues_before_the_sections_below_it() {
+        let option = |label: &str, key: &str, selected: bool| {
+            json!({ "title": label, "selected": selected,
+                "navigationEndpoint": { "executeEntityCommand": { "commandEntityKey": key } } })
+        };
+        let list = json!({ "contents": [{ "musicPlaylistShelfRenderer": {
+                "header": { "musicSideAlignedItemRenderer": { "startItems": [{ "sortFilterSubMenuRenderer": {
+                    "subMenuItems": [option("Manuel", "k1", true), option("Başlık", "k2", false), option("?", "k3", false)] } }] } },
+                "contents": [
+                    { "musicResponsiveListItemRenderer": { "playlistItemData": { "videoId": "v1" }, "flexColumns": [
+                        { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Şarkı" }] } } }] } },
+                    { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "ROWS" } } } }] } }],
+            "continuations": [{ "nextContinuationData": { "continuation": "BELOW" } }] });
+        let reloads = json!({ "k1": "MANUAL", "k2": "TITLE" });
+        let opened = page(&json!({ "reloads": reloads, "contents": { "twoColumnBrowseResultsRenderer": {
+            "secondaryContents": { "sectionListRenderer": list } } } }));
+        let sorted = page(&json!({ "reloads": reloads, "continuationContents": { "sectionListContinuation": list } }));
+        for page in [opened, sorted] {
+            assert_eq!((page.continuation.as_deref(), page.after.as_deref()), (Some("ROWS"), Some("BELOW")));
+            // Belirteci gelmeyen seçenek gösterilmez.
+            let sorts: Vec<_> = page.shelves[0].sorts.iter().map(|s| (&*s.label, s.selected, &*s.token)).collect();
+            assert_eq!(sorts, [("Manuel", true, "MANUAL"), ("Başlık", false, "TITLE")]);
+        }
     }
 
     #[test]

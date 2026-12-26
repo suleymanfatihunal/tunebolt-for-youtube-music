@@ -460,6 +460,18 @@
   }
   window.addEventListener("click", onClipClick, true);
 
+  // "Sırala" seçeneklerinin ne isteyeceği içerikte değil, sitenin ayrı güncelleme listesinde gelir.
+  function reloadTokens(updates) {
+    const mutations = updates?.entityBatchUpdate?.mutations ?? [];
+    return Object.fromEntries(
+      mutations.flatMap(({ entityKey, payload }) => {
+        const reload = payload?.commandEntity?.command?.browseSectionListReloadEndpoint?.continuation;
+        const token = reload?.reloadContinuationData?.continuation;
+        return token ? [[entityKey, token]] : [];
+      }),
+    );
+  }
+
   Object.defineProperty(window, "__ytmBridge", {
     value: Object.freeze({
       run(command) {
@@ -492,7 +504,7 @@
           const allowed = READ_ENDPOINTS.has(endpoint) || (WRITE_ENDPOINTS.has(endpoint) && isLoggedIn());
           if (!allowed) throw new Error("izin verilmeyen uç nokta");
           const { responseContext, frameworkUpdates, ...content } = await app().networkManager.fetch(endpoint, body);
-          respond({ body: content });
+          respond({ body: { ...content, reloads: reloadTokens(frameworkUpdates) } });
         } catch (error) {
           respond({ error: String(error?.message ?? error?.status ?? "bilinmeyen hata") });
         }

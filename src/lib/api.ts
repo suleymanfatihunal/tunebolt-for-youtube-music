@@ -133,7 +133,15 @@ export interface Shelf {
   /** `more` düğmesinin yazısı. */
   moreLabel: string | null;
   playAll: PlayTarget | null;
+  sorts: SortOption[];
   items: Item[];
+}
+
+/** "Sırala" menüsündeki bir seçenek; `token` listeyi bu sırayla ister. */
+export interface SortOption {
+  label: string;
+  selected: boolean;
+  token: string;
 }
 
 export interface PageHeader {
@@ -184,6 +192,10 @@ export interface Page {
   chips: Chip[];
   shelves: Shelf[];
   continuation: string | null;
+  /** `continuation` bitince istenecek bölümler. */
+  after: string | null;
+  /** Başka bir sırayla bakılan listenin kendi sırası; yalnızca arayüz yazar. */
+  ownOrder?: string | null;
 }
 
 export interface TrackTabs {

@@ -67,5 +67,7 @@ export function append(page: Page, next: Page): Page {
   const shelves = extendsList
     ? [...page.shelves.slice(0, -1), { ...last, items: [...last.items, ...first.items] }, ...rest]
     : [...page.shelves, ...next.shelves];
-  return { ...page, shelves, continuation: next.continuation === page.continuation ? null : next.continuation };
+  const continuation = next.continuation === page.continuation ? null : next.continuation;
+  // Listenin satırları bitince altındaki bölümler istenir.
+  return continuation ? { ...page, shelves, continuation } : { ...page, shelves, continuation: page.after, after: next.after };
 }

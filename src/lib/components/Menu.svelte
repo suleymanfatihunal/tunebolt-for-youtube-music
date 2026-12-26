@@ -8,13 +8,14 @@
   let width = $state(0);
   let height = $state(0);
   const menu = $derived(ui.menu);
+  const options = $derived(!menu?.entries.some((entry) => entry.icon));
   const left = $derived(Math.max(MARGIN, Math.min(menu?.x ?? 0, window.innerWidth - width - MARGIN)));
   const top = $derived(Math.max(MARGIN, Math.min(menu?.y ?? 0, window.innerHeight - height - MARGIN)));
 
   $effect(() => {
     if (!element || !menu) return;
     const opener = document.activeElement as HTMLElement | null;
-    element.querySelector("button")?.focus({ preventScroll: true });
+    (element.querySelector<HTMLElement>("[aria-checked=true]") ?? element.querySelector("button"))?.focus({ preventScroll: true });
     return () => opener?.focus({ preventScroll: true });
   });
 
@@ -36,7 +37,7 @@
 {#if menu}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="shade" onclick={close} onwheel={close} oncontextmenu={(event) => { event.preventDefault(); close(); }}></div>
-  <div class="menu" role="menu" tabindex="-1" bind:this={element} bind:offsetWidth={width} bind:offsetHeight={height}
+  <div class={["menu", { options }]} role="menu" tabindex="-1" bind:this={element} bind:offsetWidth={width} bind:offsetHeight={height}
     style:left={`${left}px`} style:top={`${top}px`} onkeydown={onKey}>
     {#if menu.header}
       <div class="header">
@@ -45,7 +46,8 @@
       </div>
     {/if}
     {#each menu.entries as entry (entry.label)}
-      <button role="menuitem" onclick={() => { close(); entry.run(); }}><Icon path={entry.icon} />{entry.label}</button>
+      <button role={options ? "menuitemradio" : "menuitem"} aria-checked={options ? !!entry.selected : undefined}
+        onclick={() => { close(); entry.run(); }}>{#if entry.icon}<Icon path={entry.icon} />{/if}{entry.label}</button>
     {/each}
   </div>
 {/if}
@@ -61,4 +63,7 @@
   .header span { color: var(--text-2); font-size: 14px; }
   button { display: flex; align-items: center; gap: 16px; width: 100%; height: 40px; padding: 0 24px 0 16px; white-space: nowrap; }
   button:hover, button:focus-visible { background: var(--hover); outline: 0; }
+  .options { min-width: 0; border: 0; border-radius: 12px; }
+  .options button { height: 48px; padding: 0 16px; }
+  .options button[aria-checked="true"] { background: var(--hover-strong); }
 </style>

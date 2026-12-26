@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 // Bu türler `src-tauri/src/model` ile aynı olmalı.
@@ -244,6 +244,12 @@ export const getPlaylistOptions = (videoId: string) => invoke<PlaylistOption[]>(
 export const createPlaylist = (details: PlaylistDetails, videoId: string | null) =>
   invoke<string>("create_playlist", { ...details, videoId });
 export const deletePlaylist = (playlistId: string) => invoke<void>("delete_playlist", { playlistId });
+export const checkUpdate = () => invoke<{ version: string; notes: string | null } | null>("check_update");
+export function installUpdate(onProgress: (percent: number) => void): Promise<void> {
+  const progress = new Channel<number>();
+  progress.onmessage = onProgress;
+  return invoke("install_update", { progress });
+}
 export const editPlaylist = (playlistId: string, edit: PlaylistEdit) => invoke<void>("edit_playlist", { playlistId, edit });
 
 export const onPlayerError = (handler: (message: string) => void): Promise<UnlistenFn> =>

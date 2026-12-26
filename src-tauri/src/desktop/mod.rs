@@ -4,6 +4,7 @@ pub mod autostart;
 pub mod notify;
 pub mod shortcuts;
 pub mod tray;
+pub mod update;
 pub mod window;
 
 #[cfg(windows)]

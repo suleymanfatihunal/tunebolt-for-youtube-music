@@ -16,6 +16,8 @@ fn main() {
         "get_shortcuts",
         "save_settings",
         "set_mini",
+        "check_update",
+        "install_update",
         "get_snapshot",
         "get_health",
         "get_page",

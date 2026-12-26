@@ -3,9 +3,11 @@
 use std::time::Duration;
 
 use serde_json::Value;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
 use crate::desktop::shortcuts::{self, ShortcutInfo};
+use crate::desktop::update::{self, UpdateInfo};
 use crate::desktop::{MediaControls, notify, tray, window};
 use crate::engine::{self, EngineState};
 use crate::error::Result;
@@ -260,6 +262,16 @@ pub async fn create_playlist(
 #[tauri::command]
 pub async fn delete_playlist(app: AppHandle, playlist_id: String) -> Result<()> {
     ytm::delete_playlist(&app, &playlist_id).await
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>> {
+    update::check(&app).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle, progress: Channel<u64>) -> Result<()> {
+    update::install(&app, &progress).await
 }
 
 #[tauri::command]

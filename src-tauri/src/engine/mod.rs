@@ -79,6 +79,11 @@ impl EngineState {
         self.lock().queue.clone()
     }
 
+    /// Motor şu an arayüzün ayırdığı alanda görünüyor mu?
+    pub fn is_shown(&self) -> bool {
+        self.lock().area.is_some()
+    }
+
     /// Oturum durumu son hazır rapordan beri değiştiyse (veya ilk kez öğrenildiyse) `true`.
     pub fn account_changed(&self) -> bool {
         let mut inner = self.lock();

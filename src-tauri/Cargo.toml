@@ -32,6 +32,7 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["n
 sys-locale = "0.3.2"
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
 windows = { version = "0.62", features = ["Foundation", "Media", "Storage_Streams", "Win32_Foundation", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }
 
 [lints.rust]

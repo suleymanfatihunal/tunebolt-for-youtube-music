@@ -3,11 +3,13 @@
 //! - `YTM_TEST_CONTENT`: içerik isteklerini dener.
 //! - `YTM_TEST_VIDEO=<kimlik>`: şarkıyı sessizce açar, sonunda duraklatıp ses düzeyini geri verir.
 //! - `YTM_TEST_PLAY_SECONDS=<saniye>`: ölçüm için, duraklatmadan önce bu kadar çalar.
+//! - `YTM_TEST_MEMORY=<şarkı sayısı>`: şarkı geçişlerinin ve sayfa isteklerinin süresini yazar;
+//!   `YTM_TEST_MEMORY_OFF` ile bellek düzeyi hiç düşürülmez, böylece iki durum karşılaştırılır.
 //! - `YTM_TEST_DESKTOP`: ayarları, temayı ve mini pencereyi dener, sonra eski haline döndürür.
 //! - `YTM_TEST_CONTROLS`: ardından oynatıcı komutlarını, parça geçişini ve arayüzü dener.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
@@ -106,6 +108,9 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
     if opened && std::env::var_os("YTM_TEST_CONTROLS").is_some() {
         controls(app).await?;
     }
+    if let Some(tracks) = std::env::var("YTM_TEST_MEMORY").ok().and_then(|value| value.parse().ok()) {
+        memory(app, tracks).await?;
+    }
     if let Some(seconds) = std::env::var("YTM_TEST_PLAY_SECONDS").ok().and_then(|value| value.parse().ok()) {
         tracing::info!(seconds, "ölçüm için çalmaya devam ediliyor");
         tokio::time::sleep(Duration::from_secs(seconds)).await;
@@ -115,6 +120,25 @@ async fn play(app: &AppHandle, video_id: &str) -> Result<()> {
     super::send(app, &PlayerCommand::SetVolume { volume })?;
     log(app, "ses düzeyi", wait(app, 5, |s, _| s.volume == volume).await);
     tracing::info!("denemeler bitti");
+    Ok(())
+}
+
+/// Bellek düzeyi düştükten sonra kullanıcının bekleyeceği süreler.
+async fn memory(app: &AppHandle, tracks: u32) -> Result<()> {
+    for track in 0..tracks {
+        // Düzey, şarkı oturunca düşer.
+        tokio::time::sleep(Duration::from_secs(12)).await;
+        let started = Instant::now();
+        crate::ytm::page(app, "FEmusic_home", None).await?;
+        let page_ms = started.elapsed().as_millis();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let previous = app.state::<EngineState>().snapshot().video_id;
+        super::send(app, &PlayerCommand::Next)?;
+        let started = Instant::now();
+        let next = wait(app, 15, |s, _| s.video_id != previous && s.playing && s.position > 0.0).await;
+        log(app, "sonraki", next);
+        tracing::info!(track, page_ms, next_ms = started.elapsed().as_millis(), "bellek denemesi");
+    }
     Ok(())
 }
 

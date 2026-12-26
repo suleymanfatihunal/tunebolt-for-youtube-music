@@ -92,9 +92,14 @@ jobs:
           name: release
           path: release
       - run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          # Derleme sürerken yayınlanmışsa kullanıcıların indirdiği dosyalar değişmesin.
+          if [ "$draft" = false ]; then
+            echo "::error::$TAG bu sırada yayınlanmış; yeni sürüm için Cargo.toml'daki sürümü artır."
+            exit 1
+          elif [ "$draft" = true ]; then
             gh release upload "$TAG" --clobber release/*.exe release/latest.json
-            gh release edit "$TAG" --draft --title "TuneBolt $TAG" --target "$GITHUB_SHA" --notes-file release/notes.md
+            gh release edit "$TAG" --title "TuneBolt $TAG" --target "$GITHUB_SHA" --notes-file release/notes.md
             # Önceki derlemeden başka adla kalan dosyalar yayına girmesin.
             gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
               [ -e "release/$name" ] || gh release delete-asset "$TAG" "$name" --yes

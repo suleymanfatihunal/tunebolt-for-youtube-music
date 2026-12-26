@@ -94,7 +94,7 @@ No. Ads play as they do on the website, and there are no downloads or offline pl
 <details>
 <summary><b>Is my Google account safe?</b></summary>
 
-You sign in on Google's own page, so the app never sees your password. Your session stays in the WebView2 profile on your computer. The app only talks to YouTube, Google and, when you check for updates, GitHub.
+You sign in on Google's own page, so the app never sees your password. Your session stays in the WebView2 profile on your computer. The app talks to YouTube and Google, to LRCLIB for lyrics that follow the song (you can turn this off), and to GitHub when you check for updates.
 </details>
 
 <details>

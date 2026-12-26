@@ -25,7 +25,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg1QjYzQzgxRENDNjNERkIKUldUN1BjYmNnVHkyaFNFZVA2Q1JKWVdFVUVmT09lNTMwZGFjcG9FWmt1V3RmSHBmV1I2ajBJVGcK",
       "endpoints": ["https://github.com/suleymanfatihunal/ytm-desktop/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }

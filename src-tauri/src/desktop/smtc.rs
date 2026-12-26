@@ -119,7 +119,8 @@ impl MediaControls {
         let music = updater.MusicProperties()?;
         music.SetTitle(&HSTRING::from(snapshot.title.as_deref().unwrap_or_default()))?;
         music.SetArtist(&HSTRING::from(snapshot.artist.as_deref().unwrap_or_default()))?;
-        if let Some(artwork) = &snapshot.artwork {
+        // Kapağı Windows'un kendisi indirir; `file:` gibi adresler bilgisayardaki ya da ağdaki dosyalara gitmesin.
+        if let Some(artwork) = snapshot.artwork.as_ref().filter(|artwork| artwork.starts_with("https://")) {
             let uri = Uri::CreateUri(&HSTRING::from(artwork))?;
             updater.SetThumbnail(&RandomAccessStreamReference::CreateFromUri(&uri)?)?;
         }

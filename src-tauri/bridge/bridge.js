@@ -263,13 +263,18 @@
   }
 
   // Site ilk sayfasını kurarken açılan şarkı çalıyor ama kuyruğu boş kalıyor; önce sayfanın oturması beklenir.
-  const SETTLE_CHECK_MS = 100;
+  const SETTLE_CHECK_MS = 50;
   const SETTLE_LIMIT_MS = 8000;
   const startedAt = performance.now();
   let deferredOpen;
-  const isSettled = () =>
-    performance.now() - startedAt > SETTLE_LIMIT_MS ||
-    (!!document.querySelector("ytmusic-section-list-renderer #contents > *") && !!siteState());
+  // Site açılışta son oturumun kuyruğunu da getirir. O gelmeden açılan şarkının kuyruğuna eski kuyruk da eklenir.
+  const isRestoringQueue = ({ watchNextType, items }) =>
+    watchNextType === "WATCH_NEXT_TYPE_GET_QUEUE" && !items.length;
+  const isSettled = () => {
+    if (performance.now() - startedAt > SETTLE_LIMIT_MS) return true;
+    const queue = siteState()?.queue;
+    return !!queue && !isRestoringQueue(queue) && !!document.querySelector("ytmusic-section-list-renderer #contents > *");
+  };
 
   function open(target) {
     clearTimeout(deferredOpen);

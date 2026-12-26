@@ -90,7 +90,7 @@
       <h3>Güncelleme</h3>
       <div class="row">
         <span>
-          <b>YTM Desktop {version}</b>
+          <b>TuneBolt {version}</b>
           <span role="status">
             {#if updater.error}{updater.error}
             {:else if updater.step === "checking"}Denetleniyor…

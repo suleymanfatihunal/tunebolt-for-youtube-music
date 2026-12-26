@@ -73,7 +73,7 @@ jobs:
             gh release upload "$TAG" --clobber release/*.exe release/latest.json
             gh release edit "$TAG" --draft --target "$GITHUB_SHA" --notes-file release/notes.md
           else
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "YTM Desktop $TAG" --notes-file release/notes.md release/*.exe release/latest.json
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "TuneBolt $TAG" --notes-file release/notes.md release/*.exe release/latest.json
           fi
         env:
           GH_TOKEN: ${{ github.token }}

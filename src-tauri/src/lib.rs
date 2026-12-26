@@ -98,7 +98,7 @@ fn setup(app: &mut App) -> Result<()> {
     app.manage(storage);
 
     let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("YTM Desktop")
+        .title("TuneBolt for YouTube Music")
         .inner_size(1280.0, 800.0)
         .min_inner_size(window::MIN_SIZE.width, window::MIN_SIZE.height)
         .additional_browser_args(engine::BROWSER_ARGS)

@@ -24,12 +24,12 @@ pub fn startup_error(error: &crate::error::AppError) {
     }
     let text = HSTRING::from(format!(
         "Uygulama açılamadı.\n\n{error}\n\nBilgisayarı yeniden başlatıp bir daha dene. Sorun sürerse kayıtlar \
-         %LOCALAPPDATA%\\io.github.suleymanfatihunal.ytmdesktop\\logs klasöründe."
+         %LOCALAPPDATA%\\io.github.suleymanfatihunal.tunebolt\\logs klasöründe."
     ));
     // SAFETY: Metinler çağrı boyunca yaşar; sahibi olmayan ileti penceresi açılır.
     #[allow(unsafe_code)]
     unsafe {
-        MessageBoxW(None, &text, &HSTRING::from("YTM Desktop"), MB_ICONERROR);
+        MessageBoxW(None, &text, &HSTRING::from("TuneBolt"), MB_ICONERROR);
     }
 }
 #[cfg(not(windows))]

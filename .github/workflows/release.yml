@@ -71,7 +71,7 @@ jobs:
       - run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" --clobber release/*.exe release/latest.json
-            gh release edit "$TAG" --draft --target "$GITHUB_SHA" --notes-file release/notes.md
+            gh release edit "$TAG" --draft --title "TuneBolt $TAG" --target "$GITHUB_SHA" --notes-file release/notes.md
           else
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "TuneBolt $TAG" --notes-file release/notes.md release/*.exe release/latest.json
           fi

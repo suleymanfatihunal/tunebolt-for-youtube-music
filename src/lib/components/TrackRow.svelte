@@ -60,7 +60,8 @@
   .index { color: var(--text-3); font-size: 16px; font-weight: 500; }
   .rank { flex: none; width: 40px; color: var(--text); text-align: center; }
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; opacity: 0; }
-  .album .overlay { background: var(--bg); }
+  /* Kapağı olmayan satırda simge, sıra numarasının yerine geçer. */
+  .index + .overlay { background: var(--bg); color: var(--text); }
   .row:hover .overlay, .current .overlay, .lead:focus-visible .overlay { opacity: 1; }
   .text { display: grid; flex: 1; gap: 3px; min-width: 0; justify-items: start; }
   .title { max-width: 100%; font-weight: 500; text-align: left; }

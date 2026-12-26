@@ -61,13 +61,6 @@ impl EngineLevel {
     }
 }
 
-/// Komuttan önce çağrılır: sayfa normal düzeye döner ve yeniden oturması beklenir.
-pub fn wake(app: &AppHandle) {
-    let levels = app.state::<MemoryLevels>();
-    levels.0.lock().unwrap_or_else(PoisonError::into_inner).engine.scene = None;
-    update(app);
-}
-
 /// Motorun her raporunda ve pencere öne gelince çağrılır.
 pub fn update(app: &AppHandle) {
     if crate::is_test() && std::env::var_os("YTM_TEST_MEMORY_OFF").is_some() {
@@ -84,18 +77,14 @@ pub fn update(app: &AppHandle) {
         (levels.engine.next(Instant::now(), scene), ui)
     };
     for (label, low) in [(ENGINE_LABEL, engine), ("main", ui)] {
+        // Motor hep çizer: gizli sayfada site kuyruk satırlarını oluşturmuyor.
+        let visible = label == ENGINE_LABEL || low != Some(true);
         if let (Some(low), Some(webview)) = (low, app.get_webview(label))
-            && let Err(error) = set_level(&webview, low, draws(label, low))
+            && let Err(error) = set_level(&webview, low, visible)
         {
             tracing::warn!(%error, label, "bellek düzeyi değiştirilemedi");
         }
     }
-}
-
-/// Motor hep çizer: gizli sayfada site kuyruk satırlarını oluşturmuyor.
-fn draws(label: &str, low: bool) -> bool {
-    let engine_draws = !(crate::is_test() && std::env::var_os("YTM_TEST_ENGINE_HIDDEN").is_some());
-    !low || (label == ENGINE_LABEL && engine_draws)
 }
 
 #[cfg(windows)]

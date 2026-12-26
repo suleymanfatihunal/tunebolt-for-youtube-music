@@ -1,4 +1,4 @@
-//! Görünmeyen web görünümlerini düşük bellek düzeyine alır, pencere görünmüyorken arayüzün çizimini durdurur.
+//! Görünmeyen web görünümlerini düşük bellek düzeyine alır, pencere tepsideyken arayüzün çizimini durdurur.
 //!
 //! Düşük düzeyde sayfa çalışmaya devam eder; Windows, kullanılmayan belleğini geri alabilir.
 //! Gizlenen sayfanın betikleri de çalışır, yalnızca canlandırmaları ve çizimi durur.
@@ -24,7 +24,14 @@ pub struct MemoryLevels(Mutex<Levels>);
 #[derive(Default)]
 struct Levels {
     engine: EngineLevel,
-    ui_low: bool,
+    ui: UiLevel,
+}
+
+/// Simge durumunda çizimi Windows zaten durdurur; orada gizlenirse geri açılınca siyah görünebilir.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct UiLevel {
+    low: bool,
+    hidden: bool,
 }
 
 /// Değişince sayfanın işi artar.
@@ -63,12 +70,12 @@ impl EngineLevel {
 
 /// Pencere gösterilmeden hemen önce çağrılır; yoksa arayüz çizilene kadar pencere siyah görünür.
 pub fn before_show(app: &AppHandle) {
-    let was_low = {
+    let before = {
         let levels = app.state::<MemoryLevels>();
         let mut levels = levels.0.lock().unwrap_or_else(PoisonError::into_inner);
-        std::mem::take(&mut levels.ui_low)
+        std::mem::take(&mut levels.ui)
     };
-    if was_low
+    if before != UiLevel::default()
         && let Some(webview) = app.get_webview("main")
         && let Err(error) = set_level(&webview, false, true)
     {
@@ -84,16 +91,16 @@ pub fn update(app: &AppHandle) {
     let state = app.state::<EngineState>();
     let snapshot = state.snapshot();
     let scene = Scene { ready: snapshot.ready, shown: state.is_shown(), video_id: snapshot.video_id };
-    let hidden = window::is_out_of_sight(app);
+    let now_ui = UiLevel { low: window::is_out_of_sight(app), hidden: window::is_hidden(app) };
     let (engine, ui) = {
         let levels = app.state::<MemoryLevels>();
         let mut levels = levels.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let ui = (std::mem::replace(&mut levels.ui_low, hidden) != hidden).then_some(hidden);
+        let ui = (std::mem::replace(&mut levels.ui, now_ui) != now_ui).then_some(now_ui.low);
         (levels.engine.next(Instant::now(), scene), ui)
     };
     for (label, low) in [(ENGINE_LABEL, engine), ("main", ui)] {
         // Motor hep çizer: gizli sayfada site kuyruk satırlarını oluşturmuyor.
-        let visible = label == ENGINE_LABEL || low != Some(true);
+        let visible = label == ENGINE_LABEL || !now_ui.hidden;
         if let (Some(low), Some(webview)) = (low, app.get_webview(label))
             && let Err(error) = set_level(&webview, low, visible)
         {

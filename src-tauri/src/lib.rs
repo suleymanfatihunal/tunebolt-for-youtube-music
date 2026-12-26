@@ -150,8 +150,7 @@ fn setup(app: &mut App) -> Result<()> {
                 Err(error) => tracing::error!(%error, "pencere tepsiye alınamadı"),
             }
         }
-        // Küçültme ve geri açma da boyut olayı gönderir.
-        WindowEvent::Focused(true) | WindowEvent::Resized(_) => memory::update(&handle),
+        WindowEvent::Focused(true) => memory::update(&handle),
         WindowEvent::Destroyed => handle.exit(0),
         _ => {}
     });

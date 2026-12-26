@@ -41,7 +41,12 @@ pub fn show(app: &AppHandle) -> Result<()> {
 
 /// Tepsideyken veya simge durumundayken kullanıcı pencereyi görmez.
 pub fn is_out_of_sight(app: &AppHandle) -> bool {
-    main(app).is_ok_and(|window| !window.is_visible().unwrap_or(true) || window.is_minimized().unwrap_or(false))
+    is_hidden(app) || main(app).is_ok_and(|window| window.is_minimized().unwrap_or(false))
+}
+
+/// Pencere tepside.
+pub fn is_hidden(app: &AppHandle) -> bool {
+    main(app).is_ok_and(|window| !window.is_visible().unwrap_or(true))
 }
 
 pub fn background(theme: Theme) -> Color {

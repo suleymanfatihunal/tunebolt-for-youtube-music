@@ -5,6 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use tauri::window::Color;
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Size, Window};
 
+use super::memory;
 use crate::error::{AppError, Result};
 use crate::settings::{self, Theme};
 
@@ -31,6 +32,7 @@ fn main(app: &AppHandle) -> Result<Window> {
 
 pub fn show(app: &AppHandle) -> Result<()> {
     let window = main(app)?;
+    memory::before_show(app);
     window.show()?;
     window.unminimize()?;
     window.set_focus()?;

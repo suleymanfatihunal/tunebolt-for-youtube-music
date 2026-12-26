@@ -1,8 +1,10 @@
 //! Sistem tepsisi simgesi ve menüsü.
 
-use tauri::AppHandle;
+use std::sync::{Mutex, PoisonError};
+
 use tauri::menu::{MenuBuilder, MenuEvent};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager};
 
 use super::window;
 use crate::engine;
@@ -37,7 +39,11 @@ pub fn create(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-/// Simgenin ipucunda çalan şarkı görünür.
+/// Simgede görünen ipucu.
+#[derive(Default)]
+pub struct Tooltip(Mutex<String>);
+
+/// Simgenin ipucunda çalan şarkı görünür. Konum her saniye bildirilir; ipucu yalnızca şarkı değişince yenilenir.
 pub fn update(app: &AppHandle, snapshot: &PlayerSnapshot) {
     let Some(tray) = app.tray_by_id(ID) else { return };
     let text = match (&snapshot.title, &snapshot.artist) {
@@ -46,6 +52,13 @@ pub fn update(app: &AppHandle, snapshot: &PlayerSnapshot) {
         _ => "TuneBolt".into(),
     };
     let text: String = text.chars().take(TOOLTIP_LIMIT).collect();
+    let state = app.state::<Tooltip>();
+    let mut shown = state.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if *shown == text {
+        return;
+    }
+    shown.clone_from(&text);
+    drop(shown);
     if let Err(error) = tray.set_tooltip(Some(text)) {
         tracing::warn!(%error, "tepsi ipucu güncellenemedi");
     }

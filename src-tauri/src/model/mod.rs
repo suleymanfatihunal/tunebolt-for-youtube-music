@@ -34,7 +34,7 @@ pub struct PlayerSnapshot {
     #[serde(default)]
     pub video_mode: bool,
     /// Google'ın oturum sayfası açık; bunu köprü değil çekirdek belirler.
-    #[serde(default)]
+    #[serde(skip_deserializing)]
     pub signing_in: bool,
 }
 
@@ -185,6 +185,13 @@ mod tests {
             ..Default::default()
         };
         PlayerCommand::Open { target }
+    }
+
+    #[test]
+    fn the_site_cannot_claim_to_be_the_sign_in_page() {
+        let mut json = serde_json::to_value(PlayerSnapshot::default()).unwrap_or_default();
+        json["signingIn"] = true.into();
+        assert_eq!(serde_json::from_value::<PlayerSnapshot>(json).ok(), Some(PlayerSnapshot::default()));
     }
 
     #[test]

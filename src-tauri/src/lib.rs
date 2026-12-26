@@ -10,7 +10,8 @@ mod settings;
 mod storage;
 mod ytm;
 
-use tauri::{App, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::webview::NewWindowResponse;
+use tauri::{App, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
 use desktop::{MediaControls, autostart, memory, notify, shortcuts, tray, update, window};
@@ -93,6 +94,13 @@ fn is_test() -> bool {
     cfg!(debug_assertions) && std::env::var_os("YTM_TEST_HIDDEN").is_some()
 }
 
+/// Arayüzün yerine başka bir sayfa açılamaz; örneğin pencereye bırakılan bir bağlantı ya da dosya.
+fn is_own_page(url: &Url, dev_url: Option<&Url>) -> bool {
+    // Tauri yalnızca bu adresi kendisi yanıtlar; `https` ya da başka bir kapı bilgisayardaki bir sunucuya gider.
+    let is_bundled = url.scheme() == "http" && url.host_str() == Some("tauri.localhost") && url.port().is_none();
+    is_bundled || dev_url.is_some_and(|dev_url| dev_url.origin() == url.origin())
+}
+
 fn setup(app: &mut App) -> Result<()> {
     app.manage(logging::init(&app.path().app_log_dir()?)?);
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "uygulama başladı");
@@ -101,6 +109,7 @@ fn setup(app: &mut App) -> Result<()> {
     let settings = settings::load(&storage);
     app.manage(storage);
 
+    let dev_url = app.config().build.dev_url.clone().filter(|_| tauri::is_dev());
     let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("TuneBolt for YouTube Music")
         .inner_size(1280.0, 800.0)
@@ -111,6 +120,8 @@ fn setup(app: &mut App) -> Result<()> {
         .always_on_top(settings.always_on_top)
         // Listeler sayfanın kendi sürükle bırak olaylarıyla sıralanır.
         .disable_drag_drop_handler()
+        .on_navigation(move |url| is_own_page(url, dev_url.as_ref()))
+        .on_new_window(|_, _| NewWindowResponse::Deny)
         // Arka plan denemeleri kullanıcıyı bölmesin.
         .visible(!is_test() && !autostart::started_hidden())
         .build()?;
@@ -143,4 +154,23 @@ fn setup(app: &mut App) -> Result<()> {
         _ => {}
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_interface_stays_on_its_own_page() {
+        let dev_url = "http://localhost:1420".parse().ok();
+        let own = |url: &str, dev_url| url.parse().is_ok_and(|url| is_own_page(&url, dev_url));
+        assert!(own("http://tauri.localhost/#/browse/FEmusic_home", None));
+        assert!(own("http://localhost:1420/", dev_url.as_ref()));
+        assert!(!own("http://localhost:1420/", None));
+        assert!(!own("https://example.com/", dev_url.as_ref()));
+        assert!(!own("https://tauri.localhost/", None));
+        assert!(!own("http://tauri.localhost:8080/", None));
+        assert!(!own("http://tauri.localhost.example.com/", None));
+        assert!(!own("file:///C:/Windows/win.ini", None));
+    }
 }

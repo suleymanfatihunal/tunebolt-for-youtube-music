@@ -83,4 +83,4 @@ Her sürümde:
 
 1. `src-tauri/Cargo.toml` içindeki sürüm artırılır (tek yer burasıdır) ve `CHANGELOG.md` dosyasına o sürümün notları yazılır.
 2. `main` dalına gönderilince GitHub kurulum dosyasını derler, imzalar ve taslak yayın açar.
-3. Taslak GitHub'daki Releases sayfasında denetlenip "Publish release" ile yayınlanır. Kullanıcılar güncellemeyi ancak bundan sonra görür.
+3. Taslak GitHub'daki Releases sayfasında denetlenip "Publish release" ile yayınlanır. Yayınlanmadan önce değişen bir şey olursa taslak, Actions sayfasındaki "Sürüm" çalışması elle başlatılarak yenilenir. Kullanıcılar güncellemeyi ancak bundan sonra görür.

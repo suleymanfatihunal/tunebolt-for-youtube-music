@@ -5,6 +5,7 @@ The notes of each version appear in the app's Settings and in the GitHub release
 ## 0.1.2
 
 - After you quit the app, it opens on Home, which appears right away, instead of the page you left
+- Long playlists use less processor time while a song plays, and memory no longer grows as you browse
 
 ## 0.1.1
 

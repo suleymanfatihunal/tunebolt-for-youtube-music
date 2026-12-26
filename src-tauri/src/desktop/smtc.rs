@@ -6,8 +6,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, WebviewWindow};
 use windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
 use windows::Media::{
-    MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls, SystemMediaTransportControlsButton,
-    SystemMediaTransportControlsButtonPressedEventArgs, SystemMediaTransportControlsTimelineProperties,
+    MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs, SystemMediaTransportControls,
+    SystemMediaTransportControlsButton, SystemMediaTransportControlsButtonPressedEventArgs,
+    SystemMediaTransportControlsTimelineProperties,
 };
 use windows::Storage::Streams::RandomAccessStreamReference;
 use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
@@ -19,6 +20,10 @@ use crate::model::{PlayerCommand, PlayerSnapshot};
 
 /// Windows zaman çizelgesini kendisi ilerletir; bu sıklıkta düzeltmek yeterli.
 const TIMELINE_INTERVAL: Duration = Duration::from_secs(5);
+/// Süre beklenenden bu kadar saniye saparsa şarkı sarılmıştır; çizelge hemen düzeltilir.
+const SEEK_THRESHOLD: f64 = 1.5;
+/// `TimeSpan` birimi 100 nanosaniyedir.
+const TICKS_PER_SECOND: f64 = 10_000_000.0;
 
 pub struct MediaControls {
     controls: SystemMediaTransportControls,
@@ -39,6 +44,17 @@ impl MediaControls {
         // İlk şarkıya kadar boş bir oturum gösterilmez.
         controls.SetIsEnabled(false)?;
 
+        // Dinleyici olmadan Windows, şarkıyı sarma isteklerini uygulamaya hiç iletmez.
+        let seeker = app.clone();
+        controls.PlaybackPositionChangeRequested(&TypedEventHandler::new(
+            move |_, args: windows::core::Ref<'_, PlaybackPositionChangeRequestedEventArgs>| {
+                if let Some(args) = args.as_ref() {
+                    let seconds = args.RequestedPlaybackPosition()?.Duration as f64 / TICKS_PER_SECOND;
+                    apply(&seeker, &PlayerCommand::Seek { seconds });
+                }
+                Ok(())
+            },
+        ))?;
         let app = app.clone();
         controls.ButtonPressed(&TypedEventHandler::new(
             move |_, args: windows::core::Ref<'_, SystemMediaTransportControlsButtonPressedEventArgs>| {
@@ -51,10 +67,7 @@ impl MediaControls {
                         _ => None,
                     };
                     if let Some(command) = command {
-                        tracing::info!(?command, "medya tuşu");
-                        if let Err(error) = engine::send(&app, &command) {
-                            tracing::warn!(%error, "medya tuşu uygulanamadı");
-                        }
+                        apply(&app, &command);
                     }
                 }
                 Ok(())
@@ -74,9 +87,10 @@ impl MediaControls {
             (&p.title, &p.artist, &p.artwork) != (&snapshot.title, &snapshot.artist, &snapshot.artwork)
         });
         let status_changed = previous.is_none_or(|p| p.playing != snapshot.playing);
-        let timeline_due = last
-            .as_ref()
-            .is_none_or(|(p, at)| at.elapsed() >= TIMELINE_INTERVAL || (snapshot.position - p.position).abs() > 10.0);
+        let timeline_due = last.as_ref().is_none_or(|(p, at)| {
+            let expected = p.position + if p.playing { at.elapsed().as_secs_f64() } else { 0.0 };
+            at.elapsed() >= TIMELINE_INTERVAL || (snapshot.position - expected).abs() > SEEK_THRESHOLD
+        });
         if !(track_changed || status_changed || timeline_due) {
             return;
         }
@@ -113,8 +127,7 @@ impl MediaControls {
     }
 
     fn set_timeline(&self, snapshot: &PlayerSnapshot) -> windows::core::Result<()> {
-        // TimeSpan birimi 100 nanosaniyedir.
-        let span = |seconds: f64| TimeSpan { Duration: (seconds.max(0.0) * 10_000_000.0) as i64 };
+        let span = |seconds: f64| TimeSpan { Duration: (seconds.max(0.0) * TICKS_PER_SECOND) as i64 };
         let timeline = SystemMediaTransportControlsTimelineProperties::new()?;
         timeline.SetStartTime(span(0.0))?;
         timeline.SetMinSeekTime(span(0.0))?;
@@ -122,5 +135,12 @@ impl MediaControls {
         timeline.SetMaxSeekTime(span(snapshot.duration))?;
         timeline.SetPosition(span(snapshot.position.min(snapshot.duration)))?;
         self.controls.UpdateTimelineProperties(&timeline)
+    }
+}
+
+fn apply(app: &AppHandle, command: &PlayerCommand) {
+    tracing::info!(?command, "medya denetimi");
+    if let Err(error) = engine::send(app, command) {
+        tracing::warn!(%error, "medya denetimi uygulanamadı");
     }
 }

@@ -9,6 +9,7 @@
   import Icon from "./Icon.svelte";
   import LikeButtons from "./LikeButtons.svelte";
   import Runs from "./Runs.svelte";
+  import { t } from "../i18n";
 
   /** `compact`: ana sayfa ve arama (iki satır). `table`: sanatçı, albüm, liste (sütunlar). */
   let { item, variant, actions = null, onAdd = null }:
@@ -23,7 +24,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div oncontextmenu={(event) => ui.openMenu(event, itemMenu(item, actions))} class={["row", variant, { current, artist: item.kind === "artist" }]}>
-  <button class="lead" aria-label={item.videoId ? `${item.title} çal` : item.title} onclick={activate}>
+  <button class="lead" aria-label={item.videoId ? t("Play {0}", item.title) : item.title} onclick={activate}>
     {#if item.thumbnail}<img src={sized(item.thumbnail, 120)} alt="" loading="lazy" decoding="async" />
     {:else}<span class="index">{item.index ?? ""}</span>{/if}
     <span class="overlay"><Icon path={current && player.snapshot.playing ? mdiVolumeHigh : mdiPlay} /></span>
@@ -33,7 +34,7 @@
     <button class="title ellipsis" onclick={activate}>{item.title}</button>
     {#if variant !== "table"}
       <p class="ellipsis">
-        {#if item.explicit}<span class="explicit" title="Müstehcen"><Icon path={mdiAlphaEBox} size={16} /></span>{/if}
+        {#if item.explicit}<span class="explicit" title={t("Explicit")}><Icon path={mdiAlphaEBox} size={16} /></span>{/if}
         {#each item.columns as runs, i}{#if i}{" • "}{/if}<Runs {runs} />{/each}
       </p>
     {/if}
@@ -43,11 +44,11 @@
   {/if}
   <div class="tools">
     {#if item.videoId && variant !== "compact"}<LikeButtons videoId={item.videoId} like={item.like} />{/if}
-    <button class="icon-button" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, itemMenu(item, actions))}><Icon path={mdiDotsVertical} /></button>
+    <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item, actions))}><Icon path={mdiDotsVertical} /></button>
   </div>
   {#if item.duration}<span class="duration">{item.duration}</span>{/if}
   {#if onAdd && item.videoId}
-    <button class="icon-button" title="Oynatma listesine ekle" aria-label={`${item.title}: oynatma listesine ekle`} onclick={() => onAdd(item)}><Icon path={mdiPlaylistPlus} /></button>
+    <button class="icon-button" title={t("Add to playlist")} aria-label={t("Add {0} to playlist", item.title)} onclick={() => onAdd(item)}><Icon path={mdiPlaylistPlus} /></button>
   {/if}
 </div>
 

@@ -2,6 +2,7 @@ mod commands;
 mod desktop;
 mod engine;
 mod error;
+mod i18n;
 mod logging;
 mod model;
 mod settings;
@@ -11,7 +12,7 @@ mod ytm;
 use tauri::{App, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
-use desktop::{MediaControls, autostart, notify, shortcuts, tray, update, window};
+use desktop::{MediaControls, autostart, memory, notify, shortcuts, tray, update, window};
 use engine::EngineState;
 pub use error::{AppError, Result};
 use storage::Storage;
@@ -30,6 +31,7 @@ pub fn run() -> Result<()> {
         .manage(EngineState::default())
         .manage(ytm::Requests::default())
         .manage(window::MiniWindow::default())
+        .manage(memory::MemoryLevels::default())
         .manage(notify::LastTrack::default())
         .manage(update::FoundUpdate::default())
         .plugin(tauri_plugin_notification::init())
@@ -98,7 +100,7 @@ fn setup(app: &mut App) -> Result<()> {
     app.manage(storage);
 
     let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("YTM Desktop")
+        .title("TuneBolt for YouTube Music")
         .inner_size(1280.0, 800.0)
         .min_inner_size(window::MIN_SIZE.width, window::MIN_SIZE.height)
         .additional_browser_args(engine::BROWSER_ARGS)
@@ -134,6 +136,7 @@ fn setup(app: &mut App) -> Result<()> {
                 Err(error) => tracing::error!(%error, "pencere tepsiye alınamadı"),
             }
         }
+        WindowEvent::Focused(true) => memory::update(&handle),
         WindowEvent::Destroyed => handle.exit(0),
         _ => {}
     });

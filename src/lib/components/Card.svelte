@@ -8,6 +8,7 @@
   import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
   import Runs from "./Runs.svelte";
+  import { t } from "../i18n";
 
   let { item }: { item: Item } = $props();
   const playable = $derived(!!(item.videoId || item.playlistId));
@@ -26,9 +27,9 @@
       <img src={sized(item.thumbnail, 360)} alt="" loading="lazy" decoding="async" />
     </button>
     {#if playable && item.kind !== "artist"}
-      <button class="play" aria-label={`${item.title} çal`} onclick={() => player.openItem(item)}><Icon path={mdiPlay} size={28} /></button>
+      <button class="play" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}><Icon path={mdiPlay} size={28} /></button>
     {/if}
-    <button class="menu" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={mdiDotsVertical} /></button>
+    <button class="menu" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={mdiDotsVertical} /></button>
   </div>
   <button class="title" onclick={open}>{item.title}</button>
   <p>{#each item.columns as runs}<Runs {runs} />{/each}</p>

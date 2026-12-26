@@ -10,6 +10,7 @@
   import Header from "./Header.svelte";
   import ShelfView from "./ShelfView.svelte";
   import Status from "./Status.svelte";
+  import { t } from "../i18n";
 
   let { route, onScroll }: { route: Route; onScroll: (scrolled: boolean) => void } = $props();
   const visit = untrack(() => recall(route));
@@ -78,7 +79,7 @@
     const editable = page?.header?.editable;
     if (!page || !editable) return;
     page = { ...page, shelves: [{ ...page.shelves[0], items }, ...page.shelves.slice(1)] };
-    const message = change.kind === "remove" ? "Oynatma listesinden kaldırıldı" : null;
+    const message = change.kind === "remove" ? t("Removed from playlist") : null;
     if (!(await library.edit(editable.playlistId, change, message))) await refresh(reload);
   }
 
@@ -111,7 +112,7 @@
       const before = items[to + 1]?.setVideoId ?? null;
       if (!moved.setVideoId) return;
       // Listenin devamı yüklenmeden son satırın ardında ne olduğu bilinmez.
-      if (!before && page?.continuation) return ui.notify("Sona taşımak için listenin tamamının yüklenmesini bekle");
+      if (!before && page?.continuation) return ui.notify(t("Wait for the whole playlist to load before moving a song to the end"));
       editItems(items, { kind: "move", setVideoId: moved.setVideoId, before });
     },
     remove(index: number) {
@@ -173,7 +174,7 @@
       {#if page.header}<div class="head"><Header header={page.header} browseId={route.name === "browse" ? route.browseId : ""} /></div>{/if}
       <div class="body">
         {#if page.chips.length}
-          <div class="chips" role="group" aria-label="Filtreler">
+          <div class="chips" role="group" aria-label={t("Filters")}>
             {#each page.chips as chip (chip.label)}
               <button aria-pressed={isSelected(chip)} onclick={() => choose(chip)}>{chip.label}</button>
             {/each}
@@ -182,9 +183,9 @@
         {#each page.shelves as shelf, i}<ShelfView {shelf} {listVariant} editing={page.header?.editable && i === 0 ? { ...editing, move: movable ? editing.move : null } : null}
           onSort={i === 0 && !stale ? sort : null}
           onAdd={page.header?.editable && i > 0 ? addItem : null} />{:else}
-          {#if route.name === "search"}<Status message="Sonuç bulunamadı" />{/if}
+          {#if route.name === "search"}<Status message={t("No results found")} />{/if}
         {/each}
-        {#if moreFailed}<Status message="Devamı yüklenemedi" onRetry={more} />
+        {#if moreFailed}<Status message={t("Couldn't load more")} onRetry={more} />
         {:else if page.continuation}<div bind:this={sentinel}><Status loading /></div>{/if}
       </div>
     {/if}

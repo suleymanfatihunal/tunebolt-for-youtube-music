@@ -18,6 +18,7 @@
   import { player } from "./lib/state/player.svelte";
   import { hashOf, parseHash, router } from "./lib/state/router.svelte";
   import { ui } from "./lib/state/ui.svelte";
+  import { t } from "./lib/i18n";
 
   const NARROW = 936;
   let width = $state(window.innerWidth);
@@ -75,7 +76,7 @@
   });
 
   const notice = $derived(
-    !online ? "İnternet bağlantısı yok. Bağlantı gelince devam edebilirsin." : stuck ? "YouTube Music açılamadı." : player.error,
+    !online ? t("No internet connection. You can continue once you're back online.") : stuck ? t("YouTube Music couldn't be opened.") : player.error,
   );
 
   function toggleMenu() {
@@ -124,8 +125,8 @@
       {#if notice}
         <div class="notice" role="alert">
           <span>{notice}</span>
-          {#if stuck}<button class="pill" onclick={reopen}>Yeniden dene</button>
-          {:else if online}<button class="icon-button" aria-label="Kapat" onclick={() => (player.error = null)}><Icon path={mdiClose} size={20} /></button>{/if}
+          {#if stuck}<button class="pill" onclick={reopen}>{t("Try again")}</button>
+          {:else if online}<button class="icon-button" aria-label={t("Close")} onclick={() => (player.error = null)}><Icon path={mdiClose} size={20} /></button>{/if}
         </div>
       {/if}
     </main>

@@ -14,6 +14,7 @@
   import Runs from "./Runs.svelte";
   import SpeedDial from "./SpeedDial.svelte";
   import TrackRow from "./TrackRow.svelte";
+  import { t } from "../i18n";
 
   /** Kullanıcının kendi listesinde satırlar sıralanabilir ve kaldırılabilir. */
   interface Editing {
@@ -81,13 +82,13 @@
         <h2>{shelf.title}</h2>
       </div>
       {#if shelf.playAll}
-        <button class="pill outlined" onclick={() => player.open(shelf.playAll!)}>{shelf.moreLabel ?? "Tümünü oynat"}</button>
+        <button class="pill outlined" onclick={() => player.open(shelf.playAll!)}>{shelf.moreLabel ?? t("Play all")}</button>
       {:else if shelf.more && carousel}
-        <button class="pill outlined" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>{shelf.moreLabel ?? "Daha fazla"}</button>
+        <button class="pill outlined" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>{shelf.moreLabel ?? t("More")}</button>
       {/if}
       {#if carousel && !(atStart && atEnd)}
-        <button class="arrow" aria-label="Önceki" disabled={atStart} onclick={() => page(-1)}><Icon path={mdiChevronLeft} /></button>
-        <button class="arrow" aria-label="Sonraki" disabled={atEnd} onclick={() => page(1)}><Icon path={mdiChevronRight} /></button>
+        <button class="arrow" aria-label={t("Previous")} disabled={atStart} onclick={() => page(-1)}><Icon path={mdiChevronLeft} /></button>
+        <button class="arrow" aria-label={t("Next")} disabled={atEnd} onclick={() => page(1)}><Icon path={mdiChevronRight} /></button>
       {/if}
     </header>
   {/if}
@@ -116,10 +117,10 @@
   {:else if episodes}
     {#each shelf.items as item}<EpisodeRow {item} />{/each}
   {:else}
-    {#if onSort && shelf.sorts.length}<button class="sort" aria-haspopup="menu" onclick={openSorts}><Icon path={mdiSortVariant} />Sırala</button>{/if}
+    {#if onSort && shelf.sorts.length}<button class="sort" aria-haspopup="menu" onclick={openSorts}><Icon path={mdiSortVariant} />{t("Sort")}</button>{/if}
     <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing?.move ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} {onAdd} /></div>{/each}</div>
     {#if shelf.more && shelf.title}
-      <button class="pill outlined all" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>Tümünü göster</button>
+      <button class="pill outlined all" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>{t("Show all")}</button>
     {/if}
   {/if}
 </section>

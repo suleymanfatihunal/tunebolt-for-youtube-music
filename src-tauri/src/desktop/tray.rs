@@ -7,6 +7,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use super::window;
 use crate::engine;
 use crate::error::Result;
+use crate::i18n::t;
 use crate::model::{PlayerCommand, PlayerSnapshot};
 
 const ID: &str = "main";
@@ -15,16 +16,16 @@ const TOOLTIP_LIMIT: usize = 120;
 
 pub fn create(app: &AppHandle) -> Result<()> {
     let menu = MenuBuilder::new(app)
-        .text("show", "Pencereyi göster")
+        .text("show", t("Show window"))
         .separator()
-        .text("toggle", "Oynat / Duraklat")
-        .text("next", "Sonraki")
-        .text("previous", "Önceki")
+        .text("toggle", t("Play / Pause"))
+        .text("next", t("Next"))
+        .text("previous", t("Previous"))
         .separator()
-        .text("quit", "Çıkış")
+        .text("quit", t("Quit"))
         .build()?;
     let mut builder = TrayIconBuilder::with_id(ID)
-        .tooltip("YTM Desktop")
+        .tooltip("TuneBolt")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu)
@@ -42,7 +43,7 @@ pub fn update(app: &AppHandle, snapshot: &PlayerSnapshot) {
     let text = match (&snapshot.title, &snapshot.artist) {
         (Some(title), Some(artist)) => format!("{title} • {artist}"),
         (Some(title), None) => title.clone(),
-        _ => "YTM Desktop".into(),
+        _ => "TuneBolt".into(),
     };
     let text: String = text.chars().take(TOOLTIP_LIMIT).collect();
     if let Err(error) = tray.set_tooltip(Some(text)) {

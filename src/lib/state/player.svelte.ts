@@ -5,6 +5,8 @@ import {
 
 const PENDING_LIMIT_MS = 15_000;
 const SWITCH_LIMIT_MS = 5_000;
+/** Çalarken konum saniyede bir bildirilir. */
+const REPORT_LIMIT_MS = 2_000;
 /** Türü bilinmeyen parça şarkı sayılır. */
 const SONG = "MUSIC_VIDEO_TYPE_ATV";
 const videoTypeOf = (item: Item) => item.videoType ?? (item.kind === "track" ? SONG : null);
@@ -34,6 +36,8 @@ class Player {
   shown = $derived(this.pending ? { ...this.snapshot, ...this.pending, position: 0, duration: 0, adPlaying: false } : this.snapshot);
   /** Resmi oynatıcının görüntüsü (klip ya da reklam) gösterilmeli. Sürüm değişirken kapak görünür. */
   videoShown = $derived(this.snapshot.videoShown && !this.pending && this.#switch === null);
+  /** Son konumun bildirildiği an. */
+  #positionAt = 0;
   #pendingTimer: ReturnType<typeof setTimeout> | undefined;
   #whenReady: (() => void)[] = [];
   #switchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,6 +55,7 @@ class Player {
   }
 
   #accept(snapshot: PlayerSnapshot) {
+    this.#positionAt = performance.now();
     this.snapshot = snapshot;
     if (this.pending && snapshot.playing && snapshot.videoId !== this.pending.from) this.#settle();
     const change = this.#switch;
@@ -141,8 +146,16 @@ class Player {
   }
 
   seek(seconds: number) {
+    this.#positionAt = performance.now();
     this.snapshot = { ...this.snapshot, position: seconds };
     return this.send({ kind: "seek", seconds });
+  }
+
+  /** Bildirimler arasında ilerletilmiş konum. Bildirim kesilirse şarkı takılmış olabilir, konum da durur. */
+  positionNow() {
+    const { position, playing } = this.snapshot;
+    const passed = Math.min(performance.now() - this.#positionAt, REPORT_LIMIT_MS);
+    return playing ? position + passed / 1000 : position;
   }
 
   setVolume(volume: number) {

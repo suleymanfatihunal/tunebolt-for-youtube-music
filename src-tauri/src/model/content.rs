@@ -82,6 +82,16 @@ pub struct PlayTarget {
 pub struct TrackTabs {
     pub lyrics: Option<String>,
     pub related: Option<String>,
+    pub track: Option<Track>,
+}
+
+/// Zamanlı sözleri aramak için şarkının künyesi.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Track {
+    pub title: String,
+    /// Birden çok sanatçı varsa ilki.
+    pub artist: String,
+    pub duration: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]

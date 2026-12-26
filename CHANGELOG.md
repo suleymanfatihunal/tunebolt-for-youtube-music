@@ -7,6 +7,7 @@ The notes of each version appear in the app's Settings and in the GitHub release
 - After you quit the app, it opens on Home, which appears right away, instead of the page you left
 - Security: stricter limits on which pages the app can open, and updates must carry their version number inside the signature
 - Signing out also clears the search history on this computer
+- Texts that stayed in Turkish in the English version are translated
 
 ## 0.1.1
 

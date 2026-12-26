@@ -44,15 +44,10 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "needed=$needed" >> "$GITHUB_OUTPUT"
 
-  build:
+  test:
     needs: check
     if: needs.check.outputs.needed == 'true'
     runs-on: windows-latest
-    permissions:
-      contents: write
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -62,19 +57,52 @@ jobs:
       - run: npm run check
       - run: cargo test
         working-directory: src-tauri
+
+  build:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
       # Anahtar yalnızca imzalayan adıma verilir.
       - run: npx tauri build --config src-tauri/tauri.release.conf.json
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - run: node scripts/release.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          retention-days: 1
+
+  draft:
+    needs: [check, test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
       - run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" --clobber release/*.exe release/latest.json
             gh release edit "$TAG" --draft --title "TuneBolt $TAG" --target "$GITHUB_SHA" --notes-file release/notes.md
+            # Önceki derlemeden başka adla kalan dosyalar yayına girmesin.
+            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
+              [ -e "release/$name" ] || gh release delete-asset "$TAG" "$name" --yes
+            done
           else
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "TuneBolt $TAG" --notes-file release/notes.md release/*.exe release/latest.json
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.check.outputs.tag }}

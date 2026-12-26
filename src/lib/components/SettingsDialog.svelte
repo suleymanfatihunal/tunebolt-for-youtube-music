@@ -18,6 +18,10 @@
       ],
     },
     {
+      title: t("Player"),
+      toggles: [{ key: "syncedLyrics", label: t("Synced lyrics"), detail: t("The playing song's title, artist and length are looked up on lrclib.net.") }],
+    },
+    {
       title: t("Keyboard"),
       toggles: [{ key: "shortcuts", label: t("Global shortcuts"), detail: t("They also work while you are using another app.") }],
     },

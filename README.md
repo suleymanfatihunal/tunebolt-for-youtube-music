@@ -21,7 +21,7 @@ TuneBolt gives YouTube Music its own window. It keeps the look you know, plays t
 
 - **Small.** The installer is about 5 MB, because it uses the WebView2 engine that ships with Windows instead of bundling a browser.
 - **Quick.** It opens in about two seconds on a 2020 laptop (Core i5-10300H), and pages you have already visited appear right away.
-- **Private.** You sign in on Google's own page. TuneBolt adds no ads, tracking or servers of its own.
+- **Private.** You sign in on Google's own page. TuneBolt adds no ads, tracking or servers of its own. For lyrics that follow the song, it looks up the song's title, artist and length on [LRCLIB](https://lrclib.net); you can turn that off in Settings.
 
 ## Screenshots
 
@@ -39,7 +39,7 @@ TuneBolt gives YouTube Music its own window. It keeps the look you know, plays t
 
 **Music**
 - Home, Explore, Library, search, albums, artists, playlists and podcasts
-- Queue, shuffle, repeat, lyrics, related songs, and switching between song and video
+- Queue, shuffle, repeat, lyrics that follow the song, related songs, and switching between song and video
 - Like songs; create, edit, reorder and sort playlists
 
 **Windows**

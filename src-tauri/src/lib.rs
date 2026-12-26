@@ -4,6 +4,7 @@ mod engine;
 mod error;
 mod i18n;
 mod logging;
+mod lyrics;
 mod model;
 mod settings;
 mod storage;
@@ -62,6 +63,7 @@ pub fn run() -> Result<()> {
             commands::get_queue,
             commands::get_track_tabs,
             commands::get_lyrics,
+            commands::get_synced_lyrics,
             commands::get_continuation,
             commands::search,
             commands::search_suggestions,

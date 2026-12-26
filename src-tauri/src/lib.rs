@@ -115,7 +115,7 @@ fn setup(app: &mut App) -> Result<()> {
         .title("TuneBolt for YouTube Music")
         .inner_size(1280.0, 800.0)
         .min_inner_size(window::MIN_SIZE.width, window::MIN_SIZE.height)
-        .additional_browser_args(engine::BROWSER_ARGS)
+        .additional_browser_args(&engine::browser_args())
         .background_color(window::background(settings.theme))
         .theme(window::native_theme(settings.theme))
         .always_on_top(settings.always_on_top)

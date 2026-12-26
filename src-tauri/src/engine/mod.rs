@@ -38,7 +38,7 @@ const SIGN_OUT_LIMIT: Duration = Duration::from_secs(8);
 /// Aynı WebView2 profilini paylaşan bütün pencereler aynı bağımsız değişkenleri kullanmalı.
 /// Zamanlayıcı ve işleyici anahtarları gizliyken yavaşlatmayı, medya özellikleri ise
 /// Windows'ta ikinci bir medya oturumu açılmasını önler.
-pub const BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required \
+const BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required \
     --disable-background-timer-throttling --disable-renderer-backgrounding \
     --disable-backgrounding-occluded-windows \
     --disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling,MediaSessionService";
@@ -99,13 +99,18 @@ impl EngineState {
     }
 }
 
+pub fn browser_args() -> String {
+    // Denemelerin sesi burada kapatılır: Windows'un ses karıştırıcısı ayarı WebView2 kullanan her uygulama için saklar.
+    if crate::is_test() { format!("{BROWSER_ARGS} --mute-audio") } else { BROWSER_ARGS.into() }
+}
+
 pub fn create(main: &WebviewWindow) -> Result<()> {
     let url: Url = HOME_URL.parse().map_err(|_| AppError::EngineUnavailable)?;
     let builder = WebviewBuilder::new(ENGINE_LABEL, WebviewUrl::External(url))
         .focused(false)
         .background_color(DARK)
         .on_page_load(on_page_load)
-        .additional_browser_args(BROWSER_ARGS)
+        .additional_browser_args(&browser_args())
         .initialization_script(BRIDGE)
         .on_navigation(|url| {
             let allowed = is_allowed_navigation(url);

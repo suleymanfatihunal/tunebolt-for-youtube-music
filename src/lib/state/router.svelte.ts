@@ -6,7 +6,6 @@ export type Route =
 export const HOME = "FEmusic_home";
 export const EXPLORE = "FEmusic_explore";
 export const LIBRARY = "FEmusic_library_landing";
-const LAST_ROUTE = "lastRoute";
 
 export function hashOf(route: Route): string {
   const target = route.name === "browse" ? route.browseId : route.query;
@@ -30,14 +29,13 @@ export function parseHash(hash: string): Route {
 }
 
 class Router {
-  route = $state<Route>(parseHash(location.hash || localStorage.getItem(LAST_ROUTE) || ""));
+  route = $state<Route>(parseHash(location.hash));
   playerOpen = $state(false);
 
   constructor() {
     window.addEventListener("hashchange", () => {
       this.route = parseHash(location.hash);
       this.playerOpen = false;
-      localStorage.setItem(LAST_ROUTE, location.hash);
     });
   }
 

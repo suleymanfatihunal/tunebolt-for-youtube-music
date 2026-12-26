@@ -29,6 +29,9 @@ const HOME_URL: &str = "https://music.youtube.com/";
 const BRIDGE: &str = include_str!("../../bridge/bridge.js");
 /// Ekran dışındaki yer. Gizlemek yerine taşınır: gizli sayfada site kuyruk satırlarını çizmiyor.
 const PARKED: Area = Area { x: -20_000.0, y: 0.0, width: 1100.0, height: 760.0 };
+/// Google'ın, herkesin kendi sayfasını koyabildiği adresleri; oturum açarken bunlara gidilmez.
+const USER_PAGE_HOSTS: [&str; 5] =
+    ["sites.google.com", "docs.google.com", "drive.google.com", "script.google.com", "groups.google.com"];
 /// Google'ın çıkış sayfası bu sürede siteye dönmezse motor siteyi kendisi açar.
 const SIGN_OUT_LIMIT: Duration = Duration::from_secs(8);
 
@@ -114,6 +117,10 @@ pub fn create(main: &WebviewWindow) -> Result<()> {
         .on_new_window(|url, _| {
             tracing::info!(host = url.host_str(), "motorun yeni pencere isteği reddedildi");
             NewWindowResponse::Deny
+        })
+        .on_download(|_, _| {
+            tracing::warn!("motorun dosya indirme isteği reddedildi");
+            false
         });
     let bounds = bounds(PARKED);
     main.as_ref().window().add_child(builder, bounds.position, bounds.size)?;
@@ -259,7 +266,16 @@ fn is_allowed_navigation(url: &Url) -> bool {
     }
     let Some(host) = url.host_str() else { return false };
     let within = |domain: &str| host == domain || host.strip_suffix(domain).is_some_and(|rest| rest.ends_with('.'));
-    url.scheme() == "https" && (within("youtube.com") || within("google.com") || host.starts_with("accounts.google."))
+    let hosts_user_pages = USER_PAGE_HOSTS.iter().any(|domain| within(domain));
+    let is_google = within("google.com") && !hosts_user_pages;
+    url.scheme() == "https" && (within("youtube.com") || is_google || is_country_sign_in(host))
+}
+
+/// Google oturumu ülke adresine de taşır: `accounts.google.de`, `accounts.google.com.tr`, `accounts.google.co.uk`.
+fn is_country_sign_in(host: &str) -> bool {
+    let Some(ending) = host.strip_prefix("accounts.google.") else { return false };
+    let country = ending.strip_prefix("com.").or_else(|| ending.strip_prefix("co.")).unwrap_or(ending);
+    country.len() == 2 && country.bytes().all(|byte| byte.is_ascii_lowercase())
 }
 
 pub fn webview(app: &AppHandle) -> Result<Webview> {
@@ -375,6 +391,13 @@ mod tests {
         assert!(allowed("https://music.youtube.com/watch?v=x"));
         assert!(allowed("https://accounts.google.com/signin"));
         assert!(allowed("https://accounts.google.com.tr/accounts/SetSID"));
+        assert!(allowed("https://accounts.google.co.uk/accounts/SetSID"));
+        assert!(allowed("https://accounts.google.de/accounts/SetSID"));
+        assert!(allowed("https://myaccount.google.com/"));
+        assert!(!allowed("https://accounts.google.example.com/"));
+        assert!(!allowed("https://accounts.google.com.example.com/"));
+        assert!(!allowed("https://accounts.google.evil/"));
+        assert!(!allowed("https://sites.google.com/view/x"));
         assert!(!allowed("https://evilyoutube.com/"));
         assert!(!allowed("https://youtube.com.evil.example/"));
         assert!(!allowed("http://music.youtube.com/"));

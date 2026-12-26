@@ -65,3 +65,5 @@ npm run tauri build
 ```
 
 Dosya `src-tauri\target\release\bundle\nsis` klasöründe oluşur. Yönetici izni istemez. Sürüm numarası `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` ve `package.json` içinde birlikte artırılır.
+
+Bağımlılıklar değişince `npm run licenses` ile `src-tauri/licenses.txt` yenilenir; bu dosya uygulamayla birlikte kurulur.

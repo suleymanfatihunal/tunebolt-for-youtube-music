@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest a feature or an improvement / Özellik veya iyileştirme öner
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like TuneBolt to do?
+      description: Tell us what you want to do and why it is hard today. You can write in English or Turkish.
+    validations:
+      required: true

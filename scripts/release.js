@@ -7,9 +7,10 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const bundle = join(root, "src-tauri", "target", "release", "bundle", "nsis");
 const output = join(root, "release");
-const repository = process.env.GITHUB_REPOSITORY;
+const { pubkey, endpoints } = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8")).plugins.updater;
+const releases = endpoints[0].split("/latest/")[0];
 const version = /^version = "(.+)"/m.exec(readFileSync(join(root, "src-tauri", "Cargo.toml"), "utf8"))?.[1];
-if (!repository || !version) throw new Error("GITHUB_REPOSITORY veya sürüm numarası yok");
+if (!version) throw new Error("Cargo.toml içinde sürüm numarası yok");
 
 /** CHANGELOG.md içinde bu sürümün başlığından sonraki başlığa kadar olan bölüm. */
 function notes() {
@@ -23,10 +24,9 @@ function notes() {
 const setup = readdirSync(bundle).find((name) => name.endsWith(`_${version}_x64-setup.exe`));
 if (!setup) throw new Error(`${version} sürümünün kurulum dosyası bulunamadı`);
 const file = setup.replaceAll(" ", "-");
-const url = `https://github.com/${repository}/releases/download/v${version}/${file}`;
+const url = `${releases}/download/v${version}/${file}`;
 const signature = readFileSync(join(bundle, `${setup}.sig`), "utf8");
 // Uygulamadaki açık anahtarla eşleşmeyen bir imza, güncellemenin herkeste reddedilmesi demektir.
-const { pubkey } = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8")).plugins.updater;
 const keyId = (encoded) => {
   const line = Buffer.from(encoded, "base64").toString("utf8").split("\n")[1] ?? "";
   return Buffer.from(line, "base64").subarray(2, 10).toString("hex");

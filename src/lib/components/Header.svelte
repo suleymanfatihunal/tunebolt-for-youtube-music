@@ -31,7 +31,7 @@
 {#snippet description()}
   {#if header.description}
     <p class={["description", { expanded }]}>{header.description}</p>
-    {#if long}<button class="more" onclick={() => (expanded = !expanded)}>{expanded ? "DAHA AZ" : "DAHA FAZLA"}</button>{/if}
+    {#if long}<button class="more" onclick={() => (expanded = !expanded)}>{expanded ? t("LESS") : t("MORE")}</button>{/if}
   {/if}
 {/snippet}
 

@@ -1,11 +1,11 @@
 [package]
-name = "ytm-desktop"
+name = "tunebolt"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
 
 [lib]
-name = "ytm_desktop_lib"
+name = "tunebolt_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]

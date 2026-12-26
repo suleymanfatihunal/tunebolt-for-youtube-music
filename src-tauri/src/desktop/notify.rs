@@ -35,7 +35,7 @@ pub fn tray_hint(app: &AppHandle) {
     if storage.setting::<bool>(TRAY_HINT_SHOWN).ok().flatten() == Some(true) {
         return;
     }
-    show(app, "YTM Desktop çalışmaya devam ediyor", "Kapatmak için tepsideki simgeye sağ tıklayıp Çıkış'ı seç.");
+    show(app, "TuneBolt çalışmaya devam ediyor", "Kapatmak için tepsideki simgeye sağ tıklayıp Çıkış'ı seç.");
     if let Err(error) = storage.set_setting(TRAY_HINT_SHOWN, &true) {
         tracing::warn!(%error, "tepsi ipucu kaydedilemedi");
     }

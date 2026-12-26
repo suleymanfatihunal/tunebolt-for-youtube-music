@@ -24,7 +24,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
         .text("quit", "Çıkış")
         .build()?;
     let mut builder = TrayIconBuilder::with_id(ID)
-        .tooltip("YTM Desktop")
+        .tooltip("TuneBolt")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu)
@@ -42,7 +42,7 @@ pub fn update(app: &AppHandle, snapshot: &PlayerSnapshot) {
     let text = match (&snapshot.title, &snapshot.artist) {
         (Some(title), Some(artist)) => format!("{title} • {artist}"),
         (Some(title), None) => title.clone(),
-        _ => "YTM Desktop".into(),
+        _ => "TuneBolt".into(),
     };
     let text: String = text.chars().take(TOOLTIP_LIMIT).collect();
     if let Err(error) = tray.set_tooltip(Some(text)) {

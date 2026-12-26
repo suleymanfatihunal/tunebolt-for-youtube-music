@@ -8,6 +8,7 @@
   import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
   import Runs from "./Runs.svelte";
+  import { t } from "../i18n";
 
   let { header, browseId }: { header: PageHeader; browseId: string } = $props();
   // Sayfadaki ilk durumdan başlar, kullanıcı değiştirdikçe burada güncellenir.
@@ -41,14 +42,14 @@
     <p class="secondary"><Runs runs={header.subtitle} /></p>
     {@render description()}
     <div class="actions">
-      {#if header.shuffle}<button class="pill filled" onclick={() => player.open(header.shuffle!)}><Icon path={mdiShuffle} /> Karıştır</button>{/if}
-      {#if header.radio}<button class="pill filled" onclick={() => player.open(header.radio!)}><Icon path={mdiRadioTower} /> Mix</button>{/if}
+      {#if header.shuffle}<button class="pill filled" onclick={() => player.open(header.shuffle!)}><Icon path={mdiShuffle} /> {t("Shuffle")}</button>{/if}
+      {#if header.radio}<button class="pill filled" onclick={() => player.open(header.radio!)}><Icon path={mdiRadioTower} /> {t("Mix")}</button>{/if}
       {#if header.subscription}
         <button class={["pill", "outlined", { subscribe: !subscribed }]} aria-pressed={subscribed} onclick={() => toggleSubscribed(header.subscription!.channelId)}>
-          {subscribed ? "Abone olundu" : "Abone ol"} {header.subscription.count ?? ""}
+          {subscribed ? t("Subscribed") : t("Subscribe")} {header.subscription.count ?? ""}
         </button>
       {/if}
-      <button class="icon-button" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, headerMenu(header, browseId))}><Icon path={mdiDotsVertical} /></button>
+      <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, headerMenu(header, browseId))}><Icon path={mdiDotsVertical} /></button>
     </div>
   </div>
 {:else if header.kind === "album"}
@@ -63,20 +64,20 @@
     {@render description()}
     <div class={["actions", { many: header.editable }]}>
       {#if header.editable}
-        <button class="round" title="Düzenle" aria-label="Oynatma listesini düzenle"
+        <button class="round" title={t("Edit")} aria-label={t("Edit playlist")}
           onclick={() => (ui.dialog = { kind: "edit", title: header.title, description: header.description ?? "", ...header.editable! })}><Icon path={mdiPencil} /></button>
       {:else if header.library}
-        <button class="round" title={saved ? "Kitaplıktan kaldır" : "Kitaplığa kaydet"} aria-label="Kitaplığa kaydet" aria-pressed={saved}
+        <button class="round" title={saved ? t("Remove from library") : t("Save to library")} aria-label={t("Save to library")} aria-pressed={saved}
           onclick={() => toggleSaved(header.library!.playlistId)}><Icon path={saved ? mdiBookmark : mdiBookmarkOutline} /></button>
       {/if}
       {#if header.editable && header.shuffle}
-        <button class="round" title="Karıştır" aria-label="Karıştır" onclick={() => player.open(header.shuffle!)}><Icon path={mdiShuffle} /></button>
+        <button class="round" title={t("Shuffle")} aria-label={t("Shuffle")} onclick={() => player.open(header.shuffle!)}><Icon path={mdiShuffle} /></button>
       {/if}
-      {#if header.play}<button class="round big" title="Oynat" aria-label="Oynat" onclick={() => player.open(header.play!)}><Icon path={mdiPlay} size={36} /></button>{/if}
+      {#if header.play}<button class="round big" title={t("Play")} aria-label={t("Play")} onclick={() => player.open(header.play!)}><Icon path={mdiPlay} size={36} /></button>{/if}
       {#if header.editable}
-        <button class="round" title="Paylaş" aria-label="Paylaş" onclick={() => library.share({ link: { browseId, params: null } })}><Icon path={mdiShare} /></button>
+        <button class="round" title={t("Share")} aria-label={t("Share")} onclick={() => library.share({ link: { browseId, params: null } })}><Icon path={mdiShare} /></button>
       {/if}
-      <button class="round" title="İşlem menüsü" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, headerMenu(header, browseId))}><Icon path={mdiDotsVertical} /></button>
+      <button class="round" title={t("More actions")} aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, headerMenu(header, browseId))}><Icon path={mdiDotsVertical} /></button>
     </div>
   </div>
 {:else}

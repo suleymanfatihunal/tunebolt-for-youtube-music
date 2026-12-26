@@ -1,8 +1,10 @@
 [package]
 name = "tunebolt"
 version = "0.1.0"
+description = "Unofficial YouTube Music desktop app for Windows"
 edition = "2024"
 rust-version = "1.92"
+license = "GPL-3.0-only"
 
 [lib]
 name = "tunebolt_lib"
@@ -27,6 +29,7 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
+sys-locale = "0.3.2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Foundation", "Media", "Storage_Streams", "Win32_Foundation", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }

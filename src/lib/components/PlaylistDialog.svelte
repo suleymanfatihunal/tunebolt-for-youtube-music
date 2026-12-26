@@ -7,6 +7,7 @@
   import { ui, type PlaylistDialog } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
+  import { t } from "../i18n";
 
   let { dialog }: { dialog: PlaylistDialog } = $props();
   const initial = untrack(() => dialog);
@@ -18,7 +19,7 @@
   let busy = $state(false);
   let element: HTMLDialogElement;
 
-  const heading = { save: "Oynatma listesine kaydet", create: "Yeni oynatma listesi", edit: "Oynatma listesini düzenle", delete: "Oynatma listesi silinsin mi?" };
+  const heading = { save: t("Save to playlist"), create: t("New playlist"), edit: t("Edit playlist"), delete: t("Delete playlist?") };
   const close = () => (ui.dialog = null);
 
   async function loadOptions(videoId: string) {
@@ -45,7 +46,7 @@
   function submit(event: SubmitEvent) {
     event.preventDefault();
     if (dialog.kind === "create") finish(library.create({ title, description, privacy }, dialog.videoId));
-    else if (dialog.kind === "edit") finish(library.edit(dialog.playlistId, { kind: "details", title, description, privacy }, "Oynatma listesi güncellendi"));
+    else if (dialog.kind === "edit") finish(library.edit(dialog.playlistId, { kind: "details", title, description, privacy }, t("Playlist updated")));
     else if (dialog.kind === "delete") finish(library.delete(dialog.playlistId));
   }
 </script>
@@ -60,38 +61,38 @@
         {:else}
           {#each options as option (option.playlistId)}
             <button type="button" class="option" disabled={busy || option.contains}
-              onclick={() => dialog.kind === "save" && finish(library.edit(option.playlistId, { kind: "add", videoId: dialog.videoId }, `${option.title} listesine kaydedildi`))}>
+              onclick={() => dialog.kind === "save" && finish(library.edit(option.playlistId, { kind: "add", videoId: dialog.videoId }, t("Saved to {0}", option.title)))}>
               {#if option.thumbnail}<img src={sized(option.thumbnail, 96)} alt="" />{:else}<span class="blank"></span>{/if}
               <span class="text"><b class="ellipsis">{option.title}</b>{#if option.detail}<span class="ellipsis">{option.detail}</span>{/if}</span>
               {#if option.contains}<Icon path={mdiCheck} />{/if}
             </button>
-          {:else}<Status message="Henüz oynatma listen yok" />{/each}
+          {:else}<Status message={t("You don't have any playlists yet")} />{/each}
         {/if}
       </div>
       <footer>
         <button type="button" class="pill filled" onclick={() => dialog.kind === "save" && (ui.dialog = { kind: "create", videoId: dialog.videoId })}>
-          <Icon path={mdiPlus} size={20} /> Yeni oynatma listesi
+          <Icon path={mdiPlus} size={20} /> {t("New playlist")}
         </button>
       </footer>
     {:else}
       {#if dialog.kind === "delete"}
-        <p>“{dialog.title}” listesi YouTube hesabından kalıcı olarak silinir. Bu işlem geri alınamaz.</p>
+        <p>{t("“{0}” will be permanently deleted from your YouTube account. This can't be undone.", dialog.title)}</p>
       {:else}
         <!-- svelte-ignore a11y_autofocus -->
-        <label>Başlık <input bind:value={title} required maxlength="150" autofocus /></label>
-        <label>Açıklama <textarea bind:value={description} rows="3" maxlength="5000"></textarea></label>
-        <label>Gizlilik
+        <label>{t("Title")} <input bind:value={title} required maxlength="150" autofocus /></label>
+        <label>{t("Description")} <textarea bind:value={description} rows="3" maxlength="5000"></textarea></label>
+        <label>{t("Privacy")}
           <select bind:value={privacy}>
-            <option value="PUBLIC">Herkese açık</option>
-            <option value="UNLISTED">Liste dışı</option>
-            <option value="PRIVATE">Gizli</option>
+            <option value="PUBLIC">{t("Public")}</option>
+            <option value="UNLISTED">{t("Unlisted")}</option>
+            <option value="PRIVATE">{t("Private")}</option>
           </select>
         </label>
       {/if}
       <footer>
-        <button type="button" class="pill" onclick={close}>İptal</button>
+        <button type="button" class="pill" onclick={close}>{t("Cancel")}</button>
         <button class="pill filled" disabled={busy || (dialog.kind !== "delete" && !title.trim())}>
-          {{ create: "Oluştur", edit: "Kaydet", delete: "Sil" }[dialog.kind]}
+          {{ create: t("Create"), edit: t("Save"), delete: t("Delete") }[dialog.kind]}
         </button>
       </footer>
     {/if}

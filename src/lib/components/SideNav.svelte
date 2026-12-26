@@ -8,12 +8,13 @@
   import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
   import Logo from "./Logo.svelte";
+  import { t } from "../i18n";
 
   let { collapsed, onToggle }: { collapsed: boolean; onToggle: () => void } = $props();
   const entries = [
-    { id: HOME, label: "Ana Sayfa", icon: mdiHomeOutline, active: mdiHome },
-    { id: EXPLORE, label: "Keşfet", icon: mdiCompassOutline, active: mdiCompass },
-    { id: LIBRARY, label: "Kitaplık", icon: mdiBookmarkOutline, active: mdiBookmark },
+    { id: HOME, label: t("Home"), icon: mdiHomeOutline, active: mdiHome },
+    { id: EXPLORE, label: t("Explore"), icon: mdiCompassOutline, active: mdiCompass },
+    { id: LIBRARY, label: t("Library"), icon: mdiBookmarkOutline, active: mdiBookmark },
   ];
   let playlists = $state.raw<Item[]>([]);
   const PLAYLISTS = "guide";
@@ -32,10 +33,10 @@
   const isActive = (id: string) => router.route.name === "browse" && router.route.browseId === id;
 </script>
 
-<nav class={{ collapsed }} aria-label="Ana menü">
+<nav class={{ collapsed }} aria-label={t("Main menu")}>
   <header>
-    <button class="icon-button" aria-label="Menü" onclick={onToggle}><Icon path={mdiMenu} /></button>
-    <button class="logo" aria-label="Ana Sayfa" onclick={() => router.browse(HOME)}><Logo /></button>
+    <button class="icon-button" aria-label={t("Menu")} onclick={onToggle}><Icon path={mdiMenu} /></button>
+    <button class="logo" aria-label={t("Home")} onclick={() => router.browse(HOME)}><Logo /></button>
   </header>
   {#each entries as entry (entry.id)}
     <button class={["entry", { active: isActive(entry.id) }]} aria-current={isActive(entry.id) ? "page" : undefined}
@@ -46,7 +47,7 @@
   {/each}
   {#if !signedOut && (signedIn || playlists.length) && !collapsed}
     <hr />
-    <button class="sign-in" onclick={() => (ui.dialog = { kind: "create", videoId: null })}><Icon path={mdiPlus} size={20} /> Yeni oynatma listesi</button>
+    <button class="sign-in" onclick={() => (ui.dialog = { kind: "create", videoId: null })}><Icon path={mdiPlus} size={20} /> {t("New playlist")}</button>
     {#each playlists as playlist (playlist.link?.browseId)}
       <div class="playlist-row">
         <button data-prefetch={hashOf({ name: "browse", ...playlist.link! })} class={["playlist", { active: isActive(playlist.link!.browseId) }]} onclick={() => router.browse(playlist.link!.browseId)}>
@@ -54,14 +55,14 @@
           <span class="detail ellipsis">{#if playlist.pinned}<Icon path={mdiPin} size={12} />{/if}{playlist.columns.flat().map((run) => run.text).join("")}</span>
         </button>
         {#if playlist.playlistId}
-          <button class="play" aria-label={`${playlist.title} çal`} onclick={() => player.openItem(playlist)}><Icon path={mdiPlay} size={18} /></button>
+          <button class="play" aria-label={t("Play {0}", playlist.title)} onclick={() => player.openItem(playlist)}><Icon path={mdiPlay} size={18} /></button>
         {/if}
       </div>
     {/each}
   {:else if signedOut && !collapsed}
     <hr />
-    <button class="sign-in" onclick={() => player.signIn()}>Oturum aç</button>
-    <p>Oynatma listeleri oluşturup paylaşmak, kişiselleştirilmiş öneriler almak ve daha fazlası için oturum açın.</p>
+    <button class="sign-in" onclick={() => player.signIn()}>{t("Sign in")}</button>
+    <p>{t("Sign in to create & share playlists, get personalized recommendations, and more.")}</p>
   {/if}
 </nav>
 

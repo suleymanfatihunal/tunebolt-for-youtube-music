@@ -21,8 +21,8 @@
     "resources": { "licenses.txt": "licenses.txt" },
     "publisher": "unalsoftware",
     "category": "Music",
-    "shortDescription": "YouTube Music için resmi olmayan masaüstü uygulaması. Google ile bağlantısı yoktur.",
-    "windows": { "nsis": { "installMode": "currentUser", "languages": ["Turkish"] } }
+    "shortDescription": "Unofficial YouTube Music desktop app for Windows. Not affiliated with Google.",
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["English", "Turkish"] } }
   },
   "plugins": {
     "updater": {

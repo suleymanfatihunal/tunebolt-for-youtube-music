@@ -7,6 +7,7 @@
   import { hashOf, router } from "../state/router.svelte";
   import { ui } from "../state/ui.svelte";
   import Icon from "./Icon.svelte";
+  import { t } from "../i18n";
 
   let { items }: { items: Item[] } = $props();
   const GAP = 16;
@@ -38,10 +39,10 @@
           {#if !item.link}<span class="play"><Icon path={mdiPlay} size={48} /></span>{/if}
         </button>
         {#if item.link && item.playlistId}
-          <button class="play-list" aria-label={`${item.title} çal`} onclick={() => player.openItem(item)}><Icon path={mdiPlay} size={28} /></button>
+          <button class="play-list" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}><Icon path={mdiPlay} size={28} /></button>
         {/if}
-        {#if item.pinned}<span class="pin" title="Sabitlendi"><Icon path={mdiPin} size={14} /></span>{/if}
-        <button class="menu" aria-label="İşlem menüsü" onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={mdiDotsVertical} /></button>
+        {#if item.pinned}<span class="pin" title={t("Pinned")}><Icon path={mdiPin} size={14} /></span>{/if}
+        <button class="menu" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={mdiDotsVertical} /></button>
       </article>
     {/each}
   </div>

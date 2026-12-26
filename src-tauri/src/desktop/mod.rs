@@ -18,13 +18,16 @@ pub fn startup_error(error: &crate::error::AppError) {
     use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
     use windows::core::HSTRING;
 
+    use crate::i18n::t;
+
     // Denemeler kullanıcının ekranında pencere açmasın.
     if crate::is_test() {
         return;
     }
     let text = HSTRING::from(format!(
-        "Uygulama açılamadı.\n\n{error}\n\nBilgisayarı yeniden başlatıp bir daha dene. Sorun sürerse kayıtlar \
-         %LOCALAPPDATA%\\io.github.suleymanfatihunal.tunebolt\\logs klasöründe."
+        "{}\n\n{error}\n\n{}\n%LOCALAPPDATA%\\io.github.suleymanfatihunal.tunebolt\\logs",
+        t("The app couldn't be opened."),
+        t("Restart your computer and try again. If the problem continues, the logs are in this folder:"),
     ));
     // SAFETY: Metinler çağrı boyunca yaşar; sahibi olmayan ileti penceresi açılır.
     #[allow(unsafe_code)]

@@ -2,6 +2,10 @@
 
 The notes of each version appear in the app's Settings and in the GitHub release.
 
+## Unreleased
+
+- The app no longer keeps drawing while it waits in the tray
+
 ## 0.1.2
 
 - After you quit the app, it opens on Home, which appears right away, instead of the page you left

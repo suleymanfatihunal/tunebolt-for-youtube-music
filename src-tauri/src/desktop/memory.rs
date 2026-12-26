@@ -61,6 +61,21 @@ impl EngineLevel {
     }
 }
 
+/// Pencere gösterilmeden hemen önce çağrılır; yoksa arayüz çizilene kadar pencere siyah görünür.
+pub fn before_show(app: &AppHandle) {
+    let was_low = {
+        let levels = app.state::<MemoryLevels>();
+        let mut levels = levels.0.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::take(&mut levels.ui_low)
+    };
+    if was_low
+        && let Some(webview) = app.get_webview("main")
+        && let Err(error) = set_level(&webview, false, true)
+    {
+        tracing::warn!(%error, "arayüz görünür yapılamadı");
+    }
+}
+
 /// Motorun her raporunda ve pencere öne gelince çağrılır.
 pub fn update(app: &AppHandle) {
     if crate::is_test() && std::env::var_os("YTM_TEST_MEMORY_OFF").is_some() {

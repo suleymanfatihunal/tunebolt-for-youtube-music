@@ -11,7 +11,7 @@ mod ytm;
 use tauri::{App, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
-use desktop::{MediaControls, autostart, notify, shortcuts, tray, window};
+use desktop::{MediaControls, autostart, notify, shortcuts, tray, update, window};
 use engine::EngineState;
 pub use error::{AppError, Result};
 use storage::Storage;
@@ -31,8 +31,10 @@ pub fn run() -> Result<()> {
         .manage(ytm::Requests::default())
         .manage(window::MiniWindow::default())
         .manage(notify::LastTrack::default())
+        .manage(update::FoundUpdate::default())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().installer_arg(autostart::UPDATED_ARG).build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![autostart::HIDDEN_ARG])))
         .invoke_handler(tauri::generate_handler![
             commands::engine_report,
@@ -49,6 +51,8 @@ pub fn run() -> Result<()> {
             commands::get_shortcuts,
             commands::save_settings,
             commands::set_mini,
+            commands::check_update,
+            commands::install_update,
             commands::get_snapshot,
             commands::get_health,
             commands::get_page,

@@ -1,0 +1,71 @@
+# Sürüm yayınlama: Cargo.toml'daki sürüm artınca kurulum dosyasını derler, imzalar ve taslak yayın açar.
+# Taslağı GitHub'da "Publish release" ile yayınlayana kadar hiçbir kullanıcı güncellemeyi görmez.
+name: Sürüm
+
+on:
+  push:
+    branches: [main]
+    paths: [src-tauri/Cargo.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      # Taslak yayınlar yalnızca yazma izniyle listelenir.
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      needed: ${{ steps.version.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"
+          needed=true
+          if [ "$HAS_KEY" != true ]; then
+            echo "::notice::İmza anahtarı (TAURI_SIGNING_PRIVATE_KEY) eklenmemiş; sürüm hazırlanmadı."
+            needed=false
+          elif gh release view "$tag" > /dev/null 2>&1; then
+            echo "::notice::$tag zaten var; yeni sürüm için Cargo.toml'daki sürümü artır."
+            needed=false
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: cargo test
+        working-directory: src-tauri
+      # Anahtar yalnızca imzalayan adıma verilir.
+      - run: npx tauri build --config src-tauri/tauri.release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - run: node scripts/release.js
+      - run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "YTM Desktop $TAG" --notes-file release/notes.md release/*.exe release/latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}

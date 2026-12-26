@@ -2,6 +2,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { getSettings, getShortcuts, saveSettings, type Settings, type ShortcutInfo } from "../api";
   import { ui } from "../state/ui.svelte";
+  import { updater } from "../state/update.svelte";
   import Status from "./Status.svelte";
 
   type Toggle = Exclude<keyof Settings, "theme">;
@@ -86,7 +87,23 @@
           <dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>{key}</kbd></dd>
         {/each}
       </dl>
-      <p>YTM Desktop {version}</p>
+      <h3>Güncelleme</h3>
+      <div class="row">
+        <span>
+          <b>YTM Desktop {version}</b>
+          <span role="status">
+            {#if updater.error}{updater.error}
+            {:else if updater.step === "checking"}Denetleniyor…
+            {:else if updater.step === "current"}En güncel sürümü kullanıyorsun.
+            {:else if updater.step === "found"}Sürüm {updater.version} hazır. Kurulurken müzik durur, bitince uygulama yeniden açılır.
+            {:else if updater.step === "downloading"}Sürüm {updater.version} indiriliyor: %{updater.percent}
+            {:else if updater.step === "installing"}Kuruluyor…{/if}
+          </span>
+        </span>
+        {#if updater.step === "found"}<button class="pill filled" onclick={() => updater.install()}>Güncelle</button>
+        {:else}<button class="pill outlined" disabled={updater.busy} onclick={() => updater.check()}>Güncellemeleri denetle</button>{/if}
+      </div>
+      {#if updater.step === "found" && updater.notes}<p>{updater.notes}</p>{/if}
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {:else if error}<Status message={error} onRetry={load} />
@@ -112,7 +129,7 @@
   dd { margin: 0; }
   em { display: block; margin-top: 2px; color: var(--text); font-size: 12px; font-style: normal; }
   kbd { padding: 2px 6px; border: 1px solid var(--outline); border-radius: 4px; font: inherit; font-size: 12px; }
-  p { padding: 24px 0 0; color: var(--text-3); }
+  p { padding: 4px 0 0; color: var(--text-2); line-height: 1.4; white-space: pre-line; }
   .error { padding-top: 16px; color: var(--text); }
   footer { display: flex; justify-content: flex-end; margin-top: 16px; }
 </style>

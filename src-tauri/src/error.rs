@@ -24,6 +24,14 @@ pub enum AppError {
     Shortcut(String),
     #[error("Bilgisayarla birlikte başlatma ayarlanamadı: {0}")]
     Autostart(String),
+    #[error("Yayınlanmış bir sürüm bulunamadı.")]
+    UpdateNotPublished,
+    #[error("Güncelleme sunucusuna ulaşılamadı. İnternet bağlantını denetleyip yeniden dene.")]
+    UpdateConnection,
+    #[error("İndirilen güncelleme doğrulanamadı, bu yüzden kurulmadı.")]
+    UpdateRejected,
+    #[error("Güncelleme tamamlanamadı: {0}")]
+    Update(String),
     #[error("Pencere hatası: {0}")]
     Tauri(#[from] tauri::Error),
     #[error("Veri hatası: {0}")]

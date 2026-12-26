@@ -9,6 +9,7 @@ Windows için YouTube Music masaüstü istemcisi. Rust ve Tauri 2 ile yazıldı.
 - Beğenme, liste oluşturma, düzenleme ve sıralama
 - Sistem tepsisi, mini oynatıcı, medya tuşları, genel kısayollar, şarkı bildirimi, bilgisayarla birlikte başlama
 - Koyu, açık ve Windows ile aynı tema
+- Uygulama içinden güncelleme
 
 | Kısayol | İş |
 | --- | --- |
@@ -64,6 +65,22 @@ Günlükler: `%LOCALAPPDATA%\io.github.suleymanfatihunal.ytmdesktop\logs`. Ayrı
 npm run tauri build
 ```
 
-Dosya `src-tauri\target\release\bundle\nsis` klasöründe oluşur. Yönetici izni istemez. Sürüm numarası `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` ve `package.json` içinde birlikte artırılır.
+Dosya `src-tauri\target\release\bundle\nsis` klasöründe oluşur. Yönetici izni istemez. Tauri ilk derlemede NSIS aracını indirir.
 
 Bağımlılıklar değişince `npm run licenses` ile `src-tauri/licenses.txt` yenilenir; bu dosya uygulamayla birlikte kurulur.
+
+### Sürüm yayınlama
+
+Uygulama, Ayarlar'daki "Güncellemeleri denetle" ile bu deponun son GitHub yayınına bakar, kurulum dosyasını indirir, imzasını doğrular ve kurar. Depo herkese açık değilken yayınlar görünmez ve uygulama "Yayınlanmış bir sürüm bulunamadı" der.
+
+Bir kez yapılır:
+
+1. `npx tauri signer generate -w "$HOME\.tauri\ytm-desktop.key"` ile imza anahtarı oluşturulur. `.key` dosyası gizlidir ve yedeklenir; kaybolursa kurulu uygulamalar yeni sürümleri kabul etmez.
+2. `.key.pub` dosyasının içeriği `src-tauri/tauri.conf.json` içindeki `pubkey` alanına yazılır.
+3. `.key` dosyasının içeriği GitHub'da Settings > Secrets and variables > Actions altında `TAURI_SIGNING_PRIVATE_KEY` adıyla kaydedilir. Anahtar parolalıysa parolası `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` olur.
+
+Her sürümde:
+
+1. `src-tauri/Cargo.toml` içindeki sürüm artırılır (tek yer burasıdır) ve `CHANGELOG.md` dosyasına o sürümün notları yazılır.
+2. `main` dalına gönderilince GitHub kurulum dosyasını derler, imzalar ve taslak yayın açar.
+3. Taslak GitHub'daki Releases sayfasında denetlenip "Publish release" ile yayınlanır. Kullanıcılar güncellemeyi ancak bundan sonra görür.

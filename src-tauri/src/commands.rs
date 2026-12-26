@@ -8,7 +8,7 @@ use tauri::{AppHandle, State};
 
 use crate::desktop::shortcuts::{self, ShortcutInfo};
 use crate::desktop::update::{self, UpdateInfo};
-use crate::desktop::{MediaControls, notify, tray, window};
+use crate::desktop::{MediaControls, memory, notify, tray, window};
 use crate::engine::{self, EngineState};
 use crate::error::Result;
 use crate::model::content::{
@@ -51,6 +51,7 @@ pub fn engine_report(
         notify::track(&app, &snapshot);
         tray::update(&app, &snapshot);
     }
+    memory::update(&app);
     Ok(())
 }
 

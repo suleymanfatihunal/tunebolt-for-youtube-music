@@ -17,11 +17,11 @@ pub enum Theme {
     Light,
     /// Windows'un temasını izler.
     Auto,
-    /// Zemini çalan şarkının kapağından alır.
-    Cover,
-    Midnight,
-    Sunset,
-    Forest,
+    /// Bundan sonrakilerin tasarımı arayüzdedir (src/lib/styles/themes).
+    Glass,
+    Vinyl,
+    Magazine,
+    Stereo,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

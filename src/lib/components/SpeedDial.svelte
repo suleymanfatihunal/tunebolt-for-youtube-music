@@ -29,7 +29,7 @@
   <div class="page" style:grid-template-columns="repeat({columns}, minmax(0, 1fr))">
     {#each page as item}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <article oncontextmenu={(event) => ui.openMenu(event, itemMenu(item))} data-prefetch={item.link ? hashOf({ name: "browse", ...item.link }) : undefined}>
+      <article class="dial-tile" oncontextmenu={(event) => ui.openMenu(event, itemMenu(item))} data-prefetch={item.link ? hashOf({ name: "browse", ...item.link }) : undefined}>
         <button class="open" aria-label={item.title} onclick={() => open(item)}>
           <img src={sized(item.thumbnail, 360)} alt="" loading="lazy" decoding="async" />
           <span class="title">

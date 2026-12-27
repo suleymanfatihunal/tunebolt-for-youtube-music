@@ -1,0 +1,92 @@
+/* Plak: sıcak ahşap tonları, zarfından çıkan plaklar ve oynatıcıda dönen bir pikap. */
+@import "@fontsource/young-serif/400.css";
+
+:root[data-design="vinyl"] {
+  --bg: #1b130d;
+  --bar: #2a1d13;
+  --surface: #35261a;
+  --ink: 247 234 211;
+  --text: #f7ead3;
+  --text-soft: rgb(var(--ink) / 0.72);
+  --text-3: rgb(var(--ink) / 0.62);
+  --button: #e8a13a;
+  --button-text: #1b130d;
+  --button-hover: #f2b659;
+  --panel: transparent;
+  --player: #120c08;
+  --page: radial-gradient(70% 80% at 60% 0%, #4a2f1b, transparent 75%), #1b130d;
+  --progress: #e8a13a;
+  --switch: #e8a13a;
+  --radius: 3px;
+  --radius-tile: 3px;
+  --radius-thumb: 50%;
+  --radius-menu: 6px;
+  --header-overlap: 0px;
+  --serif: "Young Serif", Georgia, serif;
+
+  h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -0.01em; }
+  .card .title, .dial-tile .title, .caption b, .player-bar .title { font-family: var(--serif); font-size: 15px; font-weight: 400; }
+
+  /* İnce, ortalanmış simge sütunu. */
+  .guide { display: flex; flex-direction: column; justify-content: center; width: 84px; border-right: 1px solid rgb(var(--ink) / 0.12); background: rgb(0 0 0 / 0.22); }
+  .guide > header { position: absolute; top: 0; padding-left: 26px; }
+  .guide > header .icon-button { display: none; }
+  .guide .logo { display: flex; }
+  .guide .logo span { display: none; }
+  .guide .entry { height: 76px; border-radius: 0; font-size: 11px; }
+  .guide .entry:hover { background: none; color: var(--button); }
+  .guide .entry.active { background: none; box-shadow: inset 3px 0 var(--button); }
+  .top-bar .box, .top-bar .box.open { border-width: 0 0 1px; border-radius: 0; background: none; }
+  .top-bar .box:focus-within { background: var(--surface); }
+  .chips button { border: 1px solid var(--outline); border-radius: 18px; background: none; }
+  .chips button[aria-pressed="true"] { background: var(--button); }
+
+  /* Plak zarfın arkasında bekler, imleç gelince yana kayar. */
+  .card:not(.artist, .video) .cover { overflow: visible; isolation: isolate; background: none; }
+  .card:not(.artist, .video) .cover::before {
+    content: ""; position: absolute; z-index: -1; inset: 3%; border-radius: 50%;
+    background: radial-gradient(circle, #1b130d 3%, #e8a13a 4% 17%, #0d0a08 18% 24%, #2b221b 25% 26%, #0d0a08 27% 40%, #2b221b 41% 42%, #0d0a08 43% 56%, #2b221b 57% 58%, #0d0a08 59%);
+    transform: translateX(7%); transition: transform 0.55s cubic-bezier(0.25, 0.9, 0.3, 1);
+  }
+  .card:not(.artist, .video):hover .cover::before { transform: translateX(36%) rotate(140deg); }
+  .card .cover > .open { overflow: hidden; border-radius: 3px; box-shadow: 0 6px 16px rgb(0 0 0 / 0.45); transition: transform 0.55s cubic-bezier(0.25, 0.9, 0.3, 1); }
+  .card.artist .cover > .open { border-radius: 50%; }
+  .card:not(.artist, .video):hover .cover > .open { transform: translateX(-5%) rotate(-1.5deg); }
+  .card .play { background: var(--button); color: var(--button-text); }
+  .scroller:not(.rows, .dial, .buttons, .episodes) { gap: 40px; margin: -10px -10px 0; padding: 10px 10px 14px; scroll-padding: 10px; }
+  .dial-tile { transition: transform 0.4s cubic-bezier(0.25, 0.9, 0.3, 1); }
+  .dial-tile:hover { transform: rotate(-1.5deg) translateY(-4px); }
+
+  /* Sayfalar kasadaki plaklar gibi yandan çevrilir. */
+  .viewport .content { animation: flip 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Çubuktaki plak, üst kenardan taşar. */
+  .player-bar { grid-template-columns: minmax(0, 1fr) max-content minmax(max-content, 1fr); height: 84px; padding: 0 20px; }
+  .player-bar .middle { order: 1; justify-content: flex-start; padding: 0; }
+  .player-bar .left { order: 2; gap: 6px; }
+  .player-bar .right { order: 3; }
+  .player-bar .now { gap: 20px; }
+  .player-bar .now img {
+    width: 104px; height: 104px; margin-top: -34px; padding: 29px; border-radius: 50%;
+    background: repeating-radial-gradient(circle, #0d0a08 0 2px, #241c16 2.6px 3.4px); clip-path: circle(50%);
+    transition: transform 0.8s cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  @media (max-width: 935px) {
+    .player-bar { padding: 0 8px; }
+    .player-bar .now { gap: 10px; margin-right: 4px; }
+    .player-bar .now img { width: 60px; height: 60px; margin-top: 0; padding: 15px; }
+  }
+  .player-bar .now:hover img { transform: rotate(90deg); }
+  .player-bar .title { font-size: 17px; }
+  .player-bar .play { width: 60px; height: 60px; border: 2px solid var(--button); color: var(--button); }
+  .player-bar .play svg { width: 26px; height: 26px; }
+
+  @media (min-width: 861px) { .player-page { grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); } }
+  .player-page { animation: fade 0.3s; }
+  .player-page aside { animation: flip 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .player-page .caption b { font-size: 26px; }
+  .player-page .tabs button { font-family: var(--serif); font-weight: 400; }
+  .player-page .queue-row.selected { box-shadow: inset 3px 0 var(--button); }
+  .lines button { font-family: var(--serif); font-size: 26px; font-weight: 400; }
+}
+@keyframes flip { from { opacity: 0; transform: perspective(1400px) translateX(90px) rotateY(-16deg); } }

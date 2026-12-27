@@ -33,7 +33,7 @@
   const isActive = (id: string) => router.route.name === "browse" && router.route.browseId === id;
 </script>
 
-<nav class={{ collapsed }} aria-label={t("Main menu")}>
+<nav class={["guide", { collapsed }]} aria-label={t("Main menu")}>
   <header>
     <button class="icon-button" aria-label={t("Menu")} onclick={onToggle}><Icon path={iconMenu} /></button>
     <button class="logo" aria-label={t("Home")} onclick={() => router.browse(HOME)}><Logo /></button>

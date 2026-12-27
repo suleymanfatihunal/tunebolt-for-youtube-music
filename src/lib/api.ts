@@ -31,7 +31,7 @@ export interface Account {
   photo: string | null;
 }
 
-export type Theme = "dark" | "light" | "auto" | "cover" | "midnight" | "sunset" | "forest";
+export type Theme = "dark" | "light" | "auto" | "glass" | "vinyl" | "magazine" | "stereo";
 
 export interface Settings {
   theme: Theme;

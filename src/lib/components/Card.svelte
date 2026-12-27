@@ -21,7 +21,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<article oncontextmenu={(event) => ui.openMenu(event, itemMenu(item))} class={{ artist: item.kind === "artist", video: isVideo }}>
+<article oncontextmenu={(event) => ui.openMenu(event, itemMenu(item))} class={["card", { artist: item.kind === "artist", video: isVideo }]}>
   <div class="cover" data-prefetch={item.link ? hashOf({ name: "browse", ...item.link }) : undefined}>
     <button class="open" aria-label={item.title} onclick={open}>
       <img src={sized(item.thumbnail, 360)} alt="" loading="lazy" decoding="async" />

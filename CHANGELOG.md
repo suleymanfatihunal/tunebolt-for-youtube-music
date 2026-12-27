@@ -4,7 +4,7 @@ The notes of each version appear in the app's Settings and in the GitHub release
 
 ## Unreleased
 
-- Four new themes in Settings: Song cover, whose background takes the colors of the playing song, Midnight, Sunset and Forest
+- Four new themes in Settings, each with its own layout, lettering and motion: Glass (floating panels in the colors of the playing song), Vinyl (a turntable that spins while music plays), Magazine (paper, large headlines, navigation at the top) and Stereo (an amber display with chunky keys above the page)
 - Rounded icons in the style of the current YouTube Music, with short animations when you press them
 
 ## 0.1.3

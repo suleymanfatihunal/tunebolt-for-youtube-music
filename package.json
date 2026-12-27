@@ -10,7 +10,11 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@fontsource-variable/playfair-display": "^6.0.1",
     "@fontsource-variable/roboto": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/vt323": "^6.0.1",
+    "@fontsource/young-serif": "^6.0.1",
     "@tauri-apps/api": "^2.13.0"
   },
   "devDependencies": {

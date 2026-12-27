@@ -166,7 +166,7 @@
 </script>
 
 <div class="viewport" bind:this={viewport} {onscroll}>
-  {#if backdrop && !theme.colored}<Backdrop src={backdrop} />{/if}
+  {#if backdrop && !theme.designed}<Backdrop src={backdrop} />{/if}
   <div class={["content", { "two-columns": isAlbum }]}>
     {#if error}
       <Status message={error} onRetry={() => refresh()} />

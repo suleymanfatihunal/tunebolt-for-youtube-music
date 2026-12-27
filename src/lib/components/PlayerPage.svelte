@@ -6,9 +6,11 @@
   import { queueMenu } from "../menus";
   import { player } from "../state/player.svelte";
   import { Reorder } from "../state/reorder.svelte";
+  import { theme } from "../state/theme.svelte";
   import { ui } from "../state/ui.svelte";
   import EngineView from "./EngineView.svelte";
   import Icon from "./Icon.svelte";
+  import Turntable from "./Turntable.svelte";
   import ShelfView from "./ShelfView.svelte";
   import Status from "./Status.svelte";
   import SyncedLyrics from "./SyncedLyrics.svelte";
@@ -88,7 +90,7 @@
   </div>
 {/snippet}
 
-<div class={["page", { "with-video": player.videoShown }]}>
+<div class={["page", "player-page", { "with-video": player.videoShown }]}>
   <div class="main">
     {#if s.canSwitch && !s.adPlaying}
       <div class="versions" role="group" aria-label={t("Version")}>
@@ -96,10 +98,12 @@
         <button aria-pressed={s.videoMode} onclick={() => player.setVideoMode(true)}>{t("Video")}</button>
       </div>
     {/if}
-    <div class="stage">
+    <div class={["stage", { paused: !s.playing }]}>
       {#if player.videoShown}<div class="video"><EngineView /></div>
+      {:else if theme.current === "vinyl"}<Turntable src={sized(s.artwork, 544) ?? undefined} label={s.title ?? ""} />
       {:else if s.artwork}<img src={sized(s.artwork, 1080)} alt={s.title ?? ""} />{/if}
     </div>
+    {#if theme.designed}<p class="caption"><b class="ellipsis">{s.title}</b><span class="ellipsis">{s.artist}</span></p>{/if}
   </div>
   <aside>
     <div class="tabs" role="tablist">
@@ -136,6 +140,8 @@
   .stage { display: grid; place-items: center; flex: 1; width: 100%; min-height: 0; container-type: size; }
   .video { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000; }
   .main img { max-width: 100%; max-height: 100%; min-height: 0; width: 640px; object-fit: contain; border-radius: var(--radius); }
+  .caption { display: grid; flex: none; gap: 4px; width: min(100%, 640px); color: var(--text-2); font-size: 16px; text-align: center; }
+  .caption b { font-size: 22px; font-weight: 700; }
   aside { display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--divider); }
   .tabs button { flex: 1; height: 48px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--text-2); font-weight: 500; white-space: nowrap; }

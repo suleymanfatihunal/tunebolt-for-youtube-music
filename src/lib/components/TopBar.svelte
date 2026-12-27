@@ -98,7 +98,7 @@
   }
 </script>
 
-<header class={{ scrolled }}>
+<header class={["top-bar", { scrolled }]}>
   <button class="icon-button back" aria-label={t("Back")} onclick={() => window.history.back()}><Icon path={iconArrowLeft} /></button>
   <div class={["box", { open }]}>
     <Icon path={iconSearch} />

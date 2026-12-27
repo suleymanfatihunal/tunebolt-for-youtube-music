@@ -24,7 +24,7 @@
   const canShuffle = $derived(player.queue.items.length > 0);
 </script>
 
-<footer aria-label={t("Player")}>
+<footer class="player-bar" aria-label={t("Player")}>
   <SeekBar bind:dragging />
   <div class="left">
     <button class="icon-button back" aria-label={t("Previous")} onclick={() => player.send({ kind: "previous" })}><Icon path={iconSkipPrevious} /></button>

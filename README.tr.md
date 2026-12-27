@@ -37,7 +37,7 @@ TuneBolt, YouTube Music'i kendi penceresinde açar. Alıştığın görünümü 
 - Sistem tepsisi, hep üstte duran mini oynatıcı, bilgisayarla birlikte başlama
 - Medya tuşları ve Windows medya denetimleri, ileri geri sarma dahil
 - Genel kısayollar ve şarkı bildirimi
-- Koyu, açık ya da Windows ile aynı tema; ayrıca biri çalan şarkının kapağına uyan dört renkli tema
+- Koyu, açık ya da Windows ile aynı tema; ayrıca yerleşimi ve hareketleri farklı dört tasarım: Cam, Plak, Dergi ve Müzik seti
 - Uygulama içinden güncelleme; her güncellemenin imzası kurulmadan önce doğrulanır
 
 ## İndirme

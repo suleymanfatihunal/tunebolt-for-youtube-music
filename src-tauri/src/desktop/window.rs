@@ -53,19 +53,19 @@ pub fn background(theme: Theme) -> Color {
     match theme {
         Theme::Light => LIGHT,
         Theme::Dark | Theme::Auto => DARK,
-        // Renkli temaların `--bg` değerleri (src/lib/styles/app.css).
-        Theme::Cover => Color(17, 24, 27, 255),
-        Theme::Midnight => Color(8, 12, 28, 255),
-        Theme::Sunset => Color(23, 9, 17, 255),
-        Theme::Forest => Color(7, 19, 15, 255),
+        // Tasarım temalarının `--bg` değerleri (src/lib/styles/themes).
+        Theme::Glass => Color(17, 24, 27, 255),
+        Theme::Vinyl => Color(27, 19, 13, 255),
+        Theme::Magazine => Color(244, 239, 230, 255),
+        Theme::Stereo => Color(23, 24, 26, 255),
     }
 }
 
 pub fn native_theme(theme: Theme) -> Option<tauri::Theme> {
     match theme {
-        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Light | Theme::Magazine => Some(tauri::Theme::Light),
         Theme::Auto => None,
-        Theme::Dark | Theme::Cover | Theme::Midnight | Theme::Sunset | Theme::Forest => Some(tauri::Theme::Dark),
+        Theme::Dark | Theme::Glass | Theme::Vinyl | Theme::Stereo => Some(tauri::Theme::Dark),
     }
 }
 

@@ -15,7 +15,10 @@ const MISSING_TEXTS = {
 const COPIED = [
   { name: "Material Symbols", version: "0.51.0", license: "Apache-2.0", url: "https://github.com/google/material-design-icons", file: "material-symbols.txt" },
 ];
-const NPM_PACKAGES = ["@fontsource-variable/roboto", "@tauri-apps/api", "svelte"];
+const NPM_PACKAGES = [
+  "@fontsource/ibm-plex-mono", "@fontsource/vt323", "@fontsource/young-serif", "@fontsource-variable/playfair-display", "@fontsource-variable/roboto",
+  "@tauri-apps/api", "svelte",
+];
 
 function licenseTexts(folder) {
   return readdirSync(folder, { withFileTypes: true })

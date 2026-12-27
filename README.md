@@ -46,7 +46,7 @@ TuneBolt gives YouTube Music its own window. It keeps the look you know, plays t
 - System tray, always-on-top miniplayer and start with Windows
 - Media keys and the Windows media controls, including seeking
 - Global shortcuts and song notifications
-- Dark, light or the same theme as Windows, and four color themes, one of which follows the cover of the playing song
+- Dark, light or the same theme as Windows, plus four designs with their own layout and motion: Glass, Vinyl, Magazine and Stereo
 - Updates from inside the app, each one checked against a signature before it is installed
 
 ## Download

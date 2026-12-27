@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiCheck, mdiPlus } from "@mdi/js";
+  import { iconAdd, iconCheck } from "../icons";
   import { untrack } from "svelte";
   import { getPlaylistOptions, type PlaylistOption, type Privacy } from "../api";
   import { sized } from "../format";
@@ -64,14 +64,14 @@
               onclick={() => dialog.kind === "save" && finish(library.edit(option.playlistId, { kind: "add", videoId: dialog.videoId }, t("Saved to {0}", option.title)))}>
               {#if option.thumbnail}<img src={sized(option.thumbnail, 96)} alt="" />{:else}<span class="blank"></span>{/if}
               <span class="text"><b class="ellipsis">{option.title}</b>{#if option.detail}<span class="ellipsis">{option.detail}</span>{/if}</span>
-              {#if option.contains}<Icon path={mdiCheck} />{/if}
+              {#if option.contains}<Icon path={iconCheck} />{/if}
             </button>
           {:else}<Status message={t("You don't have any playlists yet")} />{/each}
         {/if}
       </div>
       <footer>
         <button type="button" class="pill filled" onclick={() => dialog.kind === "save" && (ui.dialog = { kind: "create", videoId: dialog.videoId })}>
-          <Icon path={mdiPlus} size={20} /> {t("New playlist")}
+          <Icon path={iconAdd} size={20} /> {t("New playlist")}
         </button>
       </footer>
     {:else}

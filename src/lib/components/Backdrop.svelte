@@ -1,26 +1,19 @@
 <script lang="ts">
-  import { sized } from "../format";
+  import { blurCover, loadCover } from "../cover";
 
-  /** Kapağın bulanık yansıması. Küçük bir tuvale bir kez çizilir; canlı bulanıklaştırma kaydırmayı yavaşlatıyordu. */
+  /** Sayfanın başındaki kapağın bulanık yansıması. */
   let { src }: { src: string } = $props();
   const WIDTH = 64;
   const HEIGHT = 32;
   let canvas: HTMLCanvasElement;
   let ready = $state(false);
 
-  $effect(() => {
-    const image = new Image();
-    image.onload = () => {
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      context.filter = "blur(6px) saturate(1.4)";
-      // Kenarlar bulanıklıkla kararmasın diye taşarak çizilir.
-      context.drawImage(image, -12, -28, WIDTH + 24, WIDTH + 24);
+  $effect(() =>
+    loadCover(src, (image) => {
+      blurCover(canvas, image, 6);
       ready = true;
-    };
-    image.src = sized(src, 60) ?? src;
-    return () => (image.onload = null);
-  });
+    }),
+  );
 </script>
 
 <canvas bind:this={canvas} width={WIDTH} height={HEIGHT} class={{ ready }} aria-hidden="true"></canvas>

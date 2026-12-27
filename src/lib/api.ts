@@ -31,8 +31,10 @@ export interface Account {
   photo: string | null;
 }
 
+export type Theme = "dark" | "light" | "auto" | "cover" | "midnight" | "sunset" | "forest";
+
 export interface Settings {
-  theme: "dark" | "light" | "auto";
+  theme: Theme;
   closeToTray: boolean;
   alwaysOnTop: boolean;
   notifications: boolean;

@@ -21,6 +21,17 @@
   --button-text: #0f0f0f;
   --button-hover: #d9d9d9;
   --red: #f03;
+  --progress: var(--red);
+  /* Sayfanın arkası, üst çubukla yan menünün zemini, oynatıcı çubuğu. */
+  --page: var(--bg);
+  --panel: var(--bg);
+  --player: var(--bar);
+  --radius: 4px;
+  --radius-thumb: 2px;
+  --radius-tile: 8px;
+  --radius-menu: 2px;
+  /* Sayfa üst çubuğun altından bu kadar geçer. */
+  --header-overlap: var(--nav-height);
   --nav-height: 64px;
   --guide-width: 240px;
   --player-height: 72px;
@@ -46,6 +57,53 @@
     --button-hover: #272727;
   }
 }
+
+/* Renkli temalar koyu temanın üstüne kurulur. Zemin tek seferde çizilen, kıpırdamayan bir geçiştir;
+   üstündeki yüzeyler saydamdır, bu yüzden sayfa üst çubuğun altına girmez. */
+[data-theme="cover"], [data-theme="midnight"], [data-theme="sunset"], [data-theme="forest"] {
+  --panel: transparent;
+  --text-soft: rgb(var(--ink) / 0.72);
+  --text-3: rgb(var(--ink) / 0.62);
+  --outline: rgb(var(--ink) / 0.14);
+  --divider: rgb(var(--ink) / 0.1);
+  --radius: 12px;
+  --radius-thumb: 6px;
+  --radius-tile: 12px;
+  --radius-menu: 12px;
+  --header-overlap: 0px;
+}
+[data-theme="cover"] {
+  --bg: #11181b;
+  --bar: #182125;
+  --surface: #222d32;
+  --player: rgb(4 7 9 / 0.55);
+  --progress: #fff;
+  --page: radial-gradient(90% 90% at 0% 100%, #46302b, transparent 65%), radial-gradient(110% 110% at 100% 0%, #28474f, transparent 70%), #152024;
+}
+[data-theme="midnight"] {
+  --bg: #080c1c;
+  --bar: #131935;
+  --surface: #1b2347;
+  --player: #090d20;
+  --progress: #8fa4ff;
+  --page: radial-gradient(100% 90% at 10% 0%, #1f2d70, transparent 65%), radial-gradient(90% 90% at 100% 100%, #3a1f63, transparent 65%), #080c1c;
+}
+[data-theme="sunset"] {
+  --bg: #170911;
+  --bar: #2b121d;
+  --surface: #3a1927;
+  --player: #14080f;
+  --progress: #ff8a70;
+  --page: radial-gradient(90% 100% at 0% 0%, #6e1f30, transparent 70%), radial-gradient(90% 100% at 100% 100%, #26306f, transparent 70%), #170911;
+}
+[data-theme="forest"] {
+  --bg: #07130f;
+  --bar: #10241e;
+  --surface: #183229;
+  --player: #06110d;
+  --progress: #63d8b0;
+  --page: radial-gradient(100% 90% at 0% 0%, #17524a, transparent 65%), radial-gradient(80% 90% at 100% 100%, #41401c, transparent 65%), #07130f;
+}
 @media (min-width: 1150px) {
   :root { --gutter: 98px; --shelf-title: 34px; --card: calc((100% - 120px) / 6); }
 }
@@ -53,7 +111,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body {
-  background: var(--bg);
+  background: var(--page);
   color: var(--text);
   font: 400 14px/1.2 "Roboto Variable", Roboto, Arial, sans-serif;
   user-select: none;
@@ -74,6 +132,12 @@ h1, h2, h3, p { margin: 0; }
   display: grid; place-items: center; flex: none;
   width: 40px; height: 40px; border-radius: 50%;
 }
+/* Basılan simge küçülür, bırakınca hafif yaylanarak döner. Yalnızca ekran kartında yapılan dönüşümler. */
+.icon-button, .round, .pill, .arrow, .entry { transition: background-color 0.15s, color 0.15s; }
+:is(.icon-button, .round, .play, .play-list, .pill, .arrow, .entry) svg { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+:is(.icon-button, .round, .play, .play-list, .pill, .arrow, .entry):active:not(:disabled) svg { transform: scale(0.86); transition-duration: 0.08s; }
+.icon-button.back:active svg { transform: translateX(-3px); }
+.icon-button.forward:active svg { transform: translateX(3px); }
 .icon-button:hover:not(:disabled) { background: var(--hover); }
 .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

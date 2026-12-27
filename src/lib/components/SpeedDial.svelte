@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiChevronRight, mdiDotsVertical, mdiPin, mdiPlay } from "@mdi/js";
+  import { iconChevronRight, iconMore, iconPin, iconPlay } from "../icons";
   import type { Item } from "../api";
   import { sized } from "../format";
   import { itemMenu } from "../menus";
@@ -34,15 +34,15 @@
           <img src={sized(item.thumbnail, 360)} alt="" loading="lazy" decoding="async" />
           <span class="title">
             <span class="ellipsis">{item.title}</span>
-            {#if item.link}<Icon path={mdiChevronRight} />{/if}
+            {#if item.link}<Icon path={iconChevronRight} />{/if}
           </span>
-          {#if !item.link}<span class="play"><Icon path={mdiPlay} size={48} /></span>{/if}
+          {#if !item.link}<span class="play"><Icon path={iconPlay} size={34} /></span>{/if}
         </button>
         {#if item.link && item.playlistId}
-          <button class="play-list" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}><Icon path={mdiPlay} size={28} /></button>
+          <button class="play-list" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}><Icon path={iconPlay} size={20} /></button>
         {/if}
-        {#if item.pinned}<span class="pin" title={t("Pinned")}><Icon path={mdiPin} size={14} /></span>{/if}
-        <button class="menu" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={mdiDotsVertical} /></button>
+        {#if item.pinned}<span class="pin" title={t("Pinned")}><Icon path={iconPin} size={14} /></span>{/if}
+        <button class="menu" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={iconMore} /></button>
       </article>
     {/each}
   </div>
@@ -51,7 +51,7 @@
 <style>
   .measure { width: 100%; height: 0; margin-right: calc(-100% - 16px); }
   .page { display: grid; align-content: start; gap: 12px 16px; width: 100%; }
-  article { position: relative; overflow: hidden; border-radius: 8px; background: var(--surface); color: #fff; }
+  article { position: relative; overflow: hidden; border-radius: var(--radius-tile); background: var(--surface); color: #fff; }
   .open { position: relative; z-index: 0; display: block; width: 100%; }
   img { width: 100%; aspect-ratio: 1; }
   .title { position: absolute; z-index: 1; inset: 0; display: flex; align-items: flex-end; padding: 8px; background: linear-gradient(to top, rgb(0 0 0 / 0.8), transparent 50%); font-weight: 500; line-height: 20px; }

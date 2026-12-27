@@ -11,7 +11,11 @@ const LICENSE_FILE = /^(licen[sc]e|copying|unlicense|notice)/i;
 const MISSING_TEXTS = {
   "https://github.com/wravery/webview2-rs": "webview2-rs.txt",
 };
-const NPM_PACKAGES = ["@fontsource-variable/roboto", "@mdi/js", "@tauri-apps/api", "svelte"];
+/** Paket olarak kurulmayan, dosyası depoda duran işler. */
+const COPIED = [
+  { name: "Material Symbols", version: "0.51.0", license: "Apache-2.0", url: "https://github.com/google/material-design-icons", file: "material-symbols.txt" },
+];
+const NPM_PACKAGES = ["@fontsource-variable/roboto", "@tauri-apps/api", "svelte"];
 
 function licenseTexts(folder) {
   return readdirSync(folder, { withFileTypes: true })
@@ -25,6 +29,10 @@ function npmPackages() {
     const { version, license, repository } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
     return { name, version, license, url: repository?.url ?? repository, texts: licenseTexts(folder) };
   });
+}
+
+function copiedWorks() {
+  return COPIED.map(({ file, ...item }) => ({ ...item, texts: [readFileSync(join(root, "scripts", "licenses", file), "utf8").trim()] }));
 }
 
 /** Yalnızca Windows uygulamasına giren paketler; derleme araçları sayılmaz. */
@@ -60,7 +68,7 @@ function withTexts(item, _, all) {
   return { ...item, texts };
 }
 
-const packages = [...npmPackages(), ...cargoPackages()]
+const packages = [...npmPackages(), ...copiedWorks(), ...cargoPackages()]
   .map(withTexts)
   .sort((a, b) => a.name.localeCompare(b.name, "en"));
 const byText = new Map();

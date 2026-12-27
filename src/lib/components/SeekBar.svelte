@@ -20,7 +20,7 @@
   oninput={(e) => (dragging = Number(e.currentTarget.value))} onchange={commit} />
 
 <style>
-  input { --accent: var(--red); position: absolute; top: -8px; left: 0; width: 100%; }
+  input { --accent: var(--progress); position: absolute; top: -8px; left: 0; width: 100%; }
   input:hover::-webkit-slider-runnable-track { height: 4px; }
   input:hover::-webkit-slider-thumb { margin-top: -4px; }
 </style>

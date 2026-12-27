@@ -5,6 +5,7 @@
   import { library } from "../state/library.svelte";
   import { player } from "../state/player.svelte";
   import { router, type Route } from "../state/router.svelte";
+  import { theme } from "../state/theme.svelte";
   import { ui } from "../state/ui.svelte";
   import Backdrop from "./Backdrop.svelte";
   import Header from "./Header.svelte";
@@ -165,7 +166,7 @@
 </script>
 
 <div class="viewport" bind:this={viewport} {onscroll}>
-  {#if backdrop}<Backdrop src={backdrop} />{/if}
+  {#if backdrop && !theme.colored}<Backdrop src={backdrop} />{/if}
   <div class={["content", { "two-columns": isAlbum }]}>
     {#if error}
       <Status message={error} onRetry={() => refresh()} />
@@ -194,8 +195,8 @@
 </div>
 
 <style>
-  .viewport { position: absolute; z-index: 0; inset: 0; overflow: hidden auto; }
-  .content { padding: calc(var(--nav-height) + 8px) var(--gutter) 48px; animation: appear 0.2s; }
+  .viewport { position: absolute; z-index: 0; inset: calc(var(--nav-height) - var(--header-overlap)) 0 0; overflow: hidden auto; }
+  .content { padding: calc(var(--header-overlap) + 8px) var(--gutter) 48px; animation: appear 0.2s; }
   @keyframes appear { from { opacity: 0; } }
   .chips { display: flex; gap: 12px; margin: 38px 0 46px; overflow-x: auto; scrollbar-width: none; }
   .head + .body .chips { margin-top: 0; }
@@ -205,7 +206,7 @@
   .two-columns .head { display: flex; justify-content: center; margin-bottom: 32px; }
   @media (min-width: 1150px) {
     .two-columns { display: grid; grid-template-columns: 261px minmax(0, 1fr); gap: 40px; padding-inline: 96px 82px; }
-    .two-columns .head { margin-inline: -16px; position: sticky; top: calc(var(--nav-height) + 8px); align-self: start; max-height: calc(100vh - 170px); padding-top: 56px; overflow: hidden auto; scrollbar-width: none; }
+    .two-columns .head { margin-inline: -16px; position: sticky; top: calc(var(--header-overlap) + 8px); align-self: start; max-height: calc(100vh - 170px); padding-top: 56px; overflow: hidden auto; scrollbar-width: none; }
     .two-columns .body { padding-top: 56px; }
   }
 </style>

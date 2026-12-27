@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { mdiClose } from "@mdi/js";
+  import { iconClose } from "./lib/icons";
   import { onMount, untrack } from "svelte";
   import { reopenEngine } from "./lib/api";
+  import CoverBackground from "./lib/components/CoverBackground.svelte";
   import EngineView from "./lib/components/EngineView.svelte";
   import Icon from "./lib/components/Icon.svelte";
   import Menu from "./lib/components/Menu.svelte";
@@ -17,6 +18,7 @@
   import { forgetAll, prefetch } from "./lib/state/pages";
   import { player } from "./lib/state/player.svelte";
   import { hashOf, parseHash, router } from "./lib/state/router.svelte";
+  import { theme } from "./lib/state/theme.svelte";
   import { ui } from "./lib/state/ui.svelte";
   import { t } from "./lib/i18n";
 
@@ -112,12 +114,13 @@
 
 <svelte:window bind:innerWidth={width} bind:online onkeydown={onKey} onpointerover={onHover} />
 
+{#if theme.current === "cover"}<CoverBackground src={player.shown.artwork} />{/if}
 {#if ui.mini}<MiniView />
 {:else}
 <div class="app">
   <div class="upper">
     <SideNav {collapsed} onToggle={toggleMenu} />
-    <main>
+    <main class={{ covered: theme.colored && router.playerOpen && player.active }}>
       <TopBar bind:this={topBar} scrolled={scrolled || router.playerOpen} />
       {#key `${session}${hashOf(router.route)}`}<PageView route={router.route} onScroll={(value) => (scrolled = value)} />{/key}
       {#if router.playerOpen && player.active}<PlayerPage />
@@ -126,7 +129,7 @@
         <div class="notice" role="alert">
           <span>{notice}</span>
           {#if stuck}<button class="pill" onclick={reopen}>{t("Try again")}</button>
-          {:else if online}<button class="icon-button" aria-label={t("Close")} onclick={() => (player.error = null)}><Icon path={mdiClose} size={20} /></button>{/if}
+          {:else if online}<button class="icon-button" aria-label={t("Close")} onclick={() => (player.error = null)}><Icon path={iconClose} size={20} /></button>{/if}
         </div>
       {/if}
     </main>
@@ -146,6 +149,9 @@
   .app { display: flex; flex-direction: column; height: 100vh; }
   .upper { display: flex; flex: 1; min-height: 0; }
   main { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+  /* Renkli temalarda oynatıcı sayfası saydamdır; altındaki sayfa görünmez ve çizilmez. */
+  main > :global(.viewport) { transition: opacity 0.2s, visibility 0.2s; }
+  .covered > :global(.viewport) { visibility: hidden; opacity: 0; }
   /* Sitedeki küçük oynatıcı gibi: klip ve reklam başka sayfadayken de görünür. */
   .mini { position: absolute; z-index: 2; right: 24px; bottom: 16px; height: 180px; aspect-ratio: 16 / 9; background: #000; box-shadow: 0 4px 22px 3px rgb(0 0 0 / 0.4); }
   .notice.toast { position: fixed; z-index: 30; bottom: 88px; }

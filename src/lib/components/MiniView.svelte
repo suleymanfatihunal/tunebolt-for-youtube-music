@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { mdiArrowExpand, mdiPause, mdiPlay, mdiSkipNext, mdiSkipPrevious } from "@mdi/js";
+  import { iconExpand, iconSkipNext, iconSkipPrevious } from "../icons";
   import { sized } from "../format";
   import { player } from "../state/player.svelte";
   import { ui } from "../state/ui.svelte";
   import EngineView from "./EngineView.svelte";
   import Icon from "./Icon.svelte";
   import LikeButtons from "./LikeButtons.svelte";
+  import PlayPause from "./PlayPause.svelte";
   import SeekBar from "./SeekBar.svelte";
   import { t } from "../i18n";
 
@@ -25,16 +26,16 @@
     {/if}
     <div class="controls">
       <span class="side">{#if s.videoId && !s.adPlaying && !player.pending}<LikeButtons videoId={s.videoId} like={s.like} />{/if}</span>
-      <button class="icon-button" aria-label={t("Previous")} onclick={() => player.send({ kind: "previous" })}><Icon path={mdiSkipPrevious} size={28} /></button>
-      <button class="icon-button play" aria-label={s.playing ? t("Pause") : t("Play")} onclick={() => player.toggle()}><Icon path={s.playing ? mdiPause : mdiPlay} size={40} /></button>
-      <button class="icon-button" aria-label={t("Next")} onclick={() => player.send({ kind: "next" })}><Icon path={mdiSkipNext} size={28} /></button>
-      <span class="side end"><button class="icon-button" title={t("Close miniplayer")} aria-label={t("Close miniplayer")} onclick={() => ui.setMini(false)}><Icon path={mdiArrowExpand} /></button></span>
+      <button class="icon-button back" aria-label={t("Previous")} onclick={() => player.send({ kind: "previous" })}><Icon path={iconSkipPrevious} /></button>
+      <button class="icon-button play" aria-label={s.playing ? t("Pause") : t("Play")} onclick={() => player.toggle()}><PlayPause playing={s.playing} size={30} /></button>
+      <button class="icon-button forward" aria-label={t("Next")} onclick={() => player.send({ kind: "next" })}><Icon path={iconSkipNext} /></button>
+      <span class="side end"><button class="icon-button" title={t("Close miniplayer")} aria-label={t("Close miniplayer")} onclick={() => ui.setMini(false)}><Icon path={iconExpand} /></button></span>
     </div>
   </div>
 </div>
 
 <style>
-  .mini { display: flex; flex-direction: column; height: 100vh; background: var(--bar); }
+  .mini { display: flex; flex-direction: column; height: 100vh; background: var(--player); }
   .stage { display: grid; place-items: center; flex: 1; min-height: 0; background: #000; }
   .stage img { width: 100%; height: 100%; min-height: 0; }
   .video { width: 100%; aspect-ratio: 16 / 9; }

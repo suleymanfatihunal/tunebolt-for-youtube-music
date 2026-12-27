@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiDotsVertical, mdiPlay, mdiVolumeHigh } from "@mdi/js";
+  import { iconMore, iconPlay, iconVolumeHigh } from "../icons";
   import { tick, untrack } from "svelte";
   import { getLyrics, getPage, getSyncedLyrics, getTrackTabs, type LyricLine, type Lyrics, type Page, type QueueItem } from "../api";
   import { sized } from "../format";
@@ -80,11 +80,11 @@
   <div class={["queue-row", { selected }]} data-drop={reorder.edge(index)} oncontextmenu={(event) => ui.openMenu(event, queueMenu(item, index))}
     {...index < player.queue.items.length ? reorder.handlers(index) : {}}>
   <button class="open" aria-current={selected} onclick={() => (selected ? player.toggle() : player.playQueueItem(item, index))}>
-    <span class="thumb"><img src={sized(item.thumbnail, 64)} alt="" loading="lazy" /><i><Icon path={selected && s.playing ? mdiVolumeHigh : mdiPlay} size={20} /></i></span>
+    <span class="thumb"><img src={sized(item.thumbnail, 64)} alt="" loading="lazy" /><i><Icon path={selected && s.playing ? iconVolumeHigh : iconPlay} size={selected && s.playing ? 20 : 14} /></i></span>
     <span class="text"><b class="ellipsis">{item.title}</b><span class="ellipsis">{item.artist}</span></span>
     <span class="duration">{item.duration ?? ""}</span>
   </button>
-  <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, queueMenu(item, index))}><Icon path={mdiDotsVertical} size={20} /></button>
+  <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, queueMenu(item, index))}><Icon path={iconMore} size={20} /></button>
   </div>
 {/snippet}
 
@@ -126,7 +126,7 @@
 </div>
 
 <style>
-  .page { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 36%, 520px); gap: 48px; padding: calc(var(--nav-height) + 24px) 48px 0; background: var(--bg); animation: rise 0.25s cubic-bezier(0.2, 0, 0, 1); }
+  .page { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 36%, 520px); gap: 48px; padding: calc(var(--nav-height) + 24px) 48px 0; background: var(--panel); animation: rise 0.25s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes rise { from { transform: translateY(100%); } }
   .main { display: flex; flex-direction: column; align-items: center; gap: 16px; min-height: 0; padding-bottom: 24px; }
   .versions { display: flex; flex: none; border-radius: 100px; background: rgb(var(--ink) / 0.1); }
@@ -135,7 +135,7 @@
   .versions [aria-pressed="true"] { color: var(--text); }
   .stage { display: grid; place-items: center; flex: 1; width: 100%; min-height: 0; container-type: size; }
   .video { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000; }
-  .main img { max-width: 100%; max-height: 100%; min-height: 0; width: 640px; object-fit: contain; border-radius: 4px; }
+  .main img { max-width: 100%; max-height: 100%; min-height: 0; width: 640px; object-fit: contain; border-radius: var(--radius); }
   aside { display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--divider); }
   .tabs button { flex: 1; height: 48px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--text-2); font-weight: 500; white-space: nowrap; }
@@ -147,6 +147,7 @@
   .queue-row { display: flex; align-items: center; height: 57px; padding-left: 8px; border-bottom: 1px solid rgb(var(--ink) / 0.1); content-visibility: auto; contain-intrinsic-size: auto 57px; }
   .queue-row:hover, .queue-row.selected { background: var(--hover); }
   .thumb { position: relative; flex: none; width: 32px; height: 32px; }
+  .thumb img, i { border-radius: var(--radius-thumb); }
   .thumb img { width: 100%; height: 100%; }
   i { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; opacity: 0; }
   .queue-row:hover i, .selected i { opacity: 1; }

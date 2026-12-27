@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiArrowLeft } from "@mdi/js";
+  import { iconArrowLeft } from "../icons";
   import { player } from "../state/player.svelte";
   import EngineView from "./EngineView.svelte";
   import Icon from "./Icon.svelte";
@@ -10,7 +10,7 @@
 
 <div class="view">
   <header>
-    <button class="icon-button" aria-label={t("Cancel sign-in")} onclick={player.cancelSignIn}><Icon path={mdiArrowLeft} /></button>
+    <button class="icon-button" aria-label={t("Cancel sign-in")} onclick={player.cancelSignIn}><Icon path={iconArrowLeft} /></button>
     <h1>{t("Sign in with Google")}</h1>
   </header>
   <div class="page"><EngineView /></div>

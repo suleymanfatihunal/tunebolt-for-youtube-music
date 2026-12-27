@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { mdiEmoticonOutline, mdiMusicCircleOutline, mdiPodcast, mdiTrendingUp } from "@mdi/js";
+  import { iconMood, iconNewRelease, iconPodcast, iconTrendingUp } from "../icons";
   import type { Item } from "../api";
   import { hashOf, router } from "../state/router.svelte";
   import Icon from "./Icon.svelte";
 
   const ICONS: Record<string, string> = {
-    MUSIC_NEW_RELEASE: mdiMusicCircleOutline,
-    TRENDING_UP: mdiTrendingUp,
-    STICKER_EMOTICON: mdiEmoticonOutline,
-    BROADCAST: mdiPodcast,
+    MUSIC_NEW_RELEASE: iconNewRelease,
+    TRENDING_UP: iconTrendingUp,
+    STICKER_EMOTICON: iconMood,
+    BROADCAST: iconPodcast,
   };
 
   /** Sayfa düğmesi: simgeli olan Keşfet'in başındadır, renkli şeritli olan ruh hali veya türdür. */

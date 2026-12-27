@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiDotsVertical, mdiPlay } from "@mdi/js";
+  import { iconMore, iconPlay } from "../icons";
   import type { Item } from "../api";
   import { sized } from "../format";
   import { itemMenu } from "../menus";
@@ -27,16 +27,16 @@
       <img src={sized(item.thumbnail, 360)} alt="" loading="lazy" decoding="async" />
     </button>
     {#if playable && item.kind !== "artist"}
-      <button class="play" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}><Icon path={mdiPlay} size={28} /></button>
+      <button class="play" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}><Icon path={iconPlay} size={20} /></button>
     {/if}
-    <button class="menu" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={mdiDotsVertical} /></button>
+    <button class="menu" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={iconMore} /></button>
   </div>
   <button class="title" onclick={open}>{item.title}</button>
   <p>{#each item.columns as runs}<Runs {runs} />{/each}</p>
 </article>
 
 <style>
-  .cover { position: relative; overflow: hidden; border-radius: 4px; background: var(--surface); }
+  .cover { position: relative; overflow: hidden; border-radius: var(--radius); background: var(--surface); }
   .artist .cover { border-radius: 50%; }
   .open { display: block; width: 100%; }
   img { width: 100%; aspect-ratio: 1; }

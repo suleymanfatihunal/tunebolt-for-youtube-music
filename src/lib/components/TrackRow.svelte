@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiAlphaEBox, mdiDotsVertical, mdiPlay, mdiPlaylistPlus, mdiVolumeHigh } from "@mdi/js";
+  import { iconExplicit, iconMore, iconPlay, iconPlaylistPlus, iconVolumeHigh } from "../icons";
   import type { Item } from "../api";
   import { sized } from "../format";
   import { itemMenu, type RowActions } from "../menus";
@@ -27,14 +27,14 @@
   <button class="lead" aria-label={item.videoId ? t("Play {0}", item.title) : item.title} onclick={activate}>
     {#if item.thumbnail}<img src={sized(item.thumbnail, 120)} alt="" loading="lazy" decoding="async" />
     {:else}<span class="index">{item.index ?? ""}</span>{/if}
-    <span class="overlay"><Icon path={current && player.playing ? mdiVolumeHigh : mdiPlay} /></span>
+    <span class="overlay">{#if current && player.playing}<Icon path={iconVolumeHigh} />{:else}<Icon path={iconPlay} size={18} />{/if}</span>
   </button>
   {#if item.thumbnail && item.index}<span class="index rank">{item.index}</span>{/if}
   <div class="text">
     <button class="title ellipsis" onclick={activate}>{item.title}</button>
     {#if variant !== "table"}
       <p class="ellipsis">
-        {#if item.explicit}<span class="explicit" title={t("Explicit")}><Icon path={mdiAlphaEBox} size={16} /></span>{/if}
+        {#if item.explicit}<span class="explicit" title={t("Explicit")}><Icon path={iconExplicit} size={16} /></span>{/if}
         {#each item.columns as runs, i}{#if i}{" • "}{/if}<Runs {runs} />{/each}
       </p>
     {/if}
@@ -44,24 +44,25 @@
   {/if}
   <div class="tools">
     {#if item.videoId && variant !== "compact"}<LikeButtons videoId={item.videoId} like={item.like} />{/if}
-    <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item, actions))}><Icon path={mdiDotsVertical} /></button>
+    <button class="icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item, actions))}><Icon path={iconMore} /></button>
   </div>
   {#if item.duration}<span class="duration">{item.duration}</span>{/if}
   {#if onAdd && item.videoId}
-    <button class="icon-button" title={t("Add to playlist")} aria-label={t("Add {0} to playlist", item.title)} onclick={() => onAdd(item)}><Icon path={mdiPlaylistPlus} /></button>
+    <button class="icon-button" title={t("Add to playlist")} aria-label={t("Add {0} to playlist", item.title)} onclick={() => onAdd(item)}><Icon path={iconPlaylistPlus} /></button>
   {/if}
 </div>
 
 <style>
   .row { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 8px; }
-  .lead { position: relative; display: grid; place-items: center; flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 2px; }
+  .lead { position: relative; display: grid; place-items: center; flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: var(--radius-thumb); }
   .artist .lead { border-radius: 50%; }
   img { width: 100%; height: 100%; }
   .index { color: var(--text-3); font-size: 16px; font-weight: 500; }
   .rank { flex: none; width: 40px; color: var(--text); text-align: center; }
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; opacity: 0; }
   /* Kapağı olmayan satırda simge, sıra numarasının yerine geçer. */
-  .index + .overlay { background: var(--bg); color: var(--text); }
+  .index + .overlay { background: none; color: var(--text); }
+  .row:hover .lead .index, .current .lead .index, .lead:focus-visible .index { visibility: hidden; }
   .row:hover .overlay, .current .overlay, .lead:focus-visible .overlay { opacity: 1; }
   .text { display: grid; flex: 1; gap: 3px; min-width: 0; justify-items: start; }
   .title { max-width: 100%; font-weight: 500; text-align: left; }

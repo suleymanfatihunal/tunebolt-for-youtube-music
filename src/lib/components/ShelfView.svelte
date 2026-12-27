@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiChevronLeft, mdiChevronRight, mdiSortVariant } from "@mdi/js";
+  import { iconChevronLeft, iconChevronRight, iconSort } from "../icons";
   import type { Item, Shelf, SortOption } from "../api";
   import { sized } from "../format";
   import type { RowActions } from "../menus";
@@ -87,8 +87,8 @@
         <button class="pill outlined" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>{shelf.moreLabel ?? t("More")}</button>
       {/if}
       {#if carousel && !(atStart && atEnd)}
-        <button class="arrow" aria-label={t("Previous")} disabled={atStart} onclick={() => page(-1)}><Icon path={mdiChevronLeft} /></button>
-        <button class="arrow" aria-label={t("Next")} disabled={atEnd} onclick={() => page(1)}><Icon path={mdiChevronRight} /></button>
+        <button class="arrow" aria-label={t("Previous")} disabled={atStart} onclick={() => page(-1)}><Icon path={iconChevronLeft} /></button>
+        <button class="arrow" aria-label={t("Next")} disabled={atEnd} onclick={() => page(1)}><Icon path={iconChevronRight} /></button>
       {/if}
     </header>
   {/if}
@@ -117,7 +117,7 @@
   {:else if episodes}
     {#each shelf.items as item}<EpisodeRow {item} />{/each}
   {:else}
-    {#if onSort && shelf.sorts.length}<button class="sort" aria-haspopup="menu" onclick={openSorts}><Icon path={mdiSortVariant} />{t("Sort")}</button>{/if}
+    {#if onSort && shelf.sorts.length}<button class="sort" aria-haspopup="menu" onclick={openSorts}><Icon path={iconSort} />{t("Sort")}</button>{/if}
     <div class="list {listVariant}" role="list">{#each shelf.items as item, i}<div class="slot" role="listitem" data-drop={reorder.edge(i)} {...editing?.move ? reorder.handlers(i) : {}}><TrackRow {item} variant={listVariant} actions={rowActions(i)} {onAdd} /></div>{/each}</div>
     {#if shelf.more && shelf.title}
       <button class="pill outlined all" onclick={() => router.browse(shelf.more!.browseId, shelf.more!.params)}>{t("Show all")}</button>

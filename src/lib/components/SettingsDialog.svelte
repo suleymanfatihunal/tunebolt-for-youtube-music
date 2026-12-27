@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getVersion } from "@tauri-apps/api/app";
-  import { getSettings, getShortcuts, saveSettings, type Settings, type ShortcutInfo } from "../api";
+  import { getSettings, getShortcuts, saveSettings, type Settings, type ShortcutInfo, type Theme } from "../api";
+  import { theme } from "../state/theme.svelte";
   import { ui } from "../state/ui.svelte";
   import { updater } from "../state/update.svelte";
   import Status from "./Status.svelte";
@@ -27,6 +28,11 @@
     },
   ];
 
+  const themes: [Theme, string][] = [
+    ["dark", t("Dark")], ["light", t("Light")], ["auto", t("Same as Windows")],
+    ["cover", t("Song cover")], ["midnight", t("Midnight")], ["sunset", t("Sunset")], ["forest", t("Forest")],
+  ];
+
   let settings = $state.raw<Settings | null>(null);
   let shortcuts = $state.raw<ShortcutInfo[]>([]);
   let version = $state("");
@@ -51,6 +57,7 @@
     error = null;
     try {
       await saveSettings(settings);
+      if (part.theme) theme.apply(part.theme);
       if ("shortcuts" in part) shortcuts = await getShortcuts();
     } catch (cause) {
       settings = before;
@@ -69,14 +76,15 @@
   {#if settings}
     <div class="body">
       <h3>{t("Appearance")}</h3>
-      <label class="row">
-        <span><b>{t("Theme")}</b></span>
-        <select value={settings.theme} onchange={(event) => change({ theme: event.currentTarget.value as Settings["theme"] })}>
-          <option value="dark">{t("Dark")}</option>
-          <option value="light">{t("Light")}</option>
-          <option value="auto">{t("Same as Windows")}</option>
-        </select>
-      </label>
+      <div class="themes" role="radiogroup" aria-label={t("Theme")}>
+        {#each themes as [id, label] (id)}
+          <label>
+            <input type="radio" name="theme" value={id} checked={settings.theme === id} onchange={() => change({ theme: id })} />
+            <span class="sample {id}" data-theme={id}></span>
+            {label}
+          </label>
+        {/each}
+      </div>
       {#each groups as { title, toggles } (title)}
         <h3>{title}</h3>
         {#each toggles as { key, label, detail } (key)}
@@ -124,11 +132,26 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 48px; padding: 8px 0; }
   .row > span { display: grid; gap: 4px; color: var(--text-2); line-height: 1.3; }
   b { color: var(--text); font-weight: 500; }
-  select { padding: 8px 12px; border: 1px solid var(--outline); border-radius: 4px; background: var(--bg); color: var(--text); font: inherit; }
-  input { position: relative; flex: none; width: 36px; height: 14px; margin: 3px 0; border-radius: 7px; background: rgb(var(--ink) / 0.3); appearance: none; cursor: pointer; transition: background 0.15s; }
-  input::after { content: ""; position: absolute; top: -3px; left: 0; width: 20px; height: 20px; border-radius: 50%; background: #bdbdbd; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); transition: transform 0.15s, background 0.15s; }
-  input:checked { background: rgb(62 166 255 / 0.5); }
-  input:checked::after { background: #3ea6ff; transform: translateX(16px); }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; padding: 8px 0; }
+  .themes label { position: relative; display: grid; gap: 8px; justify-items: center; color: var(--text-2); font-size: 12px; text-align: center; cursor: pointer; }
+  .themes label:has(:checked) { color: var(--text); font-weight: 500; }
+  .themes input { position: absolute; opacity: 0; }
+  /* Küçük pencere: sayfanın zemini, iki kapak ve altta oynatıcı. */
+  .sample { position: relative; width: 100%; height: 64px; overflow: hidden; border-radius: 10px; background: var(--page); box-shadow: 0 0 0 1px rgb(var(--ink) / 0.15); transition: box-shadow 0.2s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .sample::before { content: ""; position: absolute; top: 14px; left: 14px; width: 18px; height: 18px; border-radius: 4px; background: var(--shape); box-shadow: 26px 0 var(--shape), 52px 0 var(--shape); }
+  .sample::after { content: ""; position: absolute; inset: auto 0 0; height: 14px; border-top: 2px solid var(--progress); background: var(--player); }
+  .sample { --shape: rgb(255 255 255 / 0.28); }
+  .sample.dark { --page: #030303; --player: #212121; --progress: #f03; }
+  .sample.light { --page: #fff; --player: #f2f2f2; --progress: #f03; --shape: rgb(0 0 0 / 0.16); }
+  .sample.auto { --page: linear-gradient(115deg, #030303 50%, #fff 50.5%); --player: linear-gradient(115deg, #212121 50%, #f2f2f2 50.5%); --progress: #f03; --shape: rgb(128 128 128 / 0.5); }
+  .themes label:hover .sample { box-shadow: 0 0 0 1px rgb(var(--ink) / 0.4); }
+  .themes label:active .sample { transform: scale(0.96); }
+  .themes :checked + .sample { box-shadow: 0 0 0 2px var(--bar), 0 0 0 4px var(--text); }
+  .themes :focus-visible + .sample { outline: 2px solid var(--text); outline-offset: 6px; }
+  [role="switch"] { position: relative; flex: none; width: 36px; height: 14px; margin: 3px 0; border-radius: 7px; background: rgb(var(--ink) / 0.3); appearance: none; cursor: pointer; transition: background 0.15s; }
+  [role="switch"]::after { content: ""; position: absolute; top: -3px; left: 0; width: 20px; height: 20px; border-radius: 50%; background: #bdbdbd; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); transition: transform 0.15s, background 0.15s; }
+  [role="switch"]:checked { background: rgb(62 166 255 / 0.5); }
+  [role="switch"]:checked::after { background: #3ea6ff; transform: translateX(16px); }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 4px 0 0; color: var(--text-2); }
   .off { opacity: 0.5; }
   dd { margin: 0; }

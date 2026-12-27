@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiBookmark, mdiBookmarkOutline, mdiCompass, mdiCompassOutline, mdiHome, mdiHomeOutline, mdiMenu, mdiPin, mdiPlay, mdiPlus } from "@mdi/js";
+  import { iconAdd, iconBookmark, iconBookmarkOutline, iconCompass, iconCompassOutline, iconHome, iconHomeOutline, iconMenu, iconPin, iconPlay } from "../icons";
   import { untrack } from "svelte";
   import { getPage, getSavedPage, type Item, type Page } from "../api";
   import { library } from "../state/library.svelte";
@@ -12,9 +12,9 @@
 
   let { collapsed, onToggle }: { collapsed: boolean; onToggle: () => void } = $props();
   const entries = [
-    { id: HOME, label: t("Home"), icon: mdiHomeOutline, active: mdiHome },
-    { id: EXPLORE, label: t("Explore"), icon: mdiCompassOutline, active: mdiCompass },
-    { id: LIBRARY, label: t("Library"), icon: mdiBookmarkOutline, active: mdiBookmark },
+    { id: HOME, label: t("Home"), icon: iconHomeOutline, active: iconHome },
+    { id: EXPLORE, label: t("Explore"), icon: iconCompassOutline, active: iconCompass },
+    { id: LIBRARY, label: t("Library"), icon: iconBookmarkOutline, active: iconBookmark },
   ];
   let playlists = $state.raw<Item[]>([]);
   const PLAYLISTS = "guide";
@@ -35,7 +35,7 @@
 
 <nav class={{ collapsed }} aria-label={t("Main menu")}>
   <header>
-    <button class="icon-button" aria-label={t("Menu")} onclick={onToggle}><Icon path={mdiMenu} /></button>
+    <button class="icon-button" aria-label={t("Menu")} onclick={onToggle}><Icon path={iconMenu} /></button>
     <button class="logo" aria-label={t("Home")} onclick={() => router.browse(HOME)}><Logo /></button>
   </header>
   {#each entries as entry (entry.id)}
@@ -47,15 +47,15 @@
   {/each}
   {#if !signedOut && (signedIn || playlists.length) && !collapsed}
     <hr />
-    <button class="sign-in" onclick={() => (ui.dialog = { kind: "create", videoId: null })}><Icon path={mdiPlus} size={20} /> {t("New playlist")}</button>
+    <button class="sign-in" onclick={() => (ui.dialog = { kind: "create", videoId: null })}><Icon path={iconAdd} size={20} /> {t("New playlist")}</button>
     {#each playlists as playlist (playlist.link?.browseId)}
       <div class="playlist-row">
         <button data-prefetch={hashOf({ name: "browse", ...playlist.link! })} class={["playlist", { active: isActive(playlist.link!.browseId) }]} onclick={() => router.browse(playlist.link!.browseId)}>
           <span class="ellipsis">{playlist.title}</span>
-          <span class="detail ellipsis">{#if playlist.pinned}<Icon path={mdiPin} size={12} />{/if}{playlist.columns.flat().map((run) => run.text).join("")}</span>
+          <span class="detail ellipsis">{#if playlist.pinned}<Icon path={iconPin} size={12} />{/if}{playlist.columns.flat().map((run) => run.text).join("")}</span>
         </button>
         {#if playlist.playlistId}
-          <button class="play" aria-label={t("Play {0}", playlist.title)} onclick={() => player.openItem(playlist)}><Icon path={mdiPlay} size={18} /></button>
+          <button class="play" aria-label={t("Play {0}", playlist.title)} onclick={() => player.openItem(playlist)}><Icon path={iconPlay} size={13} /></button>
         {/if}
       </div>
     {/each}
@@ -67,7 +67,7 @@
 </nav>
 
 <style>
-  nav { width: var(--guide-width); padding: 0 8px; border-right: 1px solid var(--divider); background: var(--bg); overflow: hidden auto; }
+  nav { width: var(--guide-width); padding: 0 8px; border-right: 1px solid var(--divider); background: var(--panel); overflow: hidden auto; }
   header { display: flex; align-items: center; gap: 4px; height: var(--nav-height); margin-bottom: 8px; padding-left: 8px; }
   .logo { display: flex; align-items: center; height: 40px; }
   .entry { display: flex; align-items: center; gap: 20px; width: 100%; height: 48px; padding: 0 16px; border-radius: 8px; font-size: 16px; font-weight: 500; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiAccountCircle, mdiArrowLeft, mdiClose, mdiDotsVertical, mdiHistory, mdiMagnify } from "@mdi/js";
+  import { iconAccount, iconArrowLeft, iconClose, iconHistory, iconMore, iconSearch } from "../icons";
   import { removeSearch, searchHistory, searchSuggestions } from "../api";
   import { sized } from "../format";
   import { accountMenu, appMenu } from "../menus";
@@ -99,26 +99,26 @@
 </script>
 
 <header class={{ scrolled }}>
-  <button class="icon-button back" aria-label={t("Back")} onclick={() => window.history.back()}><Icon path={mdiArrowLeft} /></button>
+  <button class="icon-button back" aria-label={t("Back")} onclick={() => window.history.back()}><Icon path={iconArrowLeft} /></button>
   <div class={["box", { open }]}>
-    <Icon path={mdiMagnify} />
+    <Icon path={iconSearch} />
     <input bind:this={input} bind:value={query} type="text" spellcheck="false" autocomplete="off"
       placeholder={t("Search songs, albums, artists, podcasts")} aria-label={t("Search")} role="combobox" aria-expanded={open} aria-controls="search-options"
       onfocus={onFocus} onblur={() => (focused = false)} oninput={onInput} onkeydown={onKey} />
     {#if query}
       <button class="icon-button" aria-label={t("Clear search")} onmousedown={(e) => e.preventDefault()}
-        onclick={() => { query = ""; input.focus(); }}><Icon path={mdiClose} /></button>
+        onclick={() => { query = ""; input.focus(); }}><Icon path={iconClose} /></button>
     {/if}
     {#if open}
       <ul id="search-options" role="listbox">
         {#each options as option, i (option)}
           <li role="option" aria-selected={i === highlighted} class={{ highlighted: i === highlighted }}>
             <button class="option" tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => submit(option)}>
-              <Icon path={fromHistory ? mdiHistory : mdiMagnify} /><span class="ellipsis">{option}</span>
+              <Icon path={fromHistory ? iconHistory : iconSearch} /><span class="ellipsis">{option}</span>
             </button>
             {#if fromHistory}
               <button class="icon-button" tabindex="-1" aria-label={t("Remove from history")} onmousedown={(e) => e.preventDefault()}
-                onclick={() => forget(option)}><Icon path={mdiClose} size={20} /></button>
+                onclick={() => forget(option)}><Icon path={iconClose} size={20} /></button>
             {/if}
           </li>
         {/each}
@@ -127,21 +127,21 @@
   </div>
   {#if !player.loggedIn}
     <div class="signed-out">
-      <button class="icon-button" title={t("Settings")} aria-label={t("Settings")} aria-haspopup="menu" onclick={(event) => ui.openMenu(event, appMenu())}><Icon path={mdiDotsVertical} /></button>
+      <button class="icon-button" title={t("Settings")} aria-label={t("Settings")} aria-haspopup="menu" onclick={(event) => ui.openMenu(event, appMenu())}><Icon path={iconMore} /></button>
       {#if player.ready}<button class="pill filled" disabled={openingSignIn} onclick={signIn}>{openingSignIn ? t("Opening…") : t("Sign in")}</button>{/if}
     </div>
   {:else}
     <button class="icon-button account" aria-label={t("Account")} aria-haspopup="menu" onclick={openAccountMenu}>
       {#if player.account?.photo}<img src={sized(player.account.photo, 64)} alt="" />
       {:else if !player.account && !player.accountMissing}<span class="blank"></span>
-      {:else}<Icon path={mdiAccountCircle} size={32} />{/if}
+      {:else}<Icon path={iconAccount} size={32} />{/if}
     </button>
   {/if}
 </header>
 
 <style>
   header { position: absolute; z-index: 3; inset: 0 12px auto 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--nav-height); padding: 0 var(--gutter); transition: background 0.2s; }
-  .scrolled { background: var(--bg); box-shadow: 0 1px var(--divider); }
+  .scrolled { background: var(--panel); box-shadow: 0 1px var(--divider); }
   .back { position: absolute; left: calc((var(--gutter) - 40px) / 2); }
   .box { position: relative; display: flex; align-items: center; width: min(480px, 100%); height: 42px; padding-left: 16px; border: 1px solid var(--outline); border-radius: 8px; background: rgb(var(--ink) / 0.15); color: var(--text-2); }
   .box:focus-within { background: var(--surface); }

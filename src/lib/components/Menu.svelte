@@ -54,7 +54,7 @@
 
 <style>
   .shade { position: fixed; z-index: 20; inset: 0; }
-  .menu { position: fixed; z-index: 21; min-width: 220px; padding: 8px 0; border: 1px solid var(--divider); border-radius: 2px; background: var(--surface); box-shadow: 0 4px 32px rgb(0 0 0 / 0.4); outline: 0; animation: appear 0.1s; }
+  .menu { position: fixed; z-index: 21; min-width: 220px; padding: 8px 0; border: 1px solid var(--divider); border-radius: var(--radius-menu); background: var(--surface); box-shadow: 0 4px 32px rgb(0 0 0 / 0.4); outline: 0; animation: appear 0.1s; }
   @keyframes appear { from { opacity: 0; } }
   .header { display: flex; align-items: center; gap: 16px; max-width: 300px; margin-bottom: 8px; padding: 8px 16px 16px; border-bottom: 1px solid var(--divider); }
   .header img { width: 40px; height: 40px; border-radius: 50%; }

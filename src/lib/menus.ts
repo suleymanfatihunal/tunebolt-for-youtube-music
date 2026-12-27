@@ -1,7 +1,7 @@
 import {
-  mdiAccountMusic, mdiAlbum, mdiArrowDown, mdiArrowUp, mdiCogOutline, mdiDelete, mdiHistory, mdiLogout, mdiPencil, mdiPlaylistMinus, mdiPlaylistPlay, mdiPlaylistPlus,
-  mdiPlaylistRemove, mdiRadioTower, mdiShare, mdiShuffle, mdiThumbUp, mdiThumbUpOutline,
-} from "@mdi/js";
+  iconAlbum, iconArrowDown, iconArrowUp, iconArtist, iconDelete, iconEdit, iconHistory, iconLogout, iconMix, iconPlaylistPlay,
+  iconPlaylistPlus, iconPlaylistRemove, iconSettings, iconShare, iconShuffle, iconThumbUp, iconThumbUpOutline,
+} from "./icons";
 import type { Item, PageHeader, QueueItem, TextRun } from "./api";
 import { library } from "./state/library.svelte";
 import { player } from "./state/player.svelte";
@@ -22,8 +22,8 @@ function queueEntries(target: { videoId: string | null; playlistId: string | nul
   const { videoId, playlistId } = target;
   const add = (next: boolean) => player.send({ kind: "addToQueue", videoId, playlistId: videoId ? null : playlistId, next });
   return [
-    { label: t("Play next"), icon: mdiPlaylistPlay, run: () => add(true) },
-    { label: t("Add to queue"), icon: mdiPlaylistPlus, run: () => add(false) },
+    { label: t("Play next"), icon: iconPlaylistPlay, run: () => add(true) },
+    { label: t("Add to queue"), icon: iconPlaylistPlus, run: () => add(false) },
   ];
 }
 
@@ -32,10 +32,10 @@ function trackEntries(videoId: string, title: string, known: Item["like"]): Menu
   return [
     {
       label: liked ? t("Remove from liked songs") : t("Add to liked songs"),
-      icon: liked ? mdiThumbUp : mdiThumbUpOutline,
+      icon: liked ? iconThumbUp : iconThumbUpOutline,
       run: () => library.toggleLike(videoId, known, "LIKE"),
     },
-    { label: t("Save to playlist"), icon: mdiPlaylistPlus, run: () => (ui.dialog = { kind: "save", videoId, title }) },
+    { label: t("Save to playlist"), icon: iconPlaylistPlus, run: () => (ui.dialog = { kind: "save", videoId, title }) },
   ];
 }
 
@@ -49,15 +49,15 @@ export function itemMenu(item: Item, actions: RowActions | null = null): MenuEnt
   const list = playlistId ?? (item.kind === "playlist" && item.link ? item.link.browseId.replace(/^VL/, "") : null);
   const runs = item.columns.flat();
   return present([
-    videoId && item.kind !== "episode" && { label: t("Start mix"), icon: mdiRadioTower, run: () => player.openRadio(videoId, item.videoType) },
+    videoId && item.kind !== "episode" && { label: t("Start mix"), icon: iconMix, run: () => player.openRadio(videoId, item.videoType) },
     ...(item.kind !== "artist" && (videoId || list) ? queueEntries({ videoId, playlistId: list }) : []),
     ...(videoId ? trackEntries(videoId, title, item.like) : []),
-    actions?.moveUp && { label: t("Move up"), icon: mdiArrowUp, run: actions.moveUp },
-    actions?.moveDown && { label: t("Move down"), icon: mdiArrowDown, run: actions.moveDown },
-    actions && { label: t("Remove from playlist"), icon: mdiPlaylistMinus, run: actions.remove },
-    pageEntry(runs, "MPREb_", t("Go to album"), mdiAlbum),
-    item.kind !== "artist" && pageEntry(runs, "UC", t("Go to artist"), mdiAccountMusic),
-    (videoId || list || item.link) && { label: t("Share"), icon: mdiShare, run: () => library.share({ videoId, playlistId: list, link: item.link }) },
+    actions?.moveUp && { label: t("Move up"), icon: iconArrowUp, run: actions.moveUp },
+    actions?.moveDown && { label: t("Move down"), icon: iconArrowDown, run: actions.moveDown },
+    actions && { label: t("Remove from playlist"), icon: iconPlaylistRemove, run: actions.remove },
+    pageEntry(runs, "MPREb_", t("Go to album"), iconAlbum),
+    item.kind !== "artist" && pageEntry(runs, "UC", t("Go to artist"), iconArtist),
+    (videoId || list || item.link) && { label: t("Share"), icon: iconShare, run: () => library.share({ videoId, playlistId: list, link: item.link }) },
   ]);
 }
 
@@ -67,13 +67,13 @@ export function queueMenu(item: QueueItem, index: number): MenuEntry[] {
   const editable = index < items.length;
   const move = (to: number) => player.send({ kind: "moveInQueue", index, to, videoId });
   return present([
-    editable && index > 0 && { label: t("Move up"), icon: mdiArrowUp, run: () => move(index - 1) },
-    editable && index < items.length - 1 && { label: t("Move down"), icon: mdiArrowDown, run: () => move(index + 1) },
+    editable && index > 0 && { label: t("Move up"), icon: iconArrowUp, run: () => move(index - 1) },
+    editable && index < items.length - 1 && { label: t("Move down"), icon: iconArrowDown, run: () => move(index + 1) },
     editable && index !== selected && {
-      label: t("Remove from queue"), icon: mdiPlaylistRemove, run: () => player.send({ kind: "removeFromQueue", index, videoId }),
+      label: t("Remove from queue"), icon: iconPlaylistRemove, run: () => player.send({ kind: "removeFromQueue", index, videoId }),
     },
     ...(videoId ? trackEntries(videoId, title, null) : []),
-    videoId && { label: t("Share"), icon: mdiShare, run: () => library.share({ videoId }) },
+    videoId && { label: t("Share"), icon: iconShare, run: () => library.share({ videoId }) },
   ]);
 }
 
@@ -82,38 +82,38 @@ export function currentMenu(): MenuEntry[] {
   const { videoId, title, like } = player.snapshot;
   if (!videoId || !title) return [];
   return [
-    { label: t("Start mix"), icon: mdiRadioTower, run: () => player.openRadio(videoId, null) },
+    { label: t("Start mix"), icon: iconMix, run: () => player.openRadio(videoId, null) },
     ...trackEntries(videoId, title, like),
-    { label: t("Share"), icon: mdiShare, run: () => library.share({ videoId }) },
+    { label: t("Share"), icon: iconShare, run: () => library.share({ videoId }) },
   ];
 }
 
 export function accountMenu(): MenuEntry[] {
   return [
-    { label: t("Sign out"), icon: mdiLogout, run: () => player.signOut() },
-    { label: t("History"), icon: mdiHistory, run: () => router.browse("FEmusic_history") },
+    { label: t("Sign out"), icon: iconLogout, run: () => player.signOut() },
+    { label: t("History"), icon: iconHistory, run: () => router.browse("FEmusic_history") },
     ...appMenu(),
   ];
 }
 
 /** Oturum açılmadan da kullanılabilenler. */
 export function appMenu(): MenuEntry[] {
-  return [{ label: t("Settings"), icon: mdiCogOutline, run: () => (ui.dialog = { kind: "settings" }) }];
+  return [{ label: t("Settings"), icon: iconSettings, run: () => (ui.dialog = { kind: "settings" }) }];
 }
 
 export function headerMenu(header: PageHeader, browseId: string): MenuEntry[] {
   const { shuffle, radio, play, editable, title, description } = header;
   const list = editable?.playlistId ?? play?.playlistId ?? null;
   return present([
-    shuffle && { label: t("Shuffle play"), icon: mdiShuffle, run: () => player.open(shuffle) },
-    radio && { label: t("Start mix"), icon: mdiRadioTower, run: () => player.open(radio) },
+    shuffle && { label: t("Shuffle play"), icon: iconShuffle, run: () => player.open(shuffle) },
+    radio && { label: t("Start mix"), icon: iconMix, run: () => player.open(radio) },
     ...(list ? queueEntries({ videoId: null, playlistId: list }) : []),
     editable && {
       label: t("Edit playlist"),
-      icon: mdiPencil,
+      icon: iconEdit,
       run: () => (ui.dialog = { kind: "edit", title, description: description ?? "", ...editable }),
     },
-    editable && { label: t("Delete playlist"), icon: mdiDelete, run: () => (ui.dialog = { kind: "delete", playlistId: editable.playlistId, title }) },
-    { label: t("Share"), icon: mdiShare, run: () => library.share({ playlistId: list, link: { browseId, params: null } }) },
+    editable && { label: t("Delete playlist"), icon: iconDelete, run: () => (ui.dialog = { kind: "delete", playlistId: editable.playlistId, title }) },
+    { label: t("Share"), icon: iconShare, run: () => library.share({ playlistId: list, link: { browseId, params: null } }) },
   ]);
 }

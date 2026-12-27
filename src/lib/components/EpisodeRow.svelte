@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiDotsVertical, mdiPlay, mdiVolumeHigh } from "@mdi/js";
+  import { iconMore, iconPlay, iconVolumeHigh } from "../icons";
   import type { Item } from "../api";
   import { sized } from "../format";
   import { itemMenu } from "../menus";
@@ -19,12 +19,12 @@
 <div class={["episode", { card, current }]} oncontextmenu={(event) => ui.openMenu(event, itemMenu(item))}>
   <button class="lead" aria-label={t("Play {0}", item.title)} onclick={() => player.openItem(item)}>
     <img src={sized(item.thumbnail, 240)} alt="" loading="lazy" decoding="async" />
-    <span class="overlay"><Icon path={current && player.playing ? mdiVolumeHigh : mdiPlay} /></span>
+    <span class="overlay">{#if current && player.playing}<Icon path={iconVolumeHigh} />{:else}<Icon path={iconPlay} size={18} />{/if}</span>
   </button>
   <button class="title" onclick={() => player.openItem(item)}>{item.title}</button>
   <p class="detail"><Runs runs={detail} /></p>
   <p class="meta"><span class="ellipsis"><Runs runs={meta} /></span>{#if item.duration}<span class="duration">{meta.length ? " • " : ""}{item.duration}</span>{/if}</p>
-  <button class="menu icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={mdiDotsVertical} /></button>
+  <button class="menu icon-button" aria-label={t("More actions")} onclick={(event) => ui.openMenu(event, itemMenu(item))}><Icon path={iconMore} /></button>
 </div>
 
 <style>

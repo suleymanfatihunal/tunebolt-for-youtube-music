@@ -50,14 +50,22 @@ pub fn is_hidden(app: &AppHandle) -> bool {
 }
 
 pub fn background(theme: Theme) -> Color {
-    if theme == Theme::Light { LIGHT } else { DARK }
+    match theme {
+        Theme::Light => LIGHT,
+        Theme::Dark | Theme::Auto => DARK,
+        // Renkli temaların `--bg` değerleri (src/lib/styles/app.css).
+        Theme::Cover => Color(17, 24, 27, 255),
+        Theme::Midnight => Color(8, 12, 28, 255),
+        Theme::Sunset => Color(23, 9, 17, 255),
+        Theme::Forest => Color(7, 19, 15, 255),
+    }
 }
 
 pub fn native_theme(theme: Theme) -> Option<tauri::Theme> {
     match theme {
-        Theme::Dark => Some(tauri::Theme::Dark),
         Theme::Light => Some(tauri::Theme::Light),
         Theme::Auto => None,
+        Theme::Dark | Theme::Cover | Theme::Midnight | Theme::Sunset | Theme::Forest => Some(tauri::Theme::Dark),
     }
 }
 

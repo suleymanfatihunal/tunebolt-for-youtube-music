@@ -5,6 +5,8 @@ The notes of each version appear in the app's Settings and in the GitHub release
 ## Unreleased
 
 - Uses less processor time in the tray: the window is no longer drawn while you can't see it
+- Four new themes in Settings: Song cover, whose background takes the colors of the playing song, Midnight, Sunset and Forest
+- Rounded icons in the style of the current YouTube Music, with short animations when you press them
 
 ## 0.1.2
 

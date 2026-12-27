@@ -18,6 +18,7 @@
   /** Bilgisayarda saklanan eski hal gösteriliyor; yenisi arkada yükleniyor. */
   let stale = $state(false);
   let error = $state<string | null>(null);
+  /** Gösterge yalnızca bu sırada döner; sayfanın sonunda hep dönünce boşuna çizim yapılıyordu. */
   let loadingMore = $state(false);
   let moreFailed = $state(false);
   let viewport = $state<HTMLElement>();
@@ -186,7 +187,7 @@
           {#if route.name === "search"}<Status message={t("No results found")} />{/if}
         {/each}
         {#if moreFailed}<Status message={t("Couldn't load more")} onRetry={more} />
-        {:else if page.continuation}<div bind:this={sentinel}><Status loading /></div>{/if}
+        {:else if page.continuation}<div bind:this={sentinel}><Status loading={loadingMore || stale} /></div>{/if}
       </div>
     {/if}
   </div>

@@ -5,6 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use tauri::window::Color;
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Size, Window};
 
+use super::memory;
 use crate::error::{AppError, Result};
 use crate::settings::{self, Theme};
 
@@ -31,6 +32,7 @@ fn main(app: &AppHandle) -> Result<Window> {
 
 pub fn show(app: &AppHandle) -> Result<()> {
     let window = main(app)?;
+    memory::before_show(app);
     window.show()?;
     window.unminimize()?;
     window.set_focus()?;
@@ -39,7 +41,12 @@ pub fn show(app: &AppHandle) -> Result<()> {
 
 /// Tepsideyken veya simge durumundayken kullanıcı pencereyi görmez.
 pub fn is_out_of_sight(app: &AppHandle) -> bool {
-    main(app).is_ok_and(|window| !window.is_visible().unwrap_or(true) || window.is_minimized().unwrap_or(false))
+    is_hidden(app) || main(app).is_ok_and(|window| window.is_minimized().unwrap_or(false))
+}
+
+/// Pencere tepside.
+pub fn is_hidden(app: &AppHandle) -> bool {
+    main(app).is_ok_and(|window| !window.is_visible().unwrap_or(true))
 }
 
 pub fn background(theme: Theme) -> Color {

@@ -96,6 +96,8 @@
 
   .artist { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; min-height: 359px; padding-bottom: 8px; margin-bottom: 64px; }
   .hero { position: absolute; z-index: -1; inset: 0 0 auto; width: 100%; height: 423px; object-position: top; mask-image: linear-gradient(#000, transparent); opacity: 0.9; }
+  /* Renkli temalarda görsel üst çubuğun altından geçmez; üst kenarı da zemine karışır. */
+  :global([data-theme]) .hero { mask-image: linear-gradient(transparent, #000 30%, transparent); }
   .artist .secondary { margin: 4px 0 16px; }
   .artist .description { max-width: 660px; }
   .artist .actions { margin-top: 20px; }

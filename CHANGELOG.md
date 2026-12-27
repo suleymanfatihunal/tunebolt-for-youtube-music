@@ -2,7 +2,7 @@
 
 The notes of each version appear in the app's Settings and in the GitHub release.
 
-## Unreleased
+## 0.1.3
 
 - Uses less processor time in the tray: the window is no longer drawn while you can't see it
 

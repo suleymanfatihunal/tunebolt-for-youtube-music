@@ -1,6 +1,6 @@
 [package]
 name = "tunebolt"
-version = "0.1.2"
+version = "0.1.3"
 description = "Unofficial YouTube Music desktop app for Windows"
 edition = "2024"
 rust-version = "1.92"

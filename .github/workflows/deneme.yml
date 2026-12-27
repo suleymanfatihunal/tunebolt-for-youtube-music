@@ -1,0 +1,61 @@
+# Geçici: PR 6'yı denemek için, kurulu uygulamadan ayrı kimlikle taşınabilir exe. Birleştirmeden önce silinir.
+name: Tema denemesi
+on:
+  push:
+    branches: [claude/project-thread-9svgk6]
+permissions:
+  contents: read
+concurrency: { group: tema-denemesi, cancel-in-progress: true }
+defaults: { run: { shell: bash } }
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm ci && npm run build
+      - run: cd src-tauri && cargo test
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: |
+          sed -i 's/\.title("TuneBolt for YouTube Music")/.title("TuneBolt DENEME")/' src-tauri/src/lib.rs
+          grep -q 'TuneBolt DENEME' src-tauri/src/lib.rs
+          # Kendi kimliği: ayarları, oturumu ve çalışan kopyası kurulu uygulamadan ayrıdır. Güncelleme adresi bilerek boştur.
+          echo '{"productName":"TuneBolt Deneme","identifier":"io.github.suleymanfatihunal.tunebolt.deneme","plugins":{"updater":{"endpoints":["https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/download/deneme/yok.json"]}}}' > deneme.json
+          npx tauri build --no-bundle --config deneme.json
+          mkdir cikti && cp src-tauri/target/release/tunebolt.exe "cikti/TuneBolt-Deneme.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: TuneBolt-Deneme, path: cikti/TuneBolt-Deneme.exe, if-no-files-found: error, retention-days: 14 }
+      - name: Aç ve ekranı çek
+        shell: python
+        run: |
+          import base64, glob, io, json, os, sqlite3, subprocess, sys, time
+          subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pillow"], check=True)
+          from PIL import ImageGrab
+          root = os.path.join(os.environ["LOCALAPPDATA"], "io.github.suleymanfatihunal.tunebolt.deneme")
+          def run(name, seconds):
+              app = subprocess.Popen([r"cikti\TuneBolt-Deneme.exe"])
+              time.sleep(seconds)
+              alive = app.poll() is None
+              image = ImageGrab.grab().convert("RGB")
+              image.thumbnail((900, 900))
+              data = io.BytesIO(); image.save(data, "JPEG", quality=55)
+              print(f"::notice title={name}::{'acik' if alive else 'KAPANDI'} {base64.b64encode(data.getvalue()).decode()}")
+              subprocess.run(["taskkill", "/F", "/T", "/PID", str(app.pid)], capture_output=True)
+              time.sleep(2)
+          run("ilk", 30)
+          for theme in ["glass", "vinyl", "magazine", "stereo"]:
+              db = sqlite3.connect(os.path.join(root, "ytm.db"))
+              db.execute("INSERT INTO settings (key, value) VALUES ('settings', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [json.dumps({"theme": theme})])
+              db.commit(); db.close()
+              run(theme, 16)
+          logs = "".join(open(p, encoding="utf8", errors="replace").read() for p in glob.glob(os.path.join(root, "logs", "*")))
+          lines = [line for line in logs.splitlines() if "ERROR" in line or "WARN" in line][-25:]
+          print("::notice title=kayit::" + "%0A".join(lines).replace("\r", "")[:6000])

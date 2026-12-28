@@ -1,0 +1,212 @@
+// Rust tarafının doldurduğu durum ve çağırdığı işlemler.
+import { Shape } from "theme.slint";
+
+export struct CardData {
+    /// Sayfadaki yerini bulmak için: raf ve öğe sırası
+    shelf: int,
+    index: int,
+    title: string,
+    subtitle: string,
+    cover: string,
+    shape: Shape,
+    /// Çalınabilir mi (şarkı, albüm, liste)
+    playable: bool,
+    /// Tıklayınca çalar mı, sayfa mı açar
+    track: bool,
+    duration: string,
+    number: string,
+    explicit: bool,
+    video-id: string,
+    color: color,
+    /// Çoklu seçimde işaretli
+    picked: bool,
+}
+
+export enum BlockKind { title, cards, rows, track, grid, hero, artist, top, buttons, gap, loading, note }
+
+/// Sayfanın bir şeridi. Uzun sayfada yalnızca görünen şeritler çizilir.
+export struct Block {
+    kind: BlockKind,
+    title: string,
+    over: string,
+    text: string,
+    detail: string,
+    cover: string,
+    shelf: int,
+    more: bool,
+    shuffle: bool,
+    radio: bool,
+    /// 0 düğme yok, 1 kitaplıkta ya da abonelikte değil, 2 kitaplıkta
+    kept: int,
+    /// Kullanıcının kendi listesi; satırda: sürüklenerek taşınabilir
+    own: bool,
+    /// Listenin seçili sıralaması; sıralanamıyorsa boş
+    sort: string,
+    /// Kartların hepsi yatay kapaklı
+    shallow: bool,
+    items: [CardData],
+    item: CardData,
+}
+
+export struct ChipData { label: string, selected: bool }
+export struct MenuEntry { id: int, icon: image, label: string }
+export struct QueueRow { id: int, title: string, artist: string, cover: string, duration: string, playing: bool }
+export struct LineData { start: float, text: string, reading: string, meaning: string, words: [string] }
+
+export enum Tab { queue, lyrics, related }
+/// Şarkının klibi
+export enum VideoState { searching, ready, none }
+export enum LyricsState { loading, synced, plain, none }
+
+export global Page {
+    in property <[Block]> blocks;
+    in property <[ChipData]> chips;
+    in property <bool> loading;
+    in property <string> error;
+    in property <bool> can-back;
+    in property <bool> can-forward;
+    /// 0 ana sayfa, 1 keşfet, 2 kitaplık, 3 arama, -1 diğer
+    in property <int> section;
+    in-out property <length> scroll;
+    in property <[string]> suggestions;
+    in property <int> recent-count;
+    in-out property <string> query;
+
+    /// Izgaranın bir satırına sığan kart sayısı
+    callback columns-changed(int);
+    callback open-section(int);
+    callback back();
+    callback forward();
+    callback reload();
+    callback chip(int);
+    callback open(int, int);
+    callback play(int, int);
+    callback more(int);
+    callback play-page(int);
+    callback keep-page();
+    callback delete-page();
+    callback load-more();
+    callback typed(string);
+    callback search(string);
+    callback forget-search(string);
+    callback item-menu(int, int, length, length);
+
+    /// Sayfa içinde süzme
+    in-out property <bool> filtering;
+    in-out property <string> filter-text;
+    /// Artınca kutu yeniden odaklanır.
+    in-out property <int> filter-call;
+    in property <int> found;
+    callback filter(string);
+    /// Seçili satır sayısı; sıfırdan büyükken tıklamak seçer
+    in property <int> picked;
+    in property <bool> can-take-out;
+    /// Raf, öğe, son seçilenden buraya kadar
+    callback pick(int, int, bool);
+    callback pick-all();
+    callback unpick();
+    callback with-picked(int);
+    /// Raf, eski sıra, yeni sıra
+    callback move-item(int, int, int);
+    callback sort-menu(int, length, length);
+    callback edit-page();
+}
+
+export global Now {
+    in property <bool> available;
+    in property <string> title;
+    in property <string> artist;
+    in property <string> album;
+    in property <string> cover;
+    in property <string> video-id;
+    /// Uyku zamanlayıcısının kalan süresi; kapalıyken boş
+    in property <string> sleep;
+    callback sleep-menu(length, length);
+    /// Döngüye alınan bölüm (saniye); kapalıyken -1
+    in property <float> loop-start: -1;
+    in property <float> loop-end: -1;
+    in property <bool> playing;
+    in property <bool> buffering;
+    in-out property <float> position;
+    in property <float> duration;
+    in-out property <float> volume;
+    in property <bool> muted;
+    in property <bool> shuffled;
+    /// 0 kapalı, 1 tümü, 2 tek
+    in property <int> repeat;
+    /// 0 yok, 1 beğenildi, 2 beğenilmedi
+    in property <int> rating;
+    callback rate(int);
+    in property <[QueueRow]> queue;
+    in property <int> queue-index;
+    /// İki kat sırayla kullanılır; yeni kapak gizli kata konur, sonra b katı solar ya da belirir.
+    /// Kapağın renkleri: oynatıcının ve ana sayfanın arkası
+    in property <image> backdrop;
+    in property <image> backdrop-home;
+
+    in property <bool> video;
+    in property <VideoState> video-state;
+    in property <image> frame;
+    callback choose-video(bool);
+
+    in property <LyricsState> lyrics-state;
+    in property <[LineData]> lines;
+    in property <string> plain-lyrics;
+    in property <string> lyrics-source;
+    in property <int> line: -1;
+    /// Söylenen satırdaki sözcük ve ne kadarının söylendiği. `position`dan ayrıdır; yalnızca o sözcük yeniden çizilsin.
+    in property <int> word: -1;
+    in property <float> sung;
+    /// Çeviri ve Latin harfli okunuş açık mı
+    in property <bool> meaning;
+    in property <bool> reading;
+    in property <float> lyrics-shift;
+    callback toggle-meaning();
+    callback toggle-reading();
+    /// Saniye; 0 kaymayı kaldırır
+    callback shift-lyrics(float);
+    callback other-lyrics();
+    in property <[Block]> related;
+
+    callback toggle();
+    callback next();
+    callback previous();
+    callback seek(float);
+    callback set-volume(float);
+    callback toggle-mute();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    callback jump(int);
+    callback remove(int);
+    callback move(int, int);
+    callback clear-queue();
+    callback queue-menu(int, length, length);
+    callback open-artist();
+    callback open-album();
+    callback track-menu(length, length);
+    callback tab-shown(Tab);
+}
+
+export global Shell {
+    in-out property <bool> player-open;
+    in-out property <Tab> tab: Tab.queue;
+    in-out property <bool> wide: true;
+    in-out property <bool> settings-open;
+    /// Klip bütün ekranı kaplıyor
+    in-out property <bool> full;
+    in property <string> toast;
+    in property <bool> toast-visible;
+    in property <string> toast-action;
+    callback undo();
+    in property <bool> offline;
+    in property <[MenuEntry]> menu;
+    in-out property <bool> menu-open;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    callback menu-chosen(int);
+    pure callback clock(float) -> string;
+    callback key(string, bool) -> bool;
+    callback open-mini();
+    /// Ana pencerenin boyu değişti ya da ilk kez belli oldu.
+    callback resized();
+}

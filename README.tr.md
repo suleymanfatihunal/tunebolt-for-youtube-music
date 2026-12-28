@@ -1,81 +1,122 @@
 <div align="center">
 
-<img src="docs/images/hero.webp" alt="TuneBolt: Windows için resmi olmayan YouTube Music masaüstü uygulaması" width="100%">
+<img src="docs/images/hero.webp" alt="TuneBolt, resmi olmayan YouTube Music masaüstü uygulaması: ana sayfa, şarkıyla ilerleyen sözler ve mini oynatıcı" width="100%">
 
 # TuneBolt for YouTube Music
 
-**YouTube Music için hızlı ve resmi olmayan Windows masaüstü uygulaması. Rust ve Tauri ile yazıldı.**
+**Masaüstün için hafif bir YouTube Music oynatıcısı. Rust ile yazıldı, içinde tarayıcı yok.**
 
-### [⬇ Windows için indir](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
+[![Son sürüm](https://img.shields.io/github/v/release/suleymanfatihunal/tunebolt-for-youtube-music?style=flat-square&color=d90429&label=s%C3%BCr%C3%BCm)](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
+[![İndirme](https://img.shields.io/github/downloads/suleymanfatihunal/tunebolt-for-youtube-music/total?style=flat-square&color=d90429&label=indirme)](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases)
+[![Lisans: GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-1f1f23?style=flat-square)](LICENSE)
+
+### [⬇ Windows için indir](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe)
+
+[Kurulumsuz .exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) · [Linux ve bütün dosyalar](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
 
 [English](README.md) | Türkçe
 
 </div>
 
-TuneBolt, YouTube Music'i kendi penceresinde açar. Alıştığın görünümü korur, şarkıları resmi YouTube Music oynatıcısıyla çalar ve tarayıcı sekmesinde olmayanları ekler: tepsi simgesi, mini oynatıcı, genel kısayollar, şarkı bildirimi ve uygulama içinden güncelleme.
+YouTube Music masaüstü uygulamalarının çoğu, siteyi bir tarayıcı penceresinde açar. TuneBolt öyle değil: sayfaları çizen, sesi çalan ve YouTube Music ile konuşan tek bir küçük program.
 
-- **Küçük.** Kurulum dosyası yaklaşık 5 MB, çünkü içinde tarayıcı taşımaz; Windows'la gelen WebView2'yi kullanır.
-- **Hızlı.** 2020 model bir dizüstünde (Core i5-10300H) yaklaşık iki saniyede açılır, daha önce girdiğin sayfalar hemen gelir.
-- **Gizliliğine saygılı.** Oturumu Google'ın kendi sayfasında açarsın. TuneBolt kendi reklamını, izlemesini ya da sunucusunu eklemez. Müzikle ilerleyen sözler için şarkının adını, sanatçısını ve süresini [LRCLIB](https://lrclib.net)'de arar; bunu Ayarlar'dan kapatabilirsin.
+- **Hafif.** Ana sayfada yaklaşık 20 MB, çalarken 22 MB bellek; işlemcinin tek çekirdeğinin %2'si kadar.<sup>1</sup>
+- **Tanıdık.** Ana sayfa, Keşfet, Kitaplık, arama, sanatçılar, albümler ve listeler alıştığın yerde.
+- **Sana göre.** Yedi farklı düzen, kendi temaların, on bantlı ekolayzer ve 23 dil.
 
-## Ekran görüntüleri
+<sub><sup>1</sup> Görev Yöneticisi'ndeki bellek değeri (private working set). Windows, Xeon E-2244G, 1280×820 pencere, oturum açılmadan, 28 Aralık 2026'da 1.0'dan önceki son derlemeyle ölçüldü. Sözler ve klipler işlemciyi daha çok kullanır.</sub>
 
-| Oynatıcı ve sıra | Oynatma listesi, açık tema |
+## Görüntüler
+
+| Vitrin düzeni | Afiş düzeni |
 | --- | --- |
-| <img src="docs/images/player.webp" alt="Koyu temada YouTube Music oynatıcı sayfası ve şarkı sırası"> | <img src="docs/images/playlist-light.webp" alt="Açık temada YouTube Music oynatma listesi"> |
+| <img src="docs/images/showcase.webp" alt="Vitrin düzeni: kapak oynatıcıyı doldurur, sözler solda"> | <img src="docs/images/poster.webp" alt="Afiş düzeni: büyük şarkı adı ve sıra"> |
 
-<sub>Görüntülerdeki şarkılar, sanatçılar ve kapaklar uydurmadır. Uygulama Türkçe Windows'ta Türkçe açılır.</sub>
+| Açık görünüm | Ekolayzer |
+| --- | --- |
+| <img src="docs/images/light.webp" alt="Açık görünümde ana sayfa"> | <img src="docs/images/equalizer.webp" alt="On bantlı ekolayzer ve hazır ayarlar"> |
+
+<sub>Görüntülerdeki şarkılar, sanatçılar, kapaklar ve sözler uydurmadır.</sub>
 
 ## Özellikler
 
-**Müzik**
-- Ana sayfa, keşfet, kitaplık, arama, albüm, sanatçı, oynatma listesi ve podcast sayfaları
-- Sıra, karıştırma, tekrar, müzikle ilerleyen şarkı sözleri, benzer şarkılar, şarkı ile klip arasında geçiş
-- Beğenme; liste oluşturma, düzenleme ve sıralama
+**Dinlerken**
+- Sıra, karıştırma, tekrar, sıra bitince benzer şarkılar, şarkı ile klibi arasında geçiş
+- Şarkıyla ilerleyen sözler, zamanı bilinen kayıtlarda sözcük sözcük; bir satıra tıklayınca oraya gider
+- Sözlerin çevirisi ve Latin harfleriyle okunuşu
+- Hazır ayarlı on bantlı ekolayzer, ses eşitleme, hız ve perde, Sing modu, bir bölümü döngüye alma, uyku zamanlayıcısı
+- 16 kişiye kadar birlikte dinleme (yeni: şimdilik yalnızca aynı bilgisayardaki kopyalar arasında denendi)
 
-**Windows**
-- Sistem tepsisi, hep üstte duran mini oynatıcı, bilgisayarla birlikte başlama
-- Medya tuşları ve Windows medya denetimleri, ileri geri sarma dahil
-- Genel kısayollar ve şarkı bildirimi
-- Koyu, açık ya da Windows ile aynı tema
+**Müziğin**
+- Oturum açınca kitaplığın, beğendiklerin ve geçmişin; liste oluşturma, düzenleme, sıralama
+- Herkese açık Spotify listelerini ve albümlerini aktarma, dinlediklerini ListenBrainz'e yazma
+
+**Masaüstünde**
+- Üstte duran mini oynatıcı, tepsi simgesi, bilgisayarla birlikte başlama
+- Medya tuşları, sarmayı da destekleyen sistem medya denetimleri, şarkı bildirimi, genel kısayollar
+- Şarkı, sayfa ve ayar bulmak için <kbd>Ctrl</kbd> <kbd>K</kbd>
+- Koyu, açık ya da sistemle aynı görünüm, kapağın renklerini alan arka plan
 - Uygulama içinden güncelleme; her güncellemenin imzası kurulmadan önce doğrulanır
 
-## İndirme
+## Kurulum
 
-1. [Son sürümü](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest) aç ve adı `setup.exe` ile biten dosyayı indir.
-2. Çalıştır. Yönetici izni istemez.
-3. Google hesabınla oturum aç ya da oturum açmadan dinle.
+**Windows 10 ve 11.** [TuneBolt-setup.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe) dosyasını çalıştır. Yönetici izni istemez. Bir şey kurmak istemezsen [TuneBolt.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) tek dosyada uygulamanın tamamıdır.
 
-Kurulum dosyasının ücretli imza sertifikası henüz olmadığı için Windows **"Windows kişisel bilgisayarınızı korudu"** uyarısını gösterebilir. **Ek bilgi**'yi, sonra **Yine de çalıştır**'ı seç. İstersen [kendin de derleyebilirsin](docs/DEVELOPMENT.md).
+Dosyaların ücretli bir imza sertifikası olmadığı için Windows **"Windows kişisel bilgisayarınızı korudu"** diyebilir. **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas.
 
-Windows 10 veya 11 ve internet bağlantısı gerekir. Şimdiye kadar Windows 11'de denendi; Windows 10 kullanıyorsan nasıl çalıştığını yaz.
+**Linux (x86-64).** [Son sürümden](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest) `.deb` ya da `.tar.gz` dosyasını al. Ubuntu 22.04'te derlenir. Uygulama yeni sürümü haber verir, kurmak sana kalır.
 
-## Klavye kısayolları
+**macOS.** Henüz hazır dosya yok. [Kendin derleyebilirsin](docs/DEVELOPMENT.md), ama şimdiye kadar bir Mac'te kullanılmadı.
 
-| Tuşlar | İş | Nerede |
-| --- | --- | --- |
-| <kbd>Boşluk</kbd> | Oynat veya duraklat | Uygulamada |
-| <kbd>/</kbd> | Ara | Uygulamada |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>↓</kbd> | Oynat veya duraklat | Her yerde |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>→</kbd> veya <kbd>←</kbd> | Sonraki veya önceki şarkı | Her yerde |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Home</kbd> | Pencereyi göster | Her yerde |
+TuneBolt 0.1'den mi geliyorsun? Uygulama içindeki güncelleme seni buraya getirir. 1.0 yeni bir programdır: bir kez daha oturum aç ve ayarlarını yeniden seç.
 
-Her yerde çalışan kısayollar kapalı gelir, Ayarlar'dan açılır.
+## Sık sorulanlar
 
-## Bilmen gerekenler
+<details>
+<summary><b>Bu resmi YouTube Music uygulaması mı?</b></summary>
 
-- TuneBolt bağımsız bir açık kaynak projesidir. Google veya YouTube tarafından yapılmadı, onaylanmadı ve desteklenmiyor.
-- Premium şart değildir; neleri çalabileceğin, sitede olduğu gibi hesabına bağlıdır. Şimdiye kadar çoğunlukla Premium hesapla denendi.
-- Reklamları engellemez, şarkı indirmez, DRM'e dokunmaz.
-- Parolanı görmez; oturumun bilgisayarındaki WebView2 profilinde kalır.
-- YouTube Music'in herkese açık bir API'si yoktur. Uygulama sitenin kendi veri isteklerini kullanır; site değişirse bir sayfa düzeltilene kadar bozulabilir ve bu kullanım YouTube koşullarına aykırı sayılabilir.
-- Hesaplar arasında geçmek için oturumu kapatman gerekir.
-- Bu erken bir sürümdür. Sorun yaşarsan [bildir](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/issues/new/choose).
+Hayır. TuneBolt bağımsız, açık kaynaklı bir projedir. Google ya da YouTube tarafından yapılmadı, onaylanmadı ve desteklenmiyor.
+</details>
 
-## Katkı ve lisans
+<details>
+<summary><b>Google hesabım güvende mi?</b></summary>
 
-Hata bildirimi, fikir ve katkılar için [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) sayfasına bak. TuneBolt işine yaradıysa yıldız vermen başkalarının da bulmasını kolaylaştırır.
+Oturumu Google'ın kendi sayfasında açarsın: Windows'ta Microsoft Edge WebView2'de, Linux ve macOS'ta kendi Chrome, Edge, Brave ya da Chromium'unda. TuneBolt parolanı görmez. Oturum bilgisayarında kalır, Windows'ta Windows hesabınla şifrelenir.
 
-[GPL-3.0](LICENSE) © unalsoftware
+TuneBolt, YouTube Music sitesinin kullandığı belgelenmemiş hizmeti kullanır. Oradaki bir değişiklik, burada düzeltilene kadar bir şeyi bozabilir; bu kullanım YouTube'un koşullarına aykırı görülebilir ve Google, resmi olmayan uygulamalarda kullanılan hesapları kısıtlayabilir. Oturum açmadan da dinleyebilirsin.
+</details>
 
-<sub>YouTube ve YouTube Music, Google LLC'nin ticari markalarıdır. TuneBolt'un Google LLC ile bağlantısı yoktur.</sub>
+<details>
+<summary><b>Bilgisayarımdan ne çıkıyor?</b></summary>
+
+Bizim reklamımız, izleyicimiz ya da sunucumuz yok. Uygulama şunlarla konuşur:
+
+- Sayfalar, ses ve resimler için YouTube ve Google
+- Zamanlı sözler için [LRCLIB](https://lrclib.net): şarkının adı, sanatçısı ve süresi (kapatabilirsin)
+- Yalnızca sözlerin çevirisini istediğinde Google Çeviri
+- Yeni sürüme bakmak için GitHub (kapatabilirsin)
+- ListenBrainz gibi kendin bağladığın hizmetler
+- Birlikte dinlerken odadaki diğer kişiler; doğrudan ya da [iroh](https://www.iroh.computer)'un herkese açık aktarıcıları üzerinden, bu yüzden IP adresini öğrenebilirler
+</details>
+
+<details>
+<summary><b>Şarkı indirebilir miyim?</b></summary>
+
+Hayır. İndirme ve çevrimdışı çalma yok, korumalı (DRM) akışlar hiç açılmaz.
+</details>
+
+<details>
+<summary><b>YouTube Premium gerekli mi?</b></summary>
+
+Hayır. Şarkılar, oturum açık olsa da hesapsız sunulan kalitede çalar.
+</details>
+
+## Katkı
+
+Hata bildirimleri, fikirler ve değişiklik istekleri memnuniyetle karşılanır. Uygulamanın nasıl derlendiği [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) içinde (İngilizce).
+
+## Lisans
+
+[GPL-3.0](LICENSE) © unalsoftware. Kitaplıkların lisansları [THIRD_PARTY.txt](THIRD_PARTY.txt) dosyasında ve Ayarlar › Hakkında'da.
+
+<sub>YouTube ve YouTube Music, Google LLC'nin markalarıdır. TuneBolt'un Google LLC ile bağlantısı yoktur.</sub>

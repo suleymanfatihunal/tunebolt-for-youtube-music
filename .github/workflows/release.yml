@@ -1,12 +1,11 @@
-# Sürüm yayınlama: Cargo.toml'daki sürüm artınca kurulum dosyasını derler, imzalar ve taslak yayın açar.
-# Taslağı GitHub'da "Publish release" ile yayınlayana kadar hiçbir kullanıcı güncellemeyi görmez.
-name: Sürüm
+# Yayınlama: Cargo.toml'daki sürüm artınca derler, Windows'ta dener, imzalar ve yayınlar.
+# Yayınlanan sürümü açık uygulamalar birkaç saat içinde kendileri görür.
+name: Release
 
 on:
   push:
     branches: [main]
-    paths: [src-tauri/Cargo.toml]
-  # Elle çalıştırılınca, henüz yayınlanmamış taslak yeniden derlenir.
+    paths: [Cargo.toml]
   workflow_dispatch:
 
 permissions:
@@ -14,14 +13,14 @@ permissions:
 
 concurrency: release
 
+env:
+  RUST: 1.100.1
+
 jobs:
   check:
     runs-on: ubuntu-latest
-    permissions:
-      # Taslak yayınlar yalnızca yazma izniyle listelenir.
-      contents: write
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
       needed: ${{ steps.version.outputs.needed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,19 +28,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           needed=true
-          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || echo none)
           if [ "$HAS_KEY" != true ]; then
-            echo "::notice::İmza anahtarı (TAURI_SIGNING_PRIVATE_KEY) eklenmemiş; sürüm hazırlanmadı."
+            echo "::notice::İmza anahtarı (TAURI_SIGNING_PRIVATE_KEY) yok; sürüm hazırlanmadı."
             needed=false
-          elif [ "$draft" != none ] && ! { [ "$draft" = true ] && [ "$MANUAL" = true ]; }; then
-            echo "::notice::$tag zaten var; yeni sürüm için Cargo.toml'daki sürümü artır."
+          elif gh release view "v$version" > /dev/null 2>&1; then
+            echo "::notice::v$version zaten var; yeni sürüm için Cargo.toml'daki sürümü artır."
             needed=false
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "needed=$needed" >> "$GITHUB_OUTPUT"
 
   test:
@@ -50,35 +47,74 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: npm run check
-      - run: cargo test
-        working-directory: src-tauri
+      - run: rustup toolchain install $env:RUST --profile minimal; rustup default $env:RUST
+      - run: cargo test --locked
 
-  build:
+  windows:
     needs: check
     if: needs.check.outputs.needed == 'true'
+    # Geliştirirken denenen exe de Linux'ta bu araçlarla derlenir.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          rustup toolchain install "$RUST" --profile minimal --target x86_64-pc-windows-gnu && rustup default "$RUST"
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64 nsis
+      - run: cargo build --release --locked --target x86_64-pc-windows-gnu
+        env:
+          TUNEBOLT_DISCORD_APP: ${{ vars.TUNEBOLT_DISCORD_APP }}
+          TUNEBOLT_LASTFM_KEY: ${{ secrets.TUNEBOLT_LASTFM_KEY }}
+          TUNEBOLT_LASTFM_SECRET: ${{ secrets.TUNEBOLT_LASTFM_SECRET }}
+      - run: |
+          mkdir out
+          cp target/x86_64-pc-windows-gnu/release/tunebolt.exe out/TuneBolt.exe
+          makensis -V2 -DVERSION="$VERSION" -DPROGRAM="$PWD/out/TuneBolt.exe" -DOUT="$PWD/out/TuneBolt-setup.exe" packaging/windows.nsi
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    # Eski bir dağıtımda derlenen dosya yenilerinde de açılır.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+          sudo apt-get update && sudo apt-get install -y libasound2-dev libssl-dev libfontconfig-dev libxkbcommon-dev
+      - run: cargo build --release --locked
+      - run: bash packaging/linux.sh target/release/tunebolt out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+
+  # Kurulum dosyası gerçek Windows'ta: ilk kurulum, 0.1'in üstüne güncelleme, açılış ve kaldırma.
+  try:
+    needs: [check, windows]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          node-version: 24
-      - run: npm ci
-      - run: npx tauri build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installer
-          path: src-tauri/target/release/bundle/nsis/*-setup.exe
-          if-no-files-found: error
-          retention-days: 1
+          name: windows
+          path: out
+      - run: ./packaging/try-setup.ps1 -Setup out/TuneBolt-setup.exe -Version $env:VERSION
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
 
   # Anahtar, bağımlılıkların kodunu çalıştıran derlemeye değil yalnızca imzalama adımına verilir.
   sign:
-    needs: [check, build]
+    needs: [check, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,26 +122,33 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
+        working-directory: packaging/signing
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: installer
-          path: src-tauri/target/release/bundle/nsis
+          path: release
+          merge-multiple: true
       # Uygulama, imzasında sürüm numarası olmayan güncellemeyi kurmaz.
-      - run: npx tauri signer sign --app-version "${TAG#v}" src-tauri/target/release/bundle/nsis/*"_${TAG#v}_x64-setup.exe"
+      - run: |
+          for file in TuneBolt.exe TuneBolt-setup.exe; do
+            npx tauri signer sign --app-version "$VERSION" "$GITHUB_WORKSPACE/release/$file" > /dev/null
+          done
+        working-directory: packaging/signing
         env:
-          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - run: node scripts/release.js
+      - run: python3 packaging/release.py release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: release
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
-  draft:
-    needs: [check, test, sign]
+  # Başka bir daldan elle çalıştırmak provadır: her şey derlenip denenir ama yayınlanmaz.
+  publish:
+    needs: [check, test, try, sign]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -115,22 +158,9 @@ jobs:
           name: release
           path: release
       - run: |
-          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)
-          # Derleme sürerken yayınlanmışsa kullanıcıların indirdiği dosyalar değişmesin.
-          if [ "$draft" = false ]; then
-            echo "::error::$TAG bu sırada yayınlanmış; yeni sürüm için Cargo.toml'daki sürümü artır."
-            exit 1
-          elif [ "$draft" = true ]; then
-            gh release upload "$TAG" --clobber release/*.exe release/latest.json
-            gh release edit "$TAG" --title "TuneBolt $TAG" --target "$GITHUB_SHA" --notes-file release/notes.md
-            # Önceki derlemeden başka adla kalan dosyalar yayına girmesin.
-            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
-              [ -e "release/$name" ] || gh release delete-asset "$TAG" "$name" --yes
-            done
-          else
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "TuneBolt $TAG" --notes-file release/notes.md release/*.exe release/latest.json
-          fi
+          mv release/notes.md notes.md
+          gh release create "v$VERSION" --latest --target "$GITHUB_SHA" --title "TuneBolt $VERSION" --notes-file notes.md release/*
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}

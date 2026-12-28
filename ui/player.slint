@@ -1,0 +1,1091 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Motion, Icons, Shape, Lang, PlayerStyle, BarStyle } from "theme.slint";
+import { Icon, IconButton, Cover, Slider, Spinner, Bars, ScrollBar, Pill } from "controls.slint";
+import { Now, Shell, Tab, QueueRow, LyricsState, LineData, VideoState } from "state.slint";
+import { BlockView } from "blocks.slint";
+import { Prefs } from "settings.slint";
+import { Account, RatingButtons } from "account.slint";
+
+export component PlayButton inherits Rectangle {
+    in property <length> box: 48px;
+    in property <length> size: 34px;
+    in property <bool> solid;
+    width: box;
+    height: box;
+    border-radius: Now.playing ? box * 0.36 : box / 2;
+    animate border-radius { duration: Motion.normal; easing: ease-out-back; }
+    background: solid ? Theme.button : touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Motion.quick; }
+    transform-scale: touch.pressed ? 0.9 : 1;
+    animate transform-scale { duration: Motion.normal; easing: ease-out-back; }
+    accessible-role: button;
+    accessible-label: Now.playing ? Lang.t("Pause") : Lang.t("Play");
+    accessible-action-default => { Now.toggle(); }
+    if Now.buffering && Now.playing : Spinner { size: root.size * 0.8; }
+    if !(Now.buffering && Now.playing) : Rectangle {
+        // İki simge birbirine dönüşür gibi büyüyüp küçülür.
+        Icon {
+            icon: Icons.play;
+            size: root.size;
+            tint: root.solid ? Theme.button-ink : Theme.ink;
+            opacity: Now.playing ? 0 : 1;
+            zoom: Now.playing ? 0.4 : touch.pressed ? 0.88 : 1;
+            transform-rotation: Now.playing ? 60deg : 0deg;
+            animate opacity { duration: Motion.quick; }
+            animate transform-rotation { duration: Motion.normal; easing: ease-out; }
+        }
+        Icon {
+            icon: Icons.pause;
+            size: root.size;
+            tint: root.solid ? Theme.button-ink : Theme.ink;
+            opacity: Now.playing ? 1 : 0;
+            zoom: !Now.playing ? 0.4 : touch.pressed ? 0.88 : 1;
+            transform-rotation: Now.playing ? 0deg : -60deg;
+            animate opacity { duration: Motion.quick; }
+            animate transform-rotation { duration: Motion.normal; easing: ease-out; }
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Now.toggle(); } }
+}
+
+export component Transport inherits HorizontalLayout {
+    in property <bool> large;
+    spacing: large ? 14px : 4px;
+    alignment: center;
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: Icons.shuffle;
+            size: 22px;
+            tint: Now.shuffled ? Theme.red : Theme.ink-2;
+            tip: Lang.t("Shuffle");
+            clicked => { Now.toggle-shuffle(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: Icons.previous;
+            size: root.large ? 34px : 28px;
+            box: root.large ? 52px : 42px;
+            tip: Lang.t("Previous");
+            clicked => { Now.previous(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        PlayButton { solid: root.large; box: root.large ? 64px : 48px; size: root.large ? 40px : 34px; }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: Icons.next;
+            size: root.large ? 34px : 28px;
+            box: root.large ? 52px : 42px;
+            tip: Lang.t("Next");
+            clicked => { Now.next(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: Now.repeat == 2 ? Icons.repeat-one : Icons.repeat;
+            size: 22px;
+            tint: Now.repeat > 0 ? Theme.red : Theme.ink-2;
+            tip: Now.repeat == 0 ? Lang.t("Repeat off") : Now.repeat == 1 ? Lang.t("Repeat all") : Lang.t("Repeat one");
+            clicked => { Now.cycle-repeat(); }
+        }
+    }
+}
+
+export component VolumeControl inherits HorizontalLayout {
+    in property <length> track: 96px;
+    spacing: 4px;
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: Now.muted || Now.volume <= 0 ? Icons.volume-off : Now.volume < 0.4 ? Icons.volume-low : Icons.volume;
+            size: 22px;
+            tint: Theme.ink-2;
+            tip: Now.muted ? Lang.t("Unmute") : Lang.t("Mute");
+            clicked => { Now.toggle-mute(); }
+        }
+    }
+    if root.track > 0 : VerticalLayout {
+        alignment: center;
+        Slider {
+            width: root.track;
+            name: Lang.t("Volume");
+            value: Now.muted ? 0 : Now.volume;
+            changing(value) => { Now.set-volume(value); }
+            chosen(value) => { Now.set-volume(value); }
+            wheel(step) => { Now.set-volume((Now.volume + step * 0.05).clamp(0, 1)); }
+        }
+    }
+}
+
+component TabButton inherits VerticalLayout {
+    in property <Tab> tab;
+    in property <image> icon;
+    in property <string> tip;
+    alignment: center;
+    IconButton {
+        icon: root.icon;
+        size: 22px;
+        tip: root.tip;
+        enabled: Now.available;
+        tint: Shell.player-open && Shell.tab == root.tab ? Theme.red : Theme.ink-2;
+        clicked => {
+            if Shell.player-open && Shell.tab == root.tab {
+                Shell.player-open = false;
+            } else {
+                Shell.tab = root.tab;
+                Shell.player-open = true;
+                Now.tab-shown(root.tab);
+            }
+        }
+    }
+}
+
+component BarPanel inherits Rectangle {
+    in property <length> inset;
+    /// Dar pencerede yer şarkının adına kalsın; süre çubuğun üstündeki balonda görünür.
+    property <bool> tight: self.width < 880px;
+    height: 76px;
+    background: Theme.bar;
+    TouchArea {
+        clicked => { if Now.available { Shell.player-open = !Shell.player-open; } }
+    }
+    seek := Slider {
+        x: root.inset;
+        y: -8px;
+        width: root.width - 2 * root.inset;
+        tint: Theme.red;
+        name: Lang.t("Seek");
+        value: Now.duration > 0 ? Now.position / Now.duration : 0;
+        visible: Now.available;
+        chosen(value) => { Now.seek(value * Now.duration); }
+        wheel(step) => { Now.seek((Now.position + step * 5).clamp(0, Now.duration)); }
+    }
+    if Now.loop-start >= 0 && Now.duration > 0 : Rectangle {
+        x: root.inset + seek.width * Now.loop-start / Now.duration;
+        y: -2px;
+        width: max(3px, seek.width * (Now.loop-end - Now.loop-start) / Now.duration);
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.ink.with-alpha(0.55);
+    }
+    if seek.dragging || seek.hover : Rectangle {
+        x: (root.inset + seek.width * seek.preview - self.width / 2).clamp(6px, root.width - self.width - 6px);
+        y: -36px;
+        width: bubble.preferred-width + 16px;
+        height: 24px;
+        border-radius: Theme.r(6px);
+        background: Theme.raised;
+        bubble := Text { text: Shell.clock(seek.preview * Now.duration); font-size: 12.5px; color: Theme.ink; }
+    }
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        padding-top: 4px;
+        padding-left: 12px;
+        padding-right: 14px;
+        spacing: 12px;
+        HorizontalLayout {
+            alignment: start;
+            preferred-width: 0;
+            horizontal-stretch: 1;
+            spacing: 10px;
+            Transport { }
+            if !root.tight : Text {
+                text: Shell.clock(seek.dragging ? seek.preview * Now.duration : Now.position) + " / " + Shell.clock(Now.duration);
+                font-size: 12.5px;
+                color: Theme.ink-2;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            preferred-width: 0;
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 14px;
+            if Now.available : VerticalLayout {
+                alignment: center;
+                Cover { width: 44px; height: 44px; url: Now.cover; radius: Theme.r(4px); }
+            }
+            if Now.available : VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                max-width: 300px;
+                Text { text: Now.title; font-size: 15px; font-weight: 500; overflow: elide; color: Theme.ink; }
+                Text {
+                    text: Now.album != "" ? Now.artist + " • " + Now.album : Now.artist;
+                    font-size: 13.5px;
+                    overflow: elide;
+                    color: artist-touch.has-hover ? Theme.ink : Theme.ink-2;
+                    artist-touch := TouchArea { mouse-cursor: pointer; clicked => { Now.open-artist(); } }
+                }
+            }
+            if Now.available && Account.signed-in : RatingButtons { rating: Now.rating; rate(value) => { Now.rate(value); } }
+            if Now.available : VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Icons.more;
+                    size: 20px;
+                    tint: Theme.ink-2;
+                    tip: Lang.t("More actions");
+                    clicked => { Now.track-menu(self.absolute-position.x, self.absolute-position.y); }
+                }
+            }
+        }
+        HorizontalLayout {
+            preferred-width: 0;
+            horizontal-stretch: 1;
+            alignment: end;
+            spacing: 2px;
+            if Now.sleep != "" : VerticalLayout {
+                alignment: center;
+                padding-right: 6px;
+                moon := Pill {
+                    has-icon: true;
+                    icon: Icons.sleep;
+                    text: Now.sleep;
+                    clicked => { Now.sleep-menu(moon.absolute-position.x - 60px, moon.absolute-position.y); }
+                }
+            }
+            VolumeControl { track: root.tight ? 0px : root.width > 1050px ? 96px : 64px; }
+            TabButton { tab: Tab.lyrics; icon: Icons.lyrics; tip: Lang.t("Lyrics"); }
+            TabButton { tab: Tab.queue; icon: Icons.queue; tip: Lang.t("Up next"); }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Icons.mini;
+                    size: 21px;
+                    tint: Theme.ink-2;
+                    enabled: Now.available;
+                    tip: Lang.t("Miniplayer");
+                    clicked => { Shell.open-mini(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Shell.player-open ? Icons.down : Icons.up;
+                    enabled: Now.available;
+                    tip: Shell.player-open ? Lang.t("Close player page") : Lang.t("Open player page");
+                    clicked => { Shell.player-open = !Shell.player-open; }
+                }
+            }
+        }
+    }
+}
+
+/// Temaya göre alt kenara yapışık ya da kenarlardan ayrı duran çalma çubuğu
+export component PlayerBar inherits Rectangle {
+    property <bool> floating: Theme.look.bar-style == BarStyle.floating;
+    height: floating ? 98px : 76px;
+    /// Yüzen çubuğun pencere kenarından uzaklığı
+    property <length> side: floating ? 18px : 0px;
+    BarPanel {
+        x: root.side;
+        y: root.floating ? 6px : 0px;
+        width: root.width - 2 * self.x;
+        // Dolgu çizgisi yuvarlak köşeye taşmaz.
+        inset: root.floating ? max(24px, self.border-radius) : 0px;
+        border-radius: root.floating ? min(38px, Theme.r(18px)) : 0px;
+        drop-shadow-blur: root.floating ? 26px : 0px;
+        drop-shadow-offset-y: root.floating ? 8px : 0px;
+        drop-shadow-color: root.floating ? black.with-alpha(0.4) : transparent;
+    }
+}
+
+global Reorder {
+    in-out property <int> from: -1;
+    in-out property <int> to;
+    in-out property <length> delta;
+}
+
+component QueueItem inherits Rectangle {
+    in property <QueueRow> song;
+    in property <int> index;
+    property <bool> current: index == Now.queue-index;
+    property <bool> held: Reorder.from == index;
+    // Sürüklenen satır geçtikçe diğerleri ona yer açar.
+    property <int> shift: Reorder.from < 0 || held ? 0
+        : index > Reorder.from && index <= Reorder.to ? -1
+        : index < Reorder.from && index >= Reorder.to ? 1 : 0;
+    height: 60px;
+    z: held ? 1 : 0;
+    Rectangle {
+        property <length> pushed: root.shift * 60px;
+        animate pushed { duration: Reorder.from < 0 ? 0ms : Motion.normal; easing: ease-out; }
+        x: 0;
+        y: 1px + (root.held ? Reorder.delta : pushed);
+        height: 58px;
+        border-radius: Theme.r(8px);
+        background: root.held ? Theme.raised : root.current ? Theme.fill-hover : touch.has-hover ? Theme.fill : transparent;
+        animate background { duration: Motion.quick; }
+        opacity: root.index < Now.queue-index && !root.held ? 0.55 : 1;
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { if root.current { Now.toggle(); } else { Now.jump(root.song.id); } }
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.right {
+                    Now.queue-menu(root.song.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 6px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                grip := TouchArea {
+                    width: 22px;
+                    height: 40px;
+                    mouse-cursor: self.pressed ? grabbing : grab;
+                    moved => {
+                        if self.pressed {
+                            Reorder.from = root.index;
+                            // Satır elle birlikte kaydığı için kendi kayması da hesaba katılır.
+                            Reorder.delta = Reorder.delta + self.mouse-y - self.pressed-y;
+                            Reorder.to = (root.index + round(Reorder.delta / 60px)).clamp(0, Now.queue.length - 1);
+                        }
+                    }
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && Reorder.from >= 0 {
+                            if event.kind == PointerEventKind.up && Reorder.to != Reorder.from {
+                                Now.move(root.song.id, Reorder.to);
+                            }
+                            Reorder.from = -1;
+                            Reorder.delta = 0px;
+                        }
+                    }
+                    Icon {
+                        icon: Icons.grip;
+                        size: 18px;
+                        tint: Theme.ink-3;
+                        opacity: touch.has-hover ? 1 : 0;
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 42px;
+                    height: 42px;
+                    Cover { url: root.song.cover; radius: Theme.r(4px); }
+                    if root.current : Rectangle {
+                        border-radius: Theme.r(4px);
+                        background: black.with-alpha(0.55);
+                        Bars { playing: Now.playing; tint: white; }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text { text: root.song.title; font-size: 14.5px; font-weight: 500; overflow: elide; color: Theme.ink; }
+                Text { text: root.song.artist; font-size: 13px; overflow: elide; color: Theme.ink-2; }
+            }
+            Text { text: root.song.duration; font-size: 13px; vertical-alignment: center; color: Theme.ink-2; }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Icons.close;
+                    size: 18px;
+                    box: 32px;
+                    tint: Theme.ink-2;
+                    enabled: !root.current;
+                    tip: Lang.t("Remove from queue");
+                    opacity: touch.has-hover && !root.current ? 1 : 0;
+                    clicked => { Now.remove(root.song.id); }
+                }
+            }
+        }
+    }
+}
+
+export component QueueView inherits VerticalLayout {
+    HorizontalLayout {
+        height: 44px;
+        Text {
+            text: Lang.with("Songs ahead: {0}", max(0, Now.queue.length - Now.queue-index - 1));
+            color: Theme.ink-2;
+            font-size: 13.5px;
+            vertical-alignment: center;
+        }
+        Rectangle { }
+        VerticalLayout {
+            alignment: center;
+            Pill { height: 30px; text: Lang.t("Clear"); clicked => { Now.clear-queue(); } }
+        }
+    }
+    list := ListView {
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+        for song[index] in Now.queue : QueueItem { song: song; index: index; }
+    }
+    // Çalan şarkı, bir öncekiyle birlikte görünür başlar.
+    init => { list.content-y = -max(0, Now.queue-index - 1) * 60px; }
+}
+
+/// Sözler. Soldaki şimşek rengi çizgi çalan satıra kayar, söylenen satır sözcük sözcük yükselerek dolar.
+component LyricLine inherits Rectangle {
+    in property <LineData> data;
+    in property <bool> current;
+    in property <bool> passed;
+    in property <int> distance;
+    in property <float> scale: 1;
+    callback chosen;
+    property <float> heat: current ? 1 : 0;
+    animate heat { duration: Motion.slow; easing: ease-out; }
+    height: body.preferred-height + 22px;
+    opacity: current ? 1 : max(0.24, 0.62 - 0.1 * min(4, distance));
+    animate opacity { duration: Motion.slow; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.chosen(); } }
+    Rectangle {
+        x: 26px;
+        width: parent.width - 34px;
+        border-radius: Theme.r(10px);
+        background: touch.has-hover ? Theme.fill : transparent;
+        animate background { duration: Motion.quick; }
+    }
+    body := VerticalLayout {
+        x: 36px + root.heat * 10px;
+        y: 11px;
+        width: root.width - 60px;
+        if root.data.words.length == 0 || !root.current : Text {
+            text: root.data.text == "" ? "• • •" : root.data.text;
+            font-size: 26px * root.scale;
+            font-weight: Theme.look.weight;
+            wrap: word-wrap;
+            color: root.current ? Theme.ink : root.passed ? Theme.ink-2 : Theme.ink;
+        }
+        if root.data.words.length > 0 && root.current : FlexboxLayout {
+            spacing-horizontal: 7px * root.scale;
+            for word[at] in root.data.words : Rectangle {
+                property <float> sung: at < Now.word ? 1 : at == Now.word ? Now.sung : 0;
+                width: base.preferred-width;
+                height: base.preferred-height;
+                base := Text {
+                    y: (1 - sung) * 3px;
+                    x: 0;
+                    text: word;
+                    font-size: 26px * root.scale;
+                    font-weight: Theme.look.weight;
+                    color: Theme.ink.with-alpha(0.38);
+                }
+                Rectangle {
+                    x: 0;
+                    width: parent.width * sung;
+                    clip: true;
+                    Text {
+                        x: 0;
+                        y: base.y;
+                        width: base.preferred-width;
+                        text: word;
+                        font-size: 26px * root.scale;
+                        font-weight: Theme.look.weight;
+                        color: Theme.ink;
+                    }
+                }
+            }
+        }
+        if root.data.reading != "" : Text {
+            text: root.data.reading;
+            font-size: 16px * root.scale;
+            font-weight: 500;
+            wrap: word-wrap;
+            color: Theme.ink-2;
+        }
+        if root.data.meaning != "" : Text {
+            text: root.data.meaning;
+            font-size: 17px * root.scale;
+            font-weight: 500;
+            wrap: word-wrap;
+            color: root.current ? Theme.accent : Theme.ink-2;
+            animate color { duration: Motion.slow; }
+        }
+    }
+}
+
+/// Sözlerin üstündeki küçük düğmeler: okunuş, çeviri, zamanlama, başka kayıt
+component LyricsTools inherits Rectangle {
+    property <bool> synced: Now.lyrics-state == LyricsState.synced;
+    width: row.preferred-width + 12px;
+    height: 40px;
+    border-radius: Theme.pill(20px);
+    background: Theme.raised.with-alpha(0.92);
+    border-width: 1px;
+    border-color: Theme.line;
+    TouchArea { }
+    row := HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.letters;
+                size: 19px;
+                box: 34px;
+                tint: Now.reading ? Theme.accent : Theme.ink-2;
+                tip: Lang.t("Reading in Latin letters");
+                clicked => { Now.toggle-reading(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.translate;
+                size: 19px;
+                box: 34px;
+                tint: Now.meaning ? Theme.accent : Theme.ink-2;
+                tip: Lang.t("Translation (lyrics are sent to Google Translate)");
+                clicked => { Now.toggle-meaning(); }
+            }
+        }
+        if root.synced : VerticalLayout {
+            alignment: center;
+            IconButton { icon: Icons.remove; size: 17px; box: 30px; tint: Theme.ink-2; tip: Lang.t("Show lyrics earlier"); clicked => { Now.shift-lyrics(-0.2); } }
+        }
+        if root.synced : Rectangle {
+            width: 46px;
+            Text { text: (Now.lyrics-shift > 0 ? "+" : "") + round(Now.lyrics-shift * 10) / 10 + " s"; font-size: 12.5px; color: Theme.ink-2; }
+            TouchArea { mouse-cursor: pointer; clicked => { Now.shift-lyrics(0); } }
+            Tooltip { text: @markdown("\{Lang.t("Lyrics timing. Click to reset.")}"); }
+        }
+        if root.synced : VerticalLayout {
+            alignment: center;
+            IconButton { icon: Icons.add; size: 17px; box: 30px; tint: Theme.ink-2; tip: Lang.t("Show lyrics later"); clicked => { Now.shift-lyrics(0.2); } }
+        }
+        if root.synced : VerticalLayout {
+            alignment: center;
+            IconButton { icon: Icons.refresh; size: 18px; box: 34px; tint: Theme.ink-2; tip: Lang.t("Try other lyrics"); clicked => { Now.other-lyrics(); } }
+        }
+    }
+}
+
+export component LyricsView inherits Rectangle {
+    in property <bool> tools: true;
+    in property <float> scale: 1;
+    property <bool> has-tools: tools && (Now.lyrics-state == LyricsState.synced || Now.lyrics-state == LyricsState.plain);
+    /// Düğmelerin kendi satırı vardır; sözler altlarından geçmez.
+    property <length> head: has-tools ? 58px : 0px;
+    property <length> area: self.height - head;
+    clip: true;
+    if Now.lyrics-state == LyricsState.loading : Spinner { }
+    if Now.lyrics-state == LyricsState.none : Text {
+        text: Lang.t("Lyrics not available");
+        font-size: 16px;
+        color: Theme.ink-2;
+    }
+    if Now.lyrics-state == LyricsState.plain : flat := Flickable {
+        y: root.head;
+        height: root.area;
+        content-height: text.preferred-height + 60px;
+        mouse-drag-pan-enabled: false;
+        text := Text {
+            x: 12px;
+            y: 10px;
+            width: parent.width - 24px;
+            text: Now.plain-lyrics + "\n\n" + Now.lyrics-source;
+            font-size: 18px * root.scale;
+            font-weight: 500;
+            wrap: word-wrap;
+            color: Theme.ink;
+        }
+    }
+    if Now.lyrics-state == LyricsState.synced : Rectangle {
+        y: root.head;
+        height: root.area;
+        property <bool> follow: true;
+        property <length> target;
+        property <length> marker-y;
+        property <length> marker-height: 30px;
+        view := Flickable {
+            mouse-drag-pan-enabled: false;
+            content-height: lines.preferred-height;
+            flicked => { parent.follow = false; }
+            lines := VerticalLayout {
+                padding-top: root.area * 0.36;
+                padding-bottom: root.area * 0.55;
+                for line[index] in Now.lines : LyricLine {
+                    data: line;
+                    scale: root.scale;
+                    current: index == Now.line;
+                    passed: index < Now.line;
+                    distance: abs(index - Now.line);
+                    // Görünmeyen satırlar her karede dolaşılmasın.
+                    visible: self.y + self.height > -view.content-y && self.y < view.height - view.content-y;
+                    chosen => { Now.seek(line.start); view.parent-follow(); }
+                    changed current => { if self.current { view.arrive(self.y, self.height); } }
+                    // Satırların boyu, dolayısıyla yeri, oluşturulduktan sonra belli olur.
+                    changed y => { if self.current { view.arrive(self.y, self.height); } }
+                    changed height => { if self.current { view.arrive(self.y, self.height); } }
+                    init => { if self.current { view.arrive(self.y, self.height); } }
+                }
+            }
+            function parent-follow() { follow = true; }
+            function arrive(y: length, height: length) {
+                marker-y = y + 11px;
+                marker-height = height - 22px;
+                if follow {
+                    self.scroll-to({ x: 0, y: max(0px, y - root.area * 0.36) },
+                        Motion.enabled ? ScrollBehavior.smooth : ScrollBehavior.instant);
+                }
+            }
+            // İlk söz gelmeden işaret boşlukta durmasın.
+            Rectangle {
+                visible: Now.line >= 0;
+                x: 14px;
+                y: marker-y;
+                width: 5px;
+                height: marker-height;
+                border-radius: 2.5px;
+                background: Theme.accent;
+                animate y, height { duration: Motion.slow; easing: cubic-bezier(0.3, 1.35, 0.5, 1); }
+                animate background { duration: Motion.slow; }
+            }
+        }
+        if !follow : Pill {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 16px;
+            width: self.preferred-width;
+            filled: true;
+            text: Lang.t("Follow the song");
+            clicked => {
+                follow = true;
+                view.scroll-to({ x: 0, y: max(0px, marker-y - 11px - root.area * 0.36) }, ScrollBehavior.smooth);
+            }
+        }
+    }
+    if has-tools : LyricsTools {
+        x: (parent.width - self.width) / 2;
+        y: 10px;
+    }
+}
+
+component TabLabel inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    horizontal-stretch: 1;
+    height: 44px;
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        text: root.text;
+        font-size: 14px;
+        font-weight: 600;
+        color: root.selected ? Theme.ink : Theme.ink-2;
+        animate color { duration: Motion.quick; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// Şarkı ile klibi arasında geçiş. Klip yoksa Video soluk kalır ve nedeni altında yazar.
+export component VideoSwitch inherits Rectangle {
+    property <bool> ready: Now.video-state == VideoState.ready;
+    width: 208px;
+    height: 36px;
+    border-radius: Theme.pill(18px);
+    background: Theme.fill;
+    Rectangle {
+        x: Now.video ? parent.width / 2 : 3px;
+        y: 3px;
+        width: parent.width / 2 - 3px;
+        height: 30px;
+        border-radius: Theme.pill(15px);
+        background: Theme.button;
+        animate x { duration: Motion.normal; easing: cubic-bezier(0.3, 1.3, 0.5, 1); }
+    }
+    for name[index] in [Lang.t("Song"), Lang.t("Video")] : Rectangle {
+        property <bool> on: (index == 1) == Now.video;
+        x: index * parent.width / 2;
+        width: parent.width / 2;
+        accessible-role: tab;
+        accessible-label: name;
+        accessible-action-default => { touch.clicked(); }
+        Text {
+            text: name;
+            font-size: 14px;
+            font-weight: 600;
+            color: on ? Theme.button-ink : Theme.ink.with-alpha(index == 1 && !root.ready ? 0.35 : 0.85);
+            animate color { duration: Motion.normal; }
+        }
+        touch := TouchArea {
+            mouse-cursor: index == 0 || root.ready ? pointer : default;
+            clicked => { if !on { Now.choose-video(index == 1); } }
+        }
+        if index == 1 && !root.ready : Tooltip {
+            text: @markdown("\{Now.video-state == VideoState.searching ? Lang.t("Looking for the video") : Lang.t("This song has no video")}");
+        }
+    }
+}
+
+component FrameButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> tip;
+    in property <bool> shown;
+    out property <bool> over: spot.has-hover;
+    callback clicked;
+    width: 40px;
+    height: 40px;
+    border-radius: Theme.pill(20px);
+    background: black.with-alpha(spot.has-hover ? 0.85 : 0.6);
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: Motion.normal; }
+    accessible-role: button;
+    accessible-label: tip;
+    accessible-action-default => { root.clicked(); }
+    Icon { icon: root.icon; tint: white; size: 24px; }
+    spot := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// Klibin görüntüsü. Tıklayınca durur ya da sürer, çift tıklama tam ekrana geçirir.
+export component VideoFrame inherits Rectangle {
+    in property <bool> controls: true;
+    property <bool> over: touch.has-hover || full.over || small.over;
+    background: black;
+    border-radius: Theme.r(12px);
+    clip: true;
+    if Now.frame.width == 0 : Spinner { }
+    Image { width: 100%; height: 100%; source: Now.frame; image-fit: contain; }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Now.toggle(); }
+        double-clicked => { if root.controls { Shell.full = !Shell.full; } }
+    }
+    if !Now.playing : Rectangle {
+        width: 72px;
+        height: 72px;
+        border-radius: Theme.pill(36px);
+        background: black.with-alpha(0.6);
+        Icon { icon: Icons.play; size: 44px; tint: white; }
+    }
+    small := FrameButton {
+        x: parent.width - 96px;
+        y: parent.height - 50px;
+        visible: root.controls;
+        shown: root.over;
+        icon: Icons.mini;
+        tip: Lang.t("Picture in picture");
+        clicked => { Shell.full = false; Shell.open-mini(); }
+    }
+    full := FrameButton {
+        x: parent.width - 50px;
+        y: parent.height - 50px;
+        visible: root.controls;
+        shown: root.over;
+        icon: Shell.full ? Icons.fullscreen-exit : Icons.fullscreen;
+        tip: Shell.full ? Lang.t("Exit full screen") : Lang.t("Full screen");
+        clicked => { Shell.full = !Shell.full; }
+    }
+}
+
+/// Tam ekran klip. Fare durunca denetimler ve imleç kaybolur.
+export component FullVideo inherits Rectangle {
+    property <bool> awake: true;
+    property <length> pointer-x: watch.mouse-x + watch.mouse-y;
+    changed pointer-x => { self.wake(); }
+    function wake() { awake = true; rest.running = false; rest.running = true; }
+    background: black;
+    Image { width: 100%; height: 100%; source: Now.frame; image-fit: contain; }
+    watch := TouchArea {
+        mouse-cursor: root.awake ? pointer : none;
+        clicked => { Now.toggle(); root.wake(); }
+        double-clicked => { Shell.full = false; }
+        scroll-event(event) => { Now.set-volume((Now.volume + (event.delta-y > 0 ? 0.05 : -0.05)).clamp(0, 1)); root.wake(); accept }
+    }
+    rest := Timer { interval: 2600ms; running: true; triggered => { self.running = false; root.awake = false; } }
+    Rectangle {
+        y: parent.height - self.height;
+        height: 150px;
+        visible: self.opacity > 0;
+        opacity: root.awake || !Now.playing ? 1 : 0;
+        animate opacity { duration: Motion.slow; }
+        background: @linear-gradient(180deg, black.with-alpha(0) 0%, black.with-alpha(0.85) 100%);
+        Text { x: 32px; y: 28px; text: Now.title + "  •  " + Now.artist; font-size: 18px; font-weight: 600; color: white; }
+        Slider {
+            x: 32px;
+            y: 58px;
+            width: parent.width - 64px;
+            tint: Theme.red;
+            name: Lang.t("Seek");
+            value: Now.duration > 0 ? Now.position / Now.duration : 0;
+            chosen(value) => { Now.seek(value * Now.duration); }
+        }
+        HorizontalLayout {
+            x: 24px;
+            y: 82px;
+            width: parent.width - 48px;
+            height: 56px;
+            IconButton { icon: Icons.previous; size: 28px; tint: white; tip: Lang.t("Previous"); clicked => { Now.previous(); } }
+            IconButton { icon: Now.playing ? Icons.pause : Icons.play; size: 34px; tint: white; tip: Lang.t("Play or pause"); clicked => { Now.toggle(); } }
+            IconButton { icon: Icons.next; size: 28px; tint: white; tip: Lang.t("Next"); clicked => { Now.next(); } }
+            Text {
+                text: "  " + Shell.clock(Now.position) + " / " + Shell.clock(Now.duration);
+                font-size: 14px;
+                vertical-alignment: center;
+                height: 40px;
+                color: white.with-alpha(0.85);
+            }
+            Rectangle { horizontal-stretch: 1; }
+            IconButton { icon: Icons.fullscreen-exit; tint: white; tip: Lang.t("Exit full screen"); clicked => { Shell.full = false; } }
+        }
+    }
+}
+
+/// Kapak ya da klip, altında adı. Kare kapak ile yatay klip arasında çerçeve yumuşakça biçim değiştirir.
+component ArtColumn inherits Rectangle {
+    preferred-width: 0;
+    property <length> art: min(self.width * 0.86, self.height - 170px, 600px);
+    property <length> clip-width: min(self.width, (self.height - 170px) * 16 / 9);
+    // Kare kapak ile yatay klip arasında çerçeve yumuşakça biçim değiştirir.
+    property <length> box-width: Now.video ? clip-width : art;
+    property <length> box-height: Now.video ? clip-width * 9 / 16 : art;
+    animate box-width, box-height { duration: Motion.slow; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        alignment: center;
+        spacing: 18px;
+        HorizontalLayout { alignment: center; VideoSwitch { } }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: box-width;
+                height: box-height;
+                if Now.video : VideoFrame { }
+                if !Now.video : Cover {
+                    url: Now.cover;
+                    radius: Theme.r(12px);
+                    zoom: Now.playing ? 1 : 0.94;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: max(320px, art);
+                spacing: 4px;
+                Text {
+                    text: Now.title;
+                    font-size: 24px;
+                    font-weight: Theme.look.weight;
+                    overflow: elide;
+                    horizontal-alignment: center;
+                    color: Theme.ink;
+                }
+                Text {
+                    text: Now.artist;
+                    font-size: 16px;
+                    overflow: elide;
+                    horizontal-alignment: center;
+                    color: by.has-hover ? Theme.ink : Theme.ink-2;
+                    by := TouchArea { mouse-cursor: pointer; clicked => { Now.open-artist(); } }
+                }
+            }
+        }
+    }
+}
+
+/// Sıradaki, Sözler ve Benzer sekmeleri
+component TabsColumn inherits VerticalLayout {
+    in property <float> lyrics-scale: 1;
+    Rectangle {
+        height: 46px;
+        tabs := HorizontalLayout {
+            TabLabel {
+                text: Lang.t("Up next");
+                selected: Shell.tab == Tab.queue;
+                clicked => { Shell.tab = Tab.queue; }
+            }
+            TabLabel {
+                text: Lang.t("Lyrics");
+                selected: Shell.tab == Tab.lyrics;
+                clicked => { Shell.tab = Tab.lyrics; Now.tab-shown(Tab.lyrics); }
+            }
+            TabLabel {
+                text: Lang.t("Related");
+                selected: Shell.tab == Tab.related;
+                clicked => { Shell.tab = Tab.related; Now.tab-shown(Tab.related); }
+            }
+        }
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        Rectangle {
+            x: parent.width / 3 * (Shell.tab == Tab.queue ? 0 : Shell.tab == Tab.lyrics ? 1 : 2) + parent.width / 12;
+            y: parent.height - 3px;
+            width: parent.width / 6;
+            height: 3px;
+            border-radius: 1.5px;
+            background: Theme.accent;
+            animate x { duration: Motion.normal; easing: ease-out; }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        if Shell.tab == Tab.queue : QueueView { padding-top: 6px; }
+        if Shell.tab == Tab.lyrics : LyricsView { scale: root.lyrics-scale; }
+        if Shell.tab == Tab.related : ListView {
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            for block in Now.related : BlockView { data: block; inset: 16px; }
+        }
+    }
+}
+
+component SongTitle inherits VerticalLayout {
+    in property <length> size: 24px;
+    in property <TextHorizontalAlignment> align: left;
+    in property <bool> tall;
+    spacing: 4px;
+    Text {
+        text: Now.title;
+        font-size: root.size;
+        font-weight: Theme.look.weight;
+        letter-spacing: root.size > 40px ? -1.2px : 0px;
+        wrap: root.tall ? word-wrap : no-wrap;
+        max-height: root.tall ? root.size * 3.7 : root.size * 1.3;
+        overflow: elide;
+        horizontal-alignment: root.align;
+        color: Theme.ink;
+    }
+    Text {
+        text: Now.artist;
+        font-size: max(15px, root.size * 0.42);
+        overflow: elide;
+        horizontal-alignment: root.align;
+        color: root.tall ? Theme.accent : by.has-hover ? Theme.ink : Theme.ink-2;
+        by := TouchArea { mouse-cursor: pointer; clicked => { Now.open-artist(); } }
+    }
+}
+
+/// Kapağın sayfanın yarısını kenardan kenara kapladığı yan
+component FullArt inherits Rectangle {
+    /// Kapağın içine karıştığı zemin
+    in property <color> ground;
+    clip: true;
+    property <length> square: max(self.width, self.height);
+    if !Now.video : Cover {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.square;
+        height: root.square;
+        url: Now.cover;
+        shape: Shape.square;
+        radius: 0;
+    }
+    if !Now.video : Rectangle {
+        width: parent.width * 0.45;
+        x: 0;
+        background: @linear-gradient(90deg, root.ground 0%, root.ground.with-alpha(0) 100%);
+    }
+    if Now.video : VideoFrame {
+        width: min(parent.width, parent.height * 16 / 9);
+        height: self.width * 9 / 16;
+    }
+}
+
+export component PlayerPage inherits Rectangle {
+    in property <float> lyrics-scale: 1;
+    /// Yüzen çalma çubuğunun altında kalan pay
+    in property <length> room;
+    property <bool> side: self.width > 860px;
+    property <PlayerStyle> style: side ? Theme.look.player-style : PlayerStyle.split;
+    property <bool> open: Shell.player-open;
+    changed open => { if open { Now.tab-shown(Shell.tab); } }
+    // Kenardan kenara kapakta zemin tek renktir; kapak içine iz bırakmadan karışır.
+    background: root.style == PlayerStyle.showcase && Prefs.ambient ? Theme.bg.mix(Theme.cover-accent, 0.84) : Theme.bg;
+    animate background { duration: Motion.drift; easing: ease-in-out; }
+    // Tıklama ve tekerlek arkadaki sayfaya geçmesin.
+    TouchArea { scroll-event(event) => { accept } }
+    if Prefs.ambient && root.style != PlayerStyle.showcase : Image { width: 100%; height: 100%; source: Now.backdrop; image-fit: fill; }
+    if root.style == PlayerStyle.showcase : FullArt {
+        // Kapak sütunun altına doğru eriyerek başlar. Klip erimez; sütunla ve çalma çubuğuyla arasında boşluk kalır.
+        x: Now.video ? parent.width * 0.42 + 28px : parent.width * 0.39;
+        y: Now.video ? 20px : 0px;
+        width: parent.width - self.x - (Now.video ? 28px : 0px);
+        height: Now.video ? parent.height - root.room - 48px : parent.height;
+        ground: root.background;
+    }
+    HorizontalLayout {
+        padding: 28px;
+        padding-top: 20px;
+        padding-bottom: 28px + root.room;
+        spacing: 40px;
+        if root.side && root.style == PlayerStyle.split : ArtColumn { horizontal-stretch: 1; }
+        if root.style == PlayerStyle.split : VerticalLayout {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            max-width: root.side ? 640px : 100000px;
+            // Dar pencerede kapak sütunu yoktur; geçiş ve klip sekmelerin üstüne gelir.
+            if !root.side : VerticalLayout {
+                padding-bottom: 10px;
+                spacing: 10px;
+                HorizontalLayout { alignment: center; VideoSwitch { } }
+                if Now.video : VideoFrame { height: min(root.height * 0.45, self.width * 9 / 16); }
+            }
+            TabsColumn { lyrics-scale: root.lyrics-scale; }
+        }
+        if root.style == PlayerStyle.showcase : VerticalLayout {
+            width: root.width * 0.42 - 28px;
+            spacing: 16px;
+            HorizontalLayout { alignment: start; VideoSwitch { } }
+            SongTitle { size: 34px; }
+            TabsColumn { lyrics-scale: root.lyrics-scale; }
+        }
+        if root.style == PlayerStyle.poster : VerticalLayout {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            spacing: 26px;
+            padding-left: 20px;
+            HorizontalLayout { alignment: start; VideoSwitch { } }
+            SongTitle { tall: true; size: (root.width / 19).clamp(44px, 84px); }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                alignment: start;
+                Rectangle {
+                    property <length> tall: min(root.height * 0.36, 300px);
+                    width: Now.video ? tall * 16 / 9 : tall;
+                    height: tall;
+                    animate width { duration: Motion.slow; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+                    if Now.video : VideoFrame { }
+                    if !Now.video : Cover { url: Now.cover; radius: 0; zoom: Now.playing ? 1 : 0.96; }
+                }
+            }
+        }
+        if root.style == PlayerStyle.poster : VerticalLayout {
+            width: min(500px, root.width * 0.42);
+            TabsColumn { lyrics-scale: root.lyrics-scale; }
+        }
+        if root.style == PlayerStyle.lyrics : VerticalLayout {
+            alignment: stretch;
+            spacing: 14px;
+            padding-left: max(0px, (root.width - 1040px) / 2);
+            padding-right: max(0px, (root.width - 1040px) / 2);
+            HorizontalLayout {
+                height: 96px;
+                spacing: 20px;
+                Rectangle {
+                    width: Now.video ? 171px : 96px;
+                    animate width { duration: Motion.slow; easing: ease-out; }
+                    if Now.video : VideoFrame { }
+                    if !Now.video : Cover { url: Now.cover; radius: Theme.r(8px); }
+                }
+                VerticalLayout { alignment: center; horizontal-stretch: 1; SongTitle { size: 27px; } }
+                VerticalLayout { alignment: center; VideoSwitch { } }
+            }
+            TabsColumn { vertical-stretch: 1; lyrics-scale: root.lyrics-scale * 1.3; }
+        }
+    }
+}

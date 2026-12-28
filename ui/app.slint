@@ -1,0 +1,761 @@
+import "fonts/Roboto.ttf";
+import { ListView, Palette } from "std-widgets.slint";
+import { Theme, Motion, Icons, Lang, Covers, Shape, Look, BarStyle, NavStyle, PlayerStyle } from "theme.slint";
+import { Icon, IconButton, Pill, Chip, Cover, Spinner, ScrollBar, Input } from "controls.slint";
+import { Page, Now, Shell, Tab, MenuEntry, Block, BlockKind, LyricsState } from "state.slint";
+import { BlockView } from "blocks.slint";
+import { PlayerBar, PlayerPage, FullVideo } from "player.slint";
+import { SettingsPage, Prefs, Choice, Links, UpdateState } from "settings.slint";
+
+import { Mini, MiniPanel } from "mini.slint";
+import { Import, ImportRow, ImportStep } from "import.slint";
+import { Together, TogetherStep } from "together.slint";
+import { Themes, ThemeRow } from "themes.slint";
+import { Tray } from "tray.slint";
+import { Finder, FinderRow, FinderView } from "finder.slint";
+import { Account, ListRow, DialogKind, DialogView, SideLists, SignInPanel, SignInPill } from "account.slint";
+export { Account, ListRow, DialogKind, Mini, MiniPanel, Tray, Finder, FinderRow, Icons, Theme, Motion, Lang, Covers, Page, Now, Shell, Prefs, Choice, Links, UpdateState, Import, ImportRow, ImportStep, Together, TogetherStep, Look, BarStyle, NavStyle, PlayerStyle, Themes, ThemeRow }
+
+component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <image> icon-on;
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> wide;
+    callback clicked;
+    height: wide ? 46px : 60px;
+    border-radius: Theme.r(10px);
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    background: selected ? Theme.fill : touch.has-hover ? Theme.fill.with-alpha(0.06) : transparent;
+    animate background { duration: Motion.quick; }
+    Icon {
+        x: root.wide ? 16px : (root.width - self.width) / 2;
+        y: root.wide ? (root.height - self.height) / 2 : 9px;
+        icon: root.selected ? root.icon-on : root.icon;
+        zoom: touch.pressed ? 0.82 : 1;
+    }
+    Text {
+        x: root.wide ? 56px : 0px;
+        y: root.wide ? (root.height - self.height) / 2 : 37px;
+        width: root.wide ? root.width - 64px : root.width;
+        horizontal-alignment: root.wide ? left : center;
+        text: root.text;
+        font-size: root.wide ? 15px : 10.5px;
+        font-weight: 500;
+        overflow: elide;
+        color: Theme.ink;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component SideNav inherits Rectangle {
+    background: Theme.side.with-alpha(0.55);
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+    VerticalLayout {
+        padding: 12px;
+        padding-top: 0;
+        spacing: 4px;
+        alignment: start;
+        HorizontalLayout {
+            height: 64px;
+            alignment: start;
+            padding-left: 4px;
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: Icons.menu; tip: Lang.t("Menu"); clicked => { Shell.wide = !Shell.wide; } }
+            }
+            if Shell.wide : HorizontalLayout {
+                spacing: 9px;
+                VerticalLayout { alignment: center; Image { source: Icons.logo; width: 28px; height: 28px; } }
+                Text {
+                    text: "TuneBolt";
+                    font-size: 20px;
+                    font-weight: 700;
+                    letter-spacing: -0.3px;
+                    vertical-alignment: center;
+                    color: Theme.ink;
+                }
+            }
+        }
+        NavItem {
+            wide: Shell.wide;
+            icon: Icons.home;
+            icon-on: Icons.home-fill;
+            text: Lang.t("Home");
+            selected: Page.section == 0 && !Shell.settings-open;
+            clicked => { Page.open-section(0); }
+        }
+        NavItem {
+            wide: Shell.wide;
+            icon: Icons.explore;
+            icon-on: Icons.explore-fill;
+            text: Lang.t("Explore");
+            selected: Page.section == 1 && !Shell.settings-open;
+            clicked => { Page.open-section(1); }
+        }
+        NavItem {
+            wide: Shell.wide;
+            icon: Icons.library;
+            icon-on: Icons.library-fill;
+            text: Lang.t("Library");
+            selected: Page.section == 2 && !Shell.settings-open;
+            clicked => { Page.open-section(2); }
+        }
+        if Account.signed-in : NavItem {
+            wide: Shell.wide;
+            icon: Icons.history;
+            icon-on: Icons.history;
+            text: Lang.t("History");
+            selected: Page.section == 4 && !Shell.settings-open;
+            clicked => { Page.open-section(4); }
+        }
+        if Account.signed-in && Shell.wide : Rectangle { height: 17px; Rectangle { height: 1px; background: Theme.line; } }
+        if Account.signed-in && Shell.wide : Pill {
+            has-icon: true;
+            icon: Icons.add;
+            text: Lang.t("New playlist");
+            clicked => { Account.create(""); }
+        }
+    }
+    if Account.signed-in && Shell.wide : SideLists {
+        x: 12px;
+        y: 338px;
+        width: parent.width - 24px;
+        height: max(0px, parent.height - self.y - 70px);
+    }
+    VerticalLayout {
+        padding: 12px;
+        alignment: end;
+        spacing: 4px;
+        if Prefs.update-state == UpdateState.available || Prefs.update-state == UpdateState.loading : NavItem {
+            wide: Shell.wide;
+            icon: Icons.refresh;
+            icon-on: Icons.refresh;
+            text: Prefs.update-state == UpdateState.loading ? Lang.with("Updating: {0}%", round(Prefs.update-part * 100)) : Lang.t("Update");
+            clicked => { Prefs.install-update(); }
+        }
+        NavItem {
+            wide: Shell.wide;
+            icon: Icons.settings;
+            icon-on: Icons.settings-fill;
+            text: Lang.t("Settings");
+            selected: Shell.settings-open;
+            clicked => { Shell.settings-open = !Shell.settings-open; Shell.player-open = false; }
+        }
+    }
+}
+
+component SearchBox inherits Rectangle {
+    out property <bool> focused: input.has-focus;
+    out property <int> picked: -1;
+    border-radius: Theme.r(10px);
+    height: 42px;
+    background: focused ? Theme.raised : Theme.fill;
+    border-width: 1px;
+    border-color: focused ? Theme.ink.with-alpha(0.35) : Theme.line;
+    animate background, border-color { duration: Motion.quick; }
+    public function grab() { input.focus(); input.select-all(); }
+    function submit(text: string) {
+        Page.search(text);
+        input.clear-focus();
+        root.picked = -1;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 4px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icon { icon: Icons.search; size: 20px; tint: Theme.ink-2; } }
+        Rectangle {
+            clip: true;
+            if input.text == "" : Text {
+                x: 0;
+                width: 100%;
+                text: Lang.t("Search songs, albums, artists");
+                font-size: 15px;
+                overflow: elide;
+                color: Theme.ink-3;
+            }
+            input := TextInput {
+                text <=> Page.query;
+                font-size: 15px;
+                single-line: true;
+                vertical-alignment: center;
+                color: Theme.ink;
+                selection-background-color: Theme.red.with-alpha(0.55);
+                accessible-label: Lang.t("Search");
+                edited => { root.picked = -1; Page.typed(self.text); }
+                accepted => {
+                    root.submit(root.picked >= 0 && root.picked < Page.suggestions.length
+                        ? Page.suggestions[root.picked] : self.text);
+                }
+                key-pressed(event) => {
+                    if event.text == Key.DownArrow {
+                        root.picked = min(Page.suggestions.length - 1, root.picked + 1);
+                        return accept;
+                    }
+                    if event.text == Key.UpArrow {
+                        root.picked = max(-1, root.picked - 1);
+                        return accept;
+                    }
+                    if event.text == Key.Escape {
+                        self.clear-focus();
+                        return accept;
+                    }
+                    reject
+                }
+                changed has-focus => { if self.has-focus { Page.typed(self.text); } }
+            }
+        }
+        if input.text != "" : VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.close;
+                size: 18px;
+                box: 34px;
+                tint: Theme.ink-2;
+                tip: Lang.t("Clear search");
+                clicked => { input.text = ""; Page.typed(""); input.focus(); }
+            }
+        }
+    }
+    
+    public function choose(text: string) { input.text = text; root.submit(text); }
+}
+
+component TopTab inherits Rectangle {
+    in property <image> icon;
+    in property <image> icon-on;
+    in property <string> text;
+    in property <int> section;
+    in property <bool> bare;
+    property <bool> selected: Page.section == section && !Shell.settings-open;
+    width: bare ? 42px : label.preferred-width + 58px;
+    height: 40px;
+    border-radius: Theme.pill(20px);
+    background: selected ? Theme.fill-hover : touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Motion.quick; }
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { Page.open-section(root.section); }
+    Icon {
+        x: root.bare ? (parent.width - self.width) / 2 : 14px;
+        size: 22px;
+        icon: root.selected ? root.icon-on : root.icon;
+        zoom: touch.pressed ? 0.82 : 1;
+    }
+    label := Text { x: 44px; visible: !root.bare; text: root.text; font-size: 14.5px; font-weight: 500; color: Theme.ink; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Page.open-section(root.section); } }
+}
+
+component TopBar inherits Rectangle {
+    /// Temada yan menü yok; bölümler burada durur.
+    in property <bool> tabs;
+    property <bool> tight: self.width < 1080px;
+    height: 64px;
+    public function search() { box.grab(); }
+    public function leave() { }
+    HorizontalLayout {
+        padding-left: Theme.gutter - 10px;
+        padding-right: Theme.gutter;
+        spacing: 2px;
+        if root.tabs : VerticalLayout {
+            alignment: center;
+            padding-left: 8px;
+            padding-right: 12px;
+            Image { source: Icons.logo; width: 28px; height: 28px; }
+        }
+        if root.tabs : VerticalLayout { alignment: center; TopTab { bare: root.tight; section: 0; icon: Icons.home; icon-on: Icons.home-fill; text: Lang.t("Home"); } }
+        if root.tabs : VerticalLayout { alignment: center; TopTab { bare: root.tight; section: 1; icon: Icons.explore; icon-on: Icons.explore-fill; text: Lang.t("Explore"); } }
+        if root.tabs : VerticalLayout { alignment: center; TopTab { bare: root.tight; section: 2; icon: Icons.library; icon-on: Icons.library-fill; text: Lang.t("Library"); } }
+        if root.tabs && Account.signed-in : VerticalLayout { alignment: center; TopTab { bare: true; section: 4; icon: Icons.history; icon-on: Icons.history; text: Lang.t("History"); } }
+        if root.tabs : Rectangle { width: 10px; }
+        VerticalLayout {
+            alignment: center;
+            IconButton { icon: Icons.back; size: 22px; enabled: Page.can-back || Shell.settings-open; tip: Lang.t("Back"); clicked => { Page.back(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton { icon: Icons.forward; size: 22px; enabled: Page.can-forward; tip: Lang.t("Forward"); clicked => { Page.forward(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton { icon: Icons.refresh; size: 21px; tip: Lang.t("Refresh"); clicked => { Page.reload(); } }
+        }
+        Rectangle { width: 14px; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            max-width: 600px;
+            box := SearchBox { }
+        }
+        Rectangle { horizontal-stretch: 0.0001; }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                IconButton {
+                    icon: Icons.group;
+                    size: 23px;
+                    tint: Together.step == TogetherStep.inside ? Theme.accent : Theme.ink;
+                    tip: Lang.t("Listen together");
+                    clicked => { Together.open(); }
+                }
+                if Together.step == TogetherStep.inside : Rectangle {
+                    x: 23px;
+                    y: 2px;
+                    width: max(16px, count.preferred-width + 8px);
+                    height: 16px;
+                    border-radius: 8px;
+                    background: Theme.red;
+                    count := Text { text: Together.people.length; font-size: 10.5px; font-weight: 700; color: white; }
+                }
+            }
+        }
+        if root.tabs : VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Shell.settings-open ? Icons.settings-fill : Icons.settings;
+                size: 23px;
+                tip: Lang.t("Settings");
+                clicked => { Shell.settings-open = !Shell.settings-open; Shell.player-open = false; }
+            }
+        }
+        Rectangle { width: 6px; }
+        if !Account.signed-in : VerticalLayout {
+            alignment: center;
+            SignInPill {
+                has-icon: true;
+                icon: Icons.login;
+            }
+        }
+        if Account.signed-in : VerticalLayout {
+            alignment: center;
+            face := Rectangle {
+                width: 36px;
+                height: 36px;
+                accessible-role: button;
+                accessible-label: Account.name;
+                accessible-action-default => { hand.clicked(); }
+                if Account.photo != "" : Cover { url: Account.photo; shape: Shape.circle; }
+                if Account.photo == "" : Icon { icon: Icons.account; size: 32px; }
+                transform-scale: hand.pressed ? 0.9 : 1;
+                animate transform-scale { duration: Motion.normal; easing: ease-out-back; }
+                hand := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Account.menu(face.absolute-position.x - 200px, face.absolute-position.y + 44px); }
+                }
+            }
+        }
+    }
+    if box.focused && Page.suggestions.length > 0 : Rectangle {
+        x: box.absolute-position.x - root.absolute-position.x;
+        y: 57px;
+        width: box.width;
+        height: list.preferred-height;
+        border-radius: Theme.r(12px);
+        background: Theme.raised;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: black.with-alpha(0.45);
+        list := VerticalLayout {
+            padding: 6px;
+            for text[index] in Page.suggestions : Rectangle {
+                height: 40px;
+                border-radius: Theme.r(8px);
+                background: hint.has-hover || box.picked == index ? Theme.fill : transparent;
+                hint := TouchArea {
+                    mouse-cursor: pointer;
+                    // Odak kaybolmadan önce davranmak için basma anı kullanılır.
+                    pointer-event(event) => {
+                        if event.kind == PointerEventKind.down && event.button == PointerEventButton.left { box.choose(text); }
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 4px;
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { icon: index < Page.recent-count ? Icons.history : Icons.search; size: 19px; tint: Theme.ink-2; }
+                    }
+                    Text { text: text; font-size: 15px; vertical-alignment: center; overflow: elide; color: Theme.ink; horizontal-stretch: 1; }
+                    if index < Page.recent-count : VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: Icons.close;
+                            size: 16px;
+                            box: 30px;
+                            tint: Theme.ink-2;
+                            tip: Lang.t("Remove from history");
+                            clicked => { Page.forget-search(text); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Skeleton inherits Rectangle {
+    property <float> pulse: Motion.enabled ? 0.55 + 0.45 * abs(sin(mod(animation-tick() / 1ms, 1800) / 1800 * 180deg)) : 0.8;
+    clip: true;
+    for shelf in 3 : Rectangle {
+        y: shelf * 336px + 26px;
+        x: Theme.gutter;
+        height: 310px;
+        opacity: root.pulse;
+        Rectangle { x: 0; y: 6px; width: 220px; height: 26px; border-radius: Theme.r(8px); background: Theme.fill; }
+        for card in ceil(root.width / 200px) : Rectangle {
+            x: card * 200px;
+            y: 50px;
+            width: 180px;
+            height: 230px;
+            Rectangle { y: 0; height: 180px; border-radius: Theme.r(8px); background: Theme.fill; }
+            Rectangle { x: 0; y: 192px; width: 130px; height: 13px; border-radius: Theme.r(6px); background: Theme.fill; }
+            Rectangle { x: 0; y: 213px; width: 90px; height: 11px; border-radius: Theme.r(5px); background: Theme.fill; }
+        }
+    }
+}
+
+/// Sayfa içinde süzme kutusu
+component FilterBar inherits Rectangle {
+    property <float> grown: 0;
+    init => { grown = 1; box.focus-in(); }
+    property <int> call: Page.filter-call;
+    changed call => { box.focus-in(); }
+    animate grown { duration: Motion.normal; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+    width: 340px;
+    height: 52px;
+    opacity: grown;
+    border-radius: Theme.r(14px);
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.line;
+    drop-shadow-blur: 22px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: black.with-alpha(0.4);
+    TouchArea { }
+    HorizontalLayout {
+        padding: 6px;
+        spacing: 8px;
+        box := Input {
+            height: 40px;
+            horizontal-stretch: 1;
+            hint: Lang.t("Filter this page");
+            text <=> Page.filter-text;
+            edited(text) => { Page.filter(text); }
+            cancelled => { root.closed(); }
+        }
+        if Page.filter-text != "" : Text { text: Page.found; font-size: 13px; vertical-alignment: center; color: Theme.ink-2; }
+        VerticalLayout { alignment: center; IconButton { icon: Icons.close; size: 19px; box: 36px; tip: Lang.t("Close"); clicked => { root.closed(); } } }
+    }
+    callback closed();
+}
+
+/// Seçili şarkılarla yapılacaklar
+component PickedBar inherits Rectangle {
+    property <float> grown: 0;
+    init => { grown = 1; }
+    animate grown { duration: Motion.normal; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+    width: line.preferred-width;
+    height: 56px;
+    opacity: grown;
+    border-radius: Theme.r(16px);
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.line;
+    drop-shadow-blur: 26px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: black.with-alpha(0.45);
+    TouchArea { }
+    line := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 2px;
+        VerticalLayout { alignment: center; IconButton { icon: Icons.close; size: 20px; tip: Lang.t("Clear selection"); clicked => { Page.unpick(); } } }
+        Text { text: Lang.with("{0} selected", Page.picked); font-size: 14.5px; font-weight: 500; vertical-alignment: center; color: Theme.ink; }
+        Rectangle { width: 14px; }
+        VerticalLayout { alignment: center; IconButton { icon: Icons.play; tip: Lang.t("Play"); clicked => { Page.with-picked(0); } } }
+        VerticalLayout { alignment: center; IconButton { icon: Icons.play-next; tip: Lang.t("Play next"); clicked => { Page.with-picked(1); } } }
+        VerticalLayout { alignment: center; IconButton { icon: Icons.queue; tip: Lang.t("Add to queue"); clicked => { Page.with-picked(2); } } }
+        if Account.signed-in : VerticalLayout { alignment: center; IconButton { icon: Icons.queue-add; tip: Lang.t("Save to playlist"); clicked => { Page.with-picked(10); } } }
+        if Page.can-take-out : VerticalLayout { alignment: center; IconButton { icon: Icons.delete; size: 22px; tip: Lang.t("Remove from this playlist"); clicked => { Page.with-picked(11); } } }
+    }
+}
+
+component PageView inherits Rectangle {
+    property <int> columns: max(1, floor((self.width - 2 * Theme.gutter + 20px) / (Theme.card + 20px)));
+    changed columns => { Page.columns-changed(columns); }
+    init => { Page.columns-changed(columns); }
+    if Page.loading && Page.blocks.length == 0 : Skeleton { y: 0; height: 100%; }
+    if Page.error != "" && Page.blocks.length == 0 : VerticalLayout {
+        alignment: center;
+        spacing: 16px;
+        HorizontalLayout { alignment: center; Icon { icon: Icons.offline; size: 56px; tint: Theme.ink-3; } }
+        Text { text: Page.error; font-size: 16px; horizontal-alignment: center; color: Theme.ink-2; wrap: word-wrap; }
+        HorizontalLayout { alignment: center; Pill { filled: true; text: Lang.t("Try again"); clicked => { Page.reload(); } } }
+    }
+    list := ListView {
+        // Süzme kutusu ilk satırın üstünü örtmesin.
+        property <length> room: Page.filtering ? 62px : 0px;
+        animate room { duration: Motion.normal; easing: ease-out; }
+        y: room;
+        height: parent.height - room;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+        mouse-drag-pan-enabled: false;
+        content-y <=> Page.scroll;
+        for block in Page.blocks : BlockView { data: block; }
+    }
+    ScrollBar {
+        x: parent.width - self.width - 2px;
+        height: 100%;
+        view: list.height;
+        content: list.content-height;
+        offset <=> list.content-y;
+    }
+    if Page.filtering : FilterBar {
+        x: parent.width - self.width - Theme.gutter;
+        y: 6px;
+        closed => { Page.filtering = false; Page.filter-text = ""; Page.filter(""); }
+    }
+    if Page.picked > 0 : PickedBar {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 18px;
+    }
+}
+
+component ContextMenu inherits Rectangle {
+    TouchArea {
+        clicked => { Shell.menu-open = false; }
+        scroll-event(event) => { Shell.menu-open = false; accept }
+    }
+    Rectangle {
+        property <float> grown: 0;
+        init => { self.grown = 1; }
+        animate grown { duration: Motion.normal; easing: ease-out; }
+        x: min(Shell.menu-x, root.width - self.width - 8px);
+        y: min(Shell.menu-y, root.height - self.height - 8px);
+        width: 248px;
+        height: items.preferred-height;
+        border-radius: Theme.r(12px);
+        background: Theme.raised;
+        border-width: 1px;
+        border-color: Theme.line;
+        opacity: self.grown;
+        transform-origin: { x: 0px, y: 0px };
+        transform-scale: 0.94 + 0.06 * self.grown;
+        drop-shadow-blur: 26px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: black.with-alpha(0.5);
+        items := VerticalLayout {
+            padding: 6px;
+            for entry in Shell.menu : Rectangle {
+                height: 40px;
+                border-radius: Theme.r(8px);
+                background: spot.has-hover ? Theme.fill : transparent;
+                accessible-role: button;
+                accessible-label: entry.label;
+                spot := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Shell.menu-open = false; Shell.menu-chosen(entry.id); }
+                }
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 14px;
+                    VerticalLayout { alignment: center; Icon { icon: entry.icon; size: 20px; } }
+                    Text { text: entry.label; font-size: 14.5px; vertical-alignment: center; overflow: elide; color: Theme.ink; }
+                }
+            }
+        }
+    }
+}
+
+component Toast inherits Rectangle {
+    property <length> extra: Shell.toast-action != "" ? act.preferred-width + 28px : 0px;
+    width: min(root.parent-width - 40px, label.preferred-width + 40px + extra);
+    in property <length> parent-width;
+    height: 46px;
+    border-radius: Theme.r(12px);
+    background: Theme.button;
+    if Shell.toast-action != "" : Rectangle {
+        x: parent.width - self.width - 4px;
+        width: root.extra;
+        height: 38px;
+        border-radius: Theme.r(9px);
+        background: hand.has-hover ? Theme.button-ink.with-alpha(0.12) : transparent;
+        accessible-role: button;
+        accessible-label: Shell.toast-action;
+        accessible-action-default => { Shell.undo(); }
+        Text { text: Shell.toast-action; font-size: 14.5px; font-weight: 700; color: Theme.button-ink; }
+        hand := TouchArea { mouse-cursor: pointer; clicked => { Shell.undo(); } }
+    }
+    act := Text { visible: false; text: Shell.toast-action; font-size: 14.5px; font-weight: 700; }
+    label := Text {
+        x: 20px;
+        width: root.width - 40px - root.extra;
+        text: Shell.toast; font-size: 14.5px; font-weight: 500; overflow: elide; color: Theme.button-ink; }
+}
+
+export component App inherits Window {
+    title: Now.available ? Now.title + " • " + Now.artist : "TuneBolt";
+    icon: @image-url("../assets/128x128.png");
+    default-font-family: "Roboto";
+    default-font-size: 14px;
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 720px;
+    min-height: 480px;
+    background: Theme.bg;
+    full-screen <=> Shell.full;
+    // Palet kapanınca kısayol tuşları yeniden çalışsın.
+    property <bool> finding: Finder.open;
+    property <bool> asked: Account.dialog != DialogKind.none;
+    changed asked => { if !asked { keys.focus(); } }
+    changed finding => { if !finding { Finder.settings-only = false; keys.focus(); } }
+    property <bool> filtering: Page.filtering;
+    changed filtering => { if !filtering { keys.focus(); } }
+    in property <float> lyrics-scale: Prefs.lyrics-size;
+    // İpucu kutuları gibi hazır parçalar da seçilen görünüme uyar.
+    property <int> mode: Theme.look.custom ? (Theme.look.light ? 1 : 0) : Theme.mode;
+    changed mode => { self.dress(); }
+    property <length> extent: self.width + self.height;
+    changed extent => { Shell.resized(); }
+    init => { self.dress(); }
+    function dress() {
+        if mode == 0 { Palette.color-scheme = ColorScheme.dark; }
+        if mode == 1 { Palette.color-scheme = ColorScheme.light; }
+        if mode == 2 { Palette.color-scheme = ColorScheme.unknown; }
+    }
+
+    keys := FocusScope {
+        capture-key-pressed(event) => {
+            if event.modifiers.control && event.text == "k" {
+                Shell.menu-open = false;
+                Finder.open = !Finder.open;
+                if !Finder.open { keys.focus(); }
+                return accept;
+            }
+            if event.modifiers.control && event.text == "f" && !Shell.player-open && !Shell.settings-open {
+                Page.filtering = true;
+                Page.filter-call += 1;
+                return accept;
+            }
+            if event.modifiers.control && (event.text == "f" || event.text == "l") {
+                Shell.player-open = false;
+                top.search();
+                return accept;
+            }
+            reject
+        }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                if Shell.menu-open { Shell.menu-open = false; return accept; }
+                if Shell.full { Shell.full = false; return accept; }
+                if Shell.player-open { Shell.player-open = false; return accept; }
+                if Shell.settings-open { Shell.settings-open = false; return accept; }
+                if Page.picked > 0 { Page.unpick(); return accept; }
+                if Page.filtering { Page.filtering = false; Page.filter-text = ""; Page.filter(""); return accept; }
+            }
+            if event.text == "f" && !event.modifiers.control && Now.video { Shell.full = !Shell.full; return accept; }
+            if event.text == "/" { top.search(); return accept; }
+            if event.text == "a" && event.modifiers.control && !Shell.player-open && !Shell.settings-open { Page.pick-all(); return accept; }
+            if event.text == "z" && event.modifiers.control && Shell.toast-action != "" { Shell.undo(); return accept; }
+            Shell.key(event.text, event.modifiers.control) ? accept : reject
+        }
+        Rectangle {
+            Rectangle {
+                property <bool> floating: Theme.look.bar-style == BarStyle.floating;
+                property <bool> tabs-on-top: Theme.look.nav-style == NavStyle.top;
+                Rectangle {
+                    y: 0;
+                    // Yüzen çubuğun arkasında sayfanın rengi sürer.
+                    height: parent.height - (floating ? 0px : bar.height);
+                    // Oynatıcı bütünüyle örtünce arkadaki sayfa her karede boşuna dolaşılmasın.
+                    property <bool> uncovered: player.lift < 1;
+                    if Prefs.ambient : Image {
+                        visible: uncovered;
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: min(parent.height, 560px);
+                        source: Now.backdrop-home;
+                        image-fit: fill;
+                        opacity: 1 - (-Page.scroll / 500px).clamp(0, 1) * 0.75;
+                    }
+                    HorizontalLayout {
+                        visible: uncovered;
+                        y: 0;
+                        height: parent.height - (floating ? bar.height : 0px);
+                        if !tabs-on-top : SideNav {
+                            width: Shell.wide ? 236px : 84px;
+                            animate width { duration: Motion.normal; easing: ease-out; }
+                        }
+                        Rectangle {
+                            clip: true;
+                            page := VerticalLayout {
+                                Rectangle { height: 64px; }
+                                if Page.chips.length > 0 && !Shell.settings-open : Rectangle {
+                                    height: 50px;
+                                    chips := Flickable {
+                                        x: Theme.gutter;
+                                        width: parent.width - 2 * Theme.gutter;
+                                        content-width: max(self.width, line.preferred-width);
+                                        content-height: self.height;
+                                        line := HorizontalLayout {
+                                            x: 0;
+                                            y: 4px;
+                                            height: 34px;
+                                            alignment: start;
+                                            spacing: 10px;
+                                            for chip[index] in Page.chips : Chip {
+                                                text: chip.label;
+                                                selected: chip.selected;
+                                                clicked => { Page.chip(index); }
+                                            }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    vertical-stretch: 1;
+                                    if !Shell.settings-open && Page.section == 2 && !Account.signed-in : SignInPanel { }
+                                    if !Shell.settings-open && (Page.section != 2 || Account.signed-in) : PageView { }
+                                    if Shell.settings-open : SettingsPage { }
+                                }
+                            }
+                            top := TopBar { x: 0; y: 0; width: 100%; tabs: tabs-on-top; }
+                        }
+                    }
+                    player := PlayerPage {
+                        property <float> lift: Shell.player-open ? 1 : 0;
+                        animate lift { duration: Motion.slow; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+                        visible: self.lift > 0.001;
+                        height: 100%;
+                        y: parent.height * (1 - self.lift);
+                        lyrics-scale: root.lyrics-scale;
+                        room: floating ? bar.height - 20px : 0px;
+                    }
+                }
+                bar := PlayerBar { y: parent.height - self.height; }
+            }
+            if Shell.full && Now.video : FullVideo { x: 0; y: 0; width: 100%; height: 100%; }
+            if Account.dialog != DialogKind.none : DialogView { x: 0; y: 0; width: 100%; height: 100%; }
+            if Finder.open : FinderView { x: 0; y: 0; width: 100%; height: 100%; }
+            if Shell.menu-open : ContextMenu { x: 0; y: 0; width: 100%; height: 100%; }
+            Toast {
+                parent-width: root.width;
+                x: (parent.width - self.width) / 2;
+                y: parent.height - (Shell.toast-visible ? 142px : 100px);
+                opacity: Shell.toast-visible ? 1 : 0;
+                visible: self.opacity > 0;
+                animate y, opacity { duration: Motion.normal; easing: ease-out; }
+            }
+        }
+    }
+    forward-focus: keys;
+}

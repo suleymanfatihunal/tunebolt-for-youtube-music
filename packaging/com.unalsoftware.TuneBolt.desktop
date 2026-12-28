@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=TuneBolt for YouTube Music
+GenericName=Music Player
+GenericName[tr]=Müzik Çalar
+Comment=Unofficial, lightweight YouTube Music player
+Comment[tr]=Resmi olmayan, hafif YouTube Music çaları
+Exec=tunebolt
+Icon=com.unalsoftware.TuneBolt
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;youtube;müzik;
+StartupWMClass=com.unalsoftware.TuneBolt

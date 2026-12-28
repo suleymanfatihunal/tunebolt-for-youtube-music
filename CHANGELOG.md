@@ -1,10 +1,26 @@
 # Changelog
 
-The notes of each version appear in the app's Settings and in the GitHub release.
+The notes of each version appear in the GitHub release.
 
-## 0.1.3
+## 1.0.0
 
-- Uses less processor time in the tray: the window is no longer drawn while you can't see it
+TuneBolt is a new program. It is written from scratch in Rust and no longer runs the YouTube Music website in the background: it draws the pages and plays the sound itself, so it needs far less memory.
+
+- Home, Explore, Library, search, artists, albums and playlists; sign in to see and edit your own
+- Lyrics that follow the song, with translation and reading in Latin letters
+- Ten-band equalizer, even loudness, speed and pitch, Sing mode, looping a part of a song, sleep timer
+- Seven layouts, your own themes, and a background that takes the colours of the cover
+- Switching between a song and its video, and a miniplayer that stays on top
+- Spotify playlist import, ListenBrainz, and listening together with others
+- Media keys, the system's media controls, global shortcuts, tray icon, Ctrl+K palette
+- 23 languages
+- Updates from inside the app, checked against a signature
+
+**Coming from 0.1?** Sign in once more and choose your settings again. The old version's data stays in `%LOCALAPPDATA%\io.github.suleymanfatihunal.tunebolt`; you can delete that folder.
+
+**Windows says "Windows protected your PC"?** The files have no paid code signing certificate. Choose **More info**, then **Run anyway**.
+
+TuneBolt is not affiliated with YouTube or Google.
 
 ## 0.1.2
 

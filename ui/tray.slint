@@ -1,0 +1,28 @@
+/// Saatin yanındaki simge. Sol tık pencereyi açar.
+export component Tray inherits SystemTrayIcon {
+    in property <string> show-label;
+    in property <string> toggle-label;
+    in property <string> next-label;
+    in property <string> previous-label;
+    in property <string> quit-label;
+    in property <string> hint;
+    in property <bool> available;
+    callback open();
+    callback toggle();
+    callback next();
+    callback previous();
+    callback quit();
+    icon: @image-url("../assets/128x128.png");
+    title: "TuneBolt";
+    tooltip: hint;
+    clicked => { root.open(); }
+    Menu {
+        MenuItem { title: root.show-label; activated => { root.open(); } }
+        MenuSeparator { }
+        MenuItem { title: root.toggle-label; enabled: root.available; activated => { root.toggle(); } }
+        MenuItem { title: root.next-label; enabled: root.available; activated => { root.next(); } }
+        MenuItem { title: root.previous-label; enabled: root.available; activated => { root.previous(); } }
+        MenuSeparator { }
+        MenuItem { title: root.quit-label; activated => { root.quit(); } }
+    }
+}

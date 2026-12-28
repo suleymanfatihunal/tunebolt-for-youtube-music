@@ -1,0 +1,173 @@
+import { Account, RatingButtons } from "account.slint";
+import "fonts/Roboto.ttf";
+import { Palette } from "std-widgets.slint";
+import { Theme, Motion, Icons, Lang, Covers } from "theme.slint";
+import { Icon, IconButton, Cover, Slider } from "controls.slint";
+import { Now, Shell } from "state.slint";
+import { Prefs } from "settings.slint";
+import { PlayButton, QueueView, LyricsView, VideoFrame } from "player.slint";
+
+export enum MiniPanel { none, queue, lyrics }
+
+component Corner inherits IconButton {
+    box: 30px;
+    size: 18px;
+    Rectangle { width: 30px; height: 30px; border-radius: 15px; background: Theme.fill; }
+}
+
+/// Küçük pencere. Ana pencereden ayrı durur; üstteki üç düğmesi her zaman görünür.
+export component Mini inherits Window {
+    in-out property <bool> pinned: true;
+    in-out property <MiniPanel> panel: MiniPanel.none;
+    callback restore();
+    callback leave();
+    callback pin-changed();
+    callback panel-changed();
+    property <float> shown-volume;
+    property <int> mode: Theme.mode;
+    changed mode => { self.dress(); }
+    init => { self.dress(); }
+    function dress() {
+        Palette.color-scheme = mode == 0 ? ColorScheme.dark : mode == 1 ? ColorScheme.light : ColorScheme.unknown;
+    }
+    title: Now.available ? Now.title + " • " + Now.artist : "TuneBolt";
+    icon: @image-url("../assets/128x128.png");
+    default-font-family: "Roboto";
+    default-font-size: 14px;
+    no-frame: true;
+    always-on-top: pinned;
+    background: Theme.bg;
+    width: 392px;
+    height: 142px + (Now.video ? 216px : 0px) + (panel == MiniPanel.none ? 0px : 358px);
+    out property <length> tall: self.height;
+    property <length> body-y: Now.video ? 216px : 0px;
+
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.restore(); return accept; }
+            Shell.key(event.text, event.modifiers.control) ? accept : reject
+        }
+        if Prefs.ambient : Image { width: 100%; height: 100%; source: Now.backdrop; image-fit: fill; }
+        WindowMoveArea {
+            TouchArea {
+                double-clicked => { root.restore(); }
+                scroll-event(event) => {
+                    Now.set-volume((Now.volume + (event.delta-y > 0 ? 0.05 : -0.05)).clamp(0, 1));
+                    root.shown-volume = 1;
+                    fade.running = false;
+                    fade.running = true;
+                    accept
+                }
+            }
+        }
+        if Now.video : VideoFrame { x: 4px; y: 4px; width: 384px; height: 216px; controls: false; }
+        fade := Timer { interval: 900ms; running: false; triggered => { self.running = false; root.shown-volume = 0; } }
+        Rectangle {
+            x: 14px;
+            y: body-y + 14px;
+            width: 102px;
+            height: 102px;
+            Cover {
+                url: Now.cover;
+                radius: Theme.r(10px);
+                zoom: Now.playing ? 1 : 0.93;
+            }
+            Rectangle {
+                y: parent.height - self.height - 6px;
+                width: volume.preferred-width + 16px;
+                height: 24px;
+                border-radius: 12px;
+                background: black.with-alpha(0.7);
+                opacity: root.shown-volume;
+                animate opacity { duration: Motion.normal; }
+                volume := Text { text: round(Now.volume * 100) + "%"; font-size: 12.5px; font-weight: 600; color: white; }
+            }
+        }
+        VerticalLayout {
+            x: 130px;
+            y: body-y + 16px;
+            width: root.width - 130px - 116px;
+            height: 40px;
+            spacing: 2px;
+            Text { text: Now.title; font-size: 15px; font-weight: 700; overflow: elide; color: Theme.ink; }
+            Text { text: Now.artist; font-size: 13px; overflow: elide; color: Theme.ink-2; }
+        }
+        HorizontalLayout {
+            x: root.width - 110px;
+            y: body-y + 10px;
+            width: 100px;
+            height: 30px;
+            spacing: 5px;
+            Corner {
+                icon: root.pinned ? Icons.pin-fill : Icons.pin;
+                tint: root.pinned ? Theme.accent : Theme.ink;
+                tip: Lang.t("Always on top");
+                clicked => { root.pinned = !root.pinned; root.pin-changed(); }
+            }
+            Corner { icon: Icons.expand; size: 16px; tip: Lang.t("Back to the full window"); clicked => { root.restore(); } }
+            Corner { icon: Icons.close; tip: Lang.t("Close"); clicked => { root.leave(); } }
+        }
+        HorizontalLayout {
+            x: 124px;
+            y: body-y + 62px;
+            width: root.width - 134px;
+            height: 52px;
+            alignment: space-between;
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Icons.lyrics;
+                    size: 20px;
+                    box: 36px;
+                    tint: root.panel == MiniPanel.lyrics ? Theme.accent : Theme.ink-2;
+                    tip: Lang.t("Lyrics");
+                    clicked => { root.toggle(MiniPanel.lyrics); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: Icons.previous; size: 28px; tip: Lang.t("Previous"); clicked => { Now.previous(); } }
+            }
+            if Account.signed-in : RatingButtons { only-like: true; rating: Now.rating; rate(value) => { Now.rate(value); } }
+            VerticalLayout { alignment: center; PlayButton { solid: true; box: 48px; size: 30px; } }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: Icons.next; size: 28px; tip: Lang.t("Next"); clicked => { Now.next(); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Icons.queue;
+                    size: 20px;
+                    box: 36px;
+                    tint: root.panel == MiniPanel.queue ? Theme.accent : Theme.ink-2;
+                    tip: Lang.t("Up next");
+                    clicked => { root.toggle(MiniPanel.queue); }
+                }
+            }
+        }
+        Slider {
+            x: 14px;
+            y: body-y + 119px;
+            width: root.width - 28px;
+            tint: Theme.accent;
+            name: Lang.t("Seek");
+            value: Now.duration > 0 ? Now.position / Now.duration : 0;
+            chosen(value) => { Now.seek(value * Now.duration); }
+        }
+        if root.panel != MiniPanel.none : Rectangle {
+            x: 12px;
+            y: body-y + 144px;
+            width: root.width - 24px;
+            height: root.height - body-y - 154px;
+            clip: true;
+            if root.panel == MiniPanel.queue : QueueView { }
+            if root.panel == MiniPanel.lyrics : LyricsView { scale: 0.72; tools: false; }
+        }
+        Rectangle { border-width: 1px; border-color: Theme.line; }
+    }
+    function toggle(wanted: MiniPanel) {
+        root.panel = root.panel == wanted ? MiniPanel.none : wanted;
+        root.panel-changed();
+    }
+}

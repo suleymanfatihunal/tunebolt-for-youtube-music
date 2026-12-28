@@ -1,0 +1,134 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Motion, Icons, Lang } from "theme.slint";
+import { Icon, Cover } from "controls.slint";
+
+export struct FinderRow { icon: image, title: string, detail: string, cover: string, keys: string }
+
+export global Finder {
+    in-out property <bool> open;
+    in-out property <int> picked;
+    /// Ayarlar sayfasından açıldıysa yalnızca ayarlar aranır.
+    in-out property <bool> settings-only;
+    in property <[FinderRow]> rows;
+    callback typed(string);
+    callback run(int);
+}
+
+/// Ctrl+K: şarkı, sayfa, ayar ve komut arama. Baştan sona klavyeyle kullanılır.
+export component FinderView inherits Rectangle {
+    property <float> grown: 0;
+    init => { grown = 1; input.focus(); Finder.typed(""); }
+    animate grown { duration: Motion.normal; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+    background: black.with-alpha(0.5 * grown);
+    TouchArea { clicked => { Finder.open = false; } scroll-event(event) => { accept } }
+    function move(step: int) {
+        Finder.picked = (Finder.picked + step).clamp(0, max(0, Finder.rows.length - 1));
+        if Finder.picked * 52px < -list.content-y { list.content-y = -Finder.picked * 52px; }
+        if (Finder.picked + 1) * 52px > list.height - list.content-y { list.content-y = list.height - (Finder.picked + 1) * 52px; }
+    }
+    function run(index: int) {
+        if index < Finder.rows.length { Finder.open = false; Finder.run(index); }
+    }
+    Rectangle {
+        y: 90px + (1 - root.grown) * 18px;
+        width: min(620px, root.width - 48px);
+        height: 66px + min(8, Finder.rows.length) * 52px + (Finder.rows.length > 0 ? 9px : 0px);
+        animate height { duration: Motion.quick; easing: ease-out; }
+        opacity: root.grown;
+        border-radius: Theme.r(18px);
+        background: Theme.raised;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 40px;
+        drop-shadow-offset-y: 14px;
+        drop-shadow-color: black.with-alpha(0.55);
+        clip: true;
+        TouchArea { }
+        Icon { x: 22px; y: 22px; size: 22px; icon: Icons.search; tint: Theme.ink-2; }
+        if input.text == "" : Text {
+            x: 58px;
+            y: 0;
+            height: 66px;
+            text: Finder.settings-only ? Lang.t("Search settings") : Lang.t("Search a song, page, setting or command");
+            font-size: 17px;
+            vertical-alignment: center;
+            color: Theme.ink-3;
+        }
+        input := TextInput {
+            x: 58px;
+            y: 0;
+            width: parent.width - 80px;
+            height: 66px;
+            font-size: 17px;
+            single-line: true;
+            vertical-alignment: center;
+            color: Theme.ink;
+            accessible-label: Lang.t("Search");
+            edited => { Finder.picked = 0; list.content-y = 0; Finder.typed(self.text); }
+            accepted => { root.run(Finder.picked); }
+            key-pressed(event) => {
+                if event.text == Key.DownArrow || event.text == Key.Tab { root.move(1); return accept; }
+                if event.text == Key.UpArrow || event.text == Key.Backtab { root.move(-1); return accept; }
+                if event.text == Key.Escape { Finder.open = false; return accept; }
+                reject
+            }
+        }
+        if Finder.rows.length > 0 : Rectangle { y: 65px; height: 1px; background: Theme.line; }
+        list := ListView {
+            x: 8px;
+            y: 71px;
+            width: parent.width - 16px;
+            height: min(8, Finder.rows.length) * 52px;
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            for row[index] in Finder.rows : Rectangle {
+                height: 52px;
+                Rectangle {
+                    y: 1px;
+                    height: 50px;
+                    border-radius: 11px;
+                    background: index == Finder.picked ? Theme.fill-hover : transparent;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    moved => { Finder.picked = index; }
+                    changed has-hover => { if self.has-hover { Finder.picked = index; } }
+                    clicked => { root.run(index); }
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 14px;
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 36px;
+                            height: 36px;
+                            if row.cover != "" : Cover { url: row.cover; radius: Theme.r(5px); }
+                            if row.cover == "" : Icon { icon: row.icon; size: 22px; tint: Theme.ink-2; }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: row.title; font-size: 15px; font-weight: 500; overflow: elide; color: Theme.ink; }
+                        if row.detail != "" : Text { text: row.detail; font-size: 12.5px; overflow: elide; color: Theme.ink-2; }
+                    }
+                    if row.keys != "" : VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            border-radius: Theme.r(6px);
+                            background: Theme.fill;
+                            HorizontalLayout {
+                                padding: 4px;
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                Text { text: row.keys; font-size: 12px; color: Theme.ink-2; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

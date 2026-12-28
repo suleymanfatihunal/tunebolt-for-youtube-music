@@ -1,55 +1,64 @@
-# Development
+# Building TuneBolt
 
-TuneBolt is a [Tauri 2](https://tauri.app) app: a Rust core and a Svelte 5 interface. Code comments and commit messages are in Turkish. Issues and pull requests are welcome in English or Turkish.
+Install [Rust](https://rustup.rs) 1.92 or newer, then:
 
-## Build
-
-You need Rust 1.92 or newer (MSVC), Visual Studio Build Tools (C++), Node.js and WebView2, which Windows 11 already has.
-
-```powershell
-npm install
-npm run tauri dev     # run
-npm run tauri build   # installer in src-tauri\target\release\bundle\nsis
+```
+cargo run              # debug build
+cargo build --release  # target/release/tunebolt
+cargo test
 ```
 
-Before a pull request, run `npm run check`, and in `src-tauri` run `cargo test` and `cargo clippy --all-targets -- -D warnings`.
+**Linux** also needs the development files of ALSA, OpenSSL, Fontconfig and xkbcommon: `libasound2-dev libssl-dev libfontconfig-dev libxkbcommon-dev`.
+
+**The released Windows files** are built on Linux:
+
+```
+sudo apt install g++-mingw-w64-x86-64 nsis
+rustup target add x86_64-pc-windows-gnu
+cargo build --release --target x86_64-pc-windows-gnu
+makensis -DVERSION=1.0.0 -DPROGRAM="$PWD/target/x86_64-pc-windows-gnu/release/tunebolt.exe" \
+         -DOUT="$PWD/TuneBolt-setup.exe" packaging/windows.nsi
+```
+
+A normal build with Visual Studio's tools works too.
+
+`packaging/linux.sh` makes the `.deb` and the `.tar.gz`, `packaging/macos.sh` makes `TuneBolt.app`.
+
+Discord and Last.fm need keys of your own at build time. Without them the two services stay hidden: `TUNEBOLT_DISCORD_APP`, `TUNEBOLT_LASTFM_KEY`, `TUNEBOLT_LASTFM_SECRET`.
 
 ## Where things are
 
-| Folder | Contents |
+| Place | What it does |
 | --- | --- |
-| `src` | Interface (Svelte) |
-| `src/locales` | Translations; the key is the English text |
-| `src-tauri/bridge/bridge.js` | Bridge that runs in the official player page |
-| `src-tauri/src/engine` | Player engine, sign-in, hidden self-tests |
-| `src-tauri/src/ytm` | Content requests and parsing |
-| `src-tauri/src/desktop` | Windows features and updates |
-| `src-tauri/src/storage` | SQLite: settings, cache, search history |
+| `ui/` | The interface, in [Slint](https://slint.dev) |
+| `src/app/` | Joins the interface to everything else; one file per area |
+| `src/audio/` | Decoding, equalizer, speed and pitch, output, on its own thread |
+| `src/youtube/` | Client for the YouTube Music service: pages, playlists, streams |
+| `src/system/` | Media controls, notifications, sign-in window, start with the system |
+| `src/room.rs` | Listening together |
+| `src/services/` | ListenBrainz, Last.fm, Discord |
+| `src/update.rs` | Finding, checking and installing a new version |
+| `lang/` | Translations; the key is the English text |
+| `packaging/` | Setup files and the release scripts |
 
-The window holds two web views: the interface and the official music.youtube.com player. The interface sends commands to Rust, Rust passes them to the bridge, and the bridge reports the player's state back. The official player waits off screen and moves into the interface when there is a video, an ad or a sign-in page to show.
+Comments and log messages are in Turkish.
 
-Ground rules: ads are not blocked or skipped, DRM is not touched, the app does not pretend to be another browser, and it never sees the password.
+A few things to keep in mind:
 
-## Data and logs
+- The window is drawn by the processor by default, so memory stays low. Every frame walks the visible interface. Avoid `animation-tick()` and properties that change many times a second; see how `Now.word` and `Now.sung` are kept apart from `Now.position`.
+- The audio callback never waits for a lock and never allocates.
+- A new text goes into every file in `lang/`; a test finds the missing ones.
+- When a dependency changes, `python3 tools/notices.py` renews `THIRD_PARTY.txt`.
 
-Settings, the search history and recently opened pages are in `%LOCALAPPDATA%\io.github.suleymanfatihunal.tunebolt`, logs in its `logs` folder. `YTM_LOG` sets the log level.
+## Trying it without your own data
 
-A debug build can run without showing its window by setting `YTM_TEST_HIDDEN`. The other `YTM_TEST_*` variables are listed at the top of `src-tauri/src/engine/check.rs`. Build tests with a different identifier, so that they don't touch your own data.
+`TUNEBOLT_DATA=<folder>` keeps settings, queue and session in another folder. Debug builds can also be pointed at local servers with `TUNEBOLT_API`, `TUNEBOLT_LYRICS`, `TUNEBOLT_UPDATES` and similar variables (`net::service`).
 
-When dependencies change, run `npm run licenses` to refresh `src-tauri/licenses.txt`, which is installed with the app.
+On Windows, `tools/sessiz-deneme.ps1` runs the app for about a minute off the screen, without sound, and leaves a log and pictures in a folder.
 
 ## Releasing
 
-"Check for updates" in Settings looks at the latest GitHub release of this repository, downloads the installer, verifies its signature and runs it.
+1. Raise the version in `Cargo.toml` and add its section to `CHANGELOG.md`.
+2. Merge to `main`. The Release workflow builds, tries the setup file on Windows, signs and publishes. Running apps see the new version within hours.
 
-Once:
-
-1. Create a signing key with `npx tauri signer generate`. Keep the `.key` file secret and back it up. If it is lost, installed apps can't accept new versions.
-2. Put the contents of the `.key.pub` file in `pubkey` in `src-tauri/tauri.conf.json`.
-3. Save the contents of the `.key` file on GitHub, under Settings > Secrets and variables > Actions, as `TAURI_SIGNING_PRIVATE_KEY`. If the key has a password, save it as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-
-For each version:
-
-1. Raise the version in `src-tauri/Cargo.toml` (the only place) and write its notes in `CHANGELOG.md`.
-2. Push to `main`. GitHub Actions builds and signs the installer and opens a draft release. The signing key is used in a job of its own, not while the dependencies are being compiled.
-3. Check the draft on the Releases page and press "Publish release". Users see the update only after that. If something changes before that, run the "Sürüm" workflow by hand to rebuild the draft.
+The private signing key lives only in the repository's secrets (`TAURI_SIGNING_PRIVATE_KEY`, in the format of the Tauri signer, because the 0.1 versions check updates with it). Its public half is in `src/update.rs`.

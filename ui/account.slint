@@ -1,0 +1,318 @@
+import { ScrollView, ListView } from "std-widgets.slint";
+import { Theme, Motion, Icons, Lang, Shape } from "theme.slint";
+import { Icon, IconButton, Pill, Chip, Cover, Input } from "controls.slint";
+import { Together, TogetherView, TogetherStep } from "together.slint";
+import { Import, ImportView, ImportStep } from "import.slint";
+
+export struct ListRow { title: string, detail: string, cover: string, on: bool }
+export enum DialogKind { none, save, create, confirm, import, together, edit }
+
+export global Account {
+    in property <bool> signed-in;
+    /// Google penceresi açık
+    in property <bool> waiting;
+    in property <string> name;
+    in property <string> detail;
+    in property <string> photo;
+    in property <[ListRow]> lists;
+    callback sign-in();
+    /// Oturum düğmesine yaklaşıldı; Google'ın sayfası şimdiden yüklenmeye başlar.
+    callback sign-in-near();
+    callback sign-out();
+    callback menu(length, length);
+    callback open-list(int);
+
+    in-out property <DialogKind> dialog;
+    in property <bool> loading;
+    in property <[ListRow]> options;
+    in property <string> question;
+    in property <string> explanation;
+    in property <string> agree;
+    in-out property <int> privacy: 0;
+    callback toggle-option(int);
+    callback create(string);
+    callback confirmed();
+    /// Düzenlenen listenin adı ve açıklaması
+    in-out property <string> list-title;
+    in-out property <string> list-about;
+    callback change-list(string, string);
+}
+
+export component SignInPill inherits Pill {
+    property <bool> told;
+    text: Account.waiting ? Lang.t("Waiting for the Google window") : Lang.t("Sign in");
+    clicked => { Account.sign-in(); }
+    changed hovered => { told = false; }
+    // Üstünden geçip giden imleç için sayfa açılmaz.
+    Timer {
+        interval: 120ms;
+        running: root.hovered && !root.told && !Account.waiting;
+        triggered => { root.told = true; Account.sign-in-near(); }
+    }
+}
+
+component DialogCard inherits Rectangle {
+    in property <string> title;
+    in property <length> wide: 420px;
+    /// Yazı alanı olan pencerede odak ona kalır.
+    in property <bool> typing;
+    property <float> grown: 0;
+    init => { grown = 1; if !typing { keys.focus(); } }
+    animate grown { duration: Motion.normal; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+    background: black.with-alpha(0.55 * grown);
+    TouchArea { clicked => { Account.dialog = DialogKind.none; } scroll-event(event) => { accept } }
+    keys := FocusScope {
+        width: 0;
+        height: 0;
+        key-pressed(event) => {
+            if event.text == Key.Escape { Account.dialog = DialogKind.none; }
+            // Pencere açıkken çalma kısayolları çalışmaz.
+            accept
+        }
+    }
+    Rectangle {
+        y: (parent.height - self.height) / 2 + (1 - root.grown) * 20px;
+        width: min(root.wide, root.width - 40px);
+        height: min(inside.preferred-height, root.height - 60px);
+        opacity: root.grown;
+        border-radius: Theme.r(20px);
+        background: Theme.raised;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 40px;
+        drop-shadow-offset-y: 14px;
+        drop-shadow-color: black.with-alpha(0.5);
+        clip: true;
+        TouchArea { }
+        inside := VerticalLayout {
+            padding: 22px;
+            spacing: 14px;
+            Text { text: root.title; font-size: 20px; font-weight: 700; wrap: word-wrap; color: Theme.ink; }
+            @children
+        }
+    }
+}
+
+export component DialogView inherits Rectangle {
+    if Account.dialog == DialogKind.save : DialogCard {
+        title: Lang.t("Save to playlist");
+        if Account.loading : Text { height: 80px; text: Lang.t("Loading your playlists"); vertical-alignment: center; horizontal-alignment: center; color: Theme.ink-2; }
+        if !Account.loading : ListView {
+            height: min(6, Account.options.length) * 56px;
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            for row[index] in Account.options : Rectangle {
+                height: 56px;
+                border-radius: Theme.r(10px);
+                background: spot.has-hover ? Theme.fill : transparent;
+                accessible-role: checkbox;
+                accessible-label: row.title;
+                accessible-checked: row.on;
+                spot := TouchArea { mouse-cursor: pointer; clicked => { Account.toggle-option(index); } }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 12px;
+                    spacing: 14px;
+                    VerticalLayout { alignment: center; Cover { width: 40px; height: 40px; url: row.cover; radius: Theme.r(5px); } }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text { text: row.title; font-size: 15px; font-weight: 500; overflow: elide; color: Theme.ink; }
+                        if row.detail != "" : Text { text: row.detail; font-size: 12.5px; overflow: elide; color: Theme.ink-2; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { icon: row.on ? Icons.check : Icons.add; size: 21px; tint: row.on ? Theme.accent : Theme.ink-2; }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: space-between;
+            Pill { has-icon: true; icon: Icons.add; text: Lang.t("New playlist"); clicked => { Account.dialog = DialogKind.create; } }
+            Pill { filled: true; text: Lang.t("Done"); clicked => { Account.dialog = DialogKind.none; } }
+        }
+    }
+    if Account.dialog == DialogKind.create : DialogCard {
+        title: Lang.t("New playlist");
+        typing: true;
+        Rectangle {
+            height: 46px;
+            border-radius: Theme.r(10px);
+            background: Theme.fill;
+            border-width: 1px;
+            border-color: name.has-focus ? Theme.ink.with-alpha(0.35) : transparent;
+            if name.text == "" : Text { x: 14px; text: Lang.t("Name"); font-size: 15px; color: Theme.ink-3; }
+            name := TextInput {
+                x: 14px;
+                width: parent.width - 28px;
+                height: 100%;
+                font-size: 15px;
+                single-line: true;
+                vertical-alignment: center;
+                color: Theme.ink;
+                accessible-label: Lang.t("Name");
+                init => { self.focus(); }
+                accepted => { if self.text != "" { Account.create(self.text); } }
+                key-pressed(event) => {
+                    if event.text == Key.Escape { Account.dialog = DialogKind.none; return accept; }
+                    reject
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            for label[index] in [Lang.t("Private"), Lang.t("Unlisted"), Lang.t("Public")] : Chip {
+                text: label;
+                selected: Account.privacy == index;
+                clicked => { Account.privacy = index; }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Pill { text: Lang.t("Cancel"); clicked => { Account.dialog = DialogKind.none; } }
+            Pill { filled: true; text: Lang.t("Create"); clicked => { if name.text != "" { Account.create(name.text); } } }
+        }
+    }
+    if Account.dialog == DialogKind.edit : DialogCard {
+        title: Lang.t("Edit playlist");
+        typing: true;
+        new-title := Input {
+            hint: Lang.t("Name");
+            text <=> Account.list-title;
+            init => { self.focus-in(); }
+            accepted => { Account.change-list(Account.list-title, Account.list-about); }
+            cancelled => { Account.dialog = DialogKind.none; }
+        }
+        Input {
+            hint: Lang.t("Description");
+            text <=> Account.list-about;
+            accepted => { Account.change-list(Account.list-title, Account.list-about); }
+            cancelled => { Account.dialog = DialogKind.none; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            for label[index] in [Lang.t("Private"), Lang.t("Unlisted"), Lang.t("Public")] : Chip {
+                text: label;
+                selected: Account.privacy == index;
+                clicked => { Account.privacy = index; }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Pill { text: Lang.t("Cancel"); clicked => { Account.dialog = DialogKind.none; } }
+            Pill { filled: true; text: Lang.t("Save"); clicked => { Account.change-list(Account.list-title, Account.list-about); } }
+        }
+    }
+    if Account.dialog == DialogKind.import : DialogCard {
+        title: Lang.t("Import a Spotify playlist");
+        typing: Import.step != ImportStep.reading && Import.step != ImportStep.saving;
+        wide: 600px;
+        ImportView {
+            signed-in: Account.signed-in;
+            room: root.height - 390px;
+            closed => { Account.dialog = DialogKind.none; }
+        }
+    }
+    if Account.dialog == DialogKind.together : DialogCard {
+        title: Lang.t("Listen together");
+        typing: Together.step == TogetherStep.outside;
+        wide: 460px;
+        TogetherView { closed => { Account.dialog = DialogKind.none; } }
+    }
+    if Account.dialog == DialogKind.confirm : DialogCard {
+        title: Account.question;
+        Text { text: Account.explanation; font-size: 14.5px; wrap: word-wrap; color: Theme.ink-2; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Pill { text: Lang.t("Cancel"); clicked => { Account.dialog = DialogKind.none; } }
+            Pill { filled: true; text: Account.agree; clicked => { Account.dialog = DialogKind.none; Account.confirmed(); } }
+        }
+    }
+}
+
+/// Kenar menüsündeki oynatma listeleri
+export component SideLists inherits Rectangle {
+    list := ListView {
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+        mouse-drag-pan-enabled: false;
+        for row[index] in Account.lists : Rectangle {
+            height: 52px;
+            border-radius: Theme.r(10px);
+            background: spot.has-hover ? Theme.fill.with-alpha(0.06) : transparent;
+            accessible-role: button;
+            accessible-label: row.title;
+            accessible-action-default => { spot.clicked(); }
+            spot := TouchArea { mouse-cursor: pointer; clicked => { Account.open-list(index); } }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 10px;
+                alignment: center;
+                spacing: 2px;
+                Text { text: row.title; font-size: 14.5px; font-weight: 500; overflow: elide; color: Theme.ink; }
+                if row.detail != "" : Text { text: row.detail; font-size: 12.5px; overflow: elide; color: Theme.ink-2; }
+            }
+        }
+    }
+}
+
+/// Oturum gereken sayfada, oturum yokken
+export component SignInPanel inherits VerticalLayout {
+    alignment: center;
+    spacing: 16px;
+    HorizontalLayout { alignment: center; Icon { icon: Icons.library; size: 56px; tint: Theme.ink-3; } }
+    Text {
+        text: Lang.t("Sign in to see your playlists, liked songs and history.");
+        font-size: 16px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        color: Theme.ink-2;
+    }
+    HorizontalLayout {
+        alignment: center;
+        SignInPill {
+            filled: true;
+            has-icon: true;
+            icon: Icons.login;
+        }
+    }
+}
+
+/// Beğenme ve beğenmeme düğmeleri
+export component RatingButtons inherits HorizontalLayout {
+    /// 0 yok, 1 beğenildi, 2 beğenilmedi
+    in property <int> rating;
+    in property <bool> only-like;
+    in property <color> tint: Theme.ink-2;
+    callback rate(int);
+    alignment: center;
+    if !only-like : VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: root.rating == 2 ? Icons.dislike-fill : Icons.dislike;
+            size: 20px;
+            box: 36px;
+            tint: root.rating == 2 ? Theme.ink : root.tint;
+            tip: Lang.t("Dislike");
+            clicked => { root.rate(root.rating == 2 ? 0 : 2); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: root.rating == 1 ? Icons.like-fill : Icons.like;
+            size: 20px;
+            box: 36px;
+            tint: root.rating == 1 ? Theme.ink : root.tint;
+            tip: Lang.t("Like");
+            clicked => { root.rate(root.rating == 1 ? 0 : 1); }
+        }
+    }
+}

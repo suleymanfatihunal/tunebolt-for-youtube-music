@@ -1,0 +1,320 @@
+import { Theme, Motion, Icons, Covers, Shape } from "theme.slint";
+
+export component Icon inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.ink;
+    in property <length> size: 24px;
+    /// Basınca küçülüp yaylanma. Dönüşüm yerine boyut değişir, işlemciyle çizerken de çalışır.
+    in property <float> zoom: 1;
+    property <float> scale: zoom;
+    animate scale { duration: Motion.normal; easing: ease-out-back; }
+    width: size;
+    height: size;
+    Image {
+        width: root.size * root.scale;
+        height: root.size * root.scale;
+        source: root.icon;
+        colorize: root.tint;
+        image-fit: contain;
+    }
+}
+
+/// Basınca yaylanan simge düğmesi
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.ink;
+    in property <length> size: 24px;
+    in property <length> box: 40px;
+    in property <bool> enabled: true;
+    in property <bool> solid;
+    in property <string> tip;
+    callback clicked;
+    width: box;
+    height: box;
+    border-radius: box / 2;
+    accessible-role: button;
+    accessible-label: tip;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.clicked(); }
+    opacity: enabled ? 1 : 0.3;
+    background: solid ? (touch.has-hover ? Theme.button.with-alpha(0.88) : Theme.button)
+        : touch.has-hover && enabled ? Theme.fill : transparent;
+    animate background { duration: Motion.quick; }
+    picture := Icon {
+        icon: root.icon;
+        tint: root.solid ? Theme.button-ink : root.tint;
+        size: root.size;
+        zoom: touch.pressed ? 0.8 : 1;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> filled;
+    in property <bool> has-icon;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+    height: 36px;
+    border-radius: Theme.pill(18px);
+    min-width: row.preferred-width;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    background: filled ? (touch.has-hover ? Theme.button.with-alpha(0.85) : Theme.button)
+        : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Motion.quick; }
+    transform-scale: touch.pressed ? 0.96 : 1;
+    animate transform-scale { duration: Motion.normal; easing: ease-out-back; }
+    row := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon : VerticalLayout {
+            alignment: center;
+            Icon { icon: root.icon; size: 20px; tint: root.filled ? Theme.button-ink : Theme.ink; }
+        }
+        Text {
+            text: root.text;
+            font-size: 14px;
+            font-weight: 500;
+            vertical-alignment: center;
+            color: root.filled ? Theme.button-ink : Theme.ink;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    height: 34px;
+    border-radius: Theme.r(9px);
+    min-width: label.preferred-width + 24px;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    background: selected ? Theme.button : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Motion.normal; }
+    label := Text {
+        text: root.text;
+        font-size: 14px;
+        font-weight: 500;
+        color: root.selected ? Theme.button-ink : Theme.ink;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// Gelince beliren kapak. Köşeleri resmin kendisinde yuvarlanır, ekran kartına iş çıkmaz.
+export component Cover inherits Rectangle {
+    in property <string> url;
+    in property <Shape> shape: Shape.rounded;
+    in property <length> radius: Theme.r(6px);
+    in property <float> zoom: 1;
+    property <float> scale: zoom;
+    animate scale { duration: Motion.slow; easing: ease-out-back; }
+    property <image> picture: Covers.get(url, self.width, shape);
+    property <bool> ready: picture.width > 0;
+    Rectangle {
+        background: Theme.fill;
+        border-radius: root.shape == Shape.circle ? self.width / 2 : root.radius;
+        opacity: root.ready ? 0 : 1;
+        animate opacity { duration: Motion.normal; }
+    }
+    Image {
+        width: parent.width * root.scale;
+        height: parent.height * root.scale;
+        source: root.picture;
+        image-fit: cover;
+        opacity: root.ready ? 1 : 0;
+        animate opacity { duration: Motion.normal; easing: ease-out; }
+    }
+}
+
+export component Spinner inherits Rectangle {
+    in property <length> size: 32px;
+    width: size;
+    height: size;
+    property <float> turn: mod(animation-tick() / 1ms, 900) / 900;
+    for i in 8 : Rectangle {
+        width: root.size * 0.13;
+        height: self.width;
+        border-radius: self.width / 2;
+        x: (root.size - self.width) * (0.5 + 0.42 * sin(i * 45deg));
+        y: (root.size - self.height) * (0.5 - 0.42 * cos(i * 45deg));
+        background: Theme.ink;
+        opacity: 1 - mod(root.turn - i / 8 + 1, 1) * 0.88;
+    }
+}
+
+/// İnce kaydırıcı; üstüne gelince kalınlaşır ve tutamacı belirir.
+export component Slider inherits Rectangle {
+    in property <float> value;
+    in property <float> buffered: 0;
+    in property <color> tint: Theme.ink;
+    in property <length> thickness: 3px;
+    in property <string> name;
+    /// Tutamak üstüne gelmeden de görünür.
+    in property <bool> knob;
+    out property <bool> dragging: touch.pressed;
+    out property <float> preview: (touch.mouse-x / self.width).clamp(0, 1);
+    out property <bool> hover: touch.has-hover;
+    property <float> shown: dragging ? preview : value.clamp(0, 1);
+    property <length> line: touch.has-hover || dragging ? thickness + 2px : thickness;
+    animate line { duration: Motion.quick; }
+    callback changing(float);
+    callback chosen(float);
+    callback wheel(float);
+    height: 18px;
+    accessible-role: slider;
+    accessible-label: name;
+    accessible-value: round(shown * 100);
+    accessible-action-increment => { root.chosen(min(1, root.value + 0.05)); }
+    accessible-action-decrement => { root.chosen(max(0, root.value - 0.05)); }
+    Rectangle {
+        height: root.line;
+        border-radius: self.height / 2;
+        background: Theme.ink.with-alpha(0.2);
+        Rectangle {
+            x: 0;
+            width: parent.width * root.shown;
+            border-radius: parent.border-radius;
+            background: root.tint;
+        }
+    }
+    Rectangle {
+        x: (root.width * root.shown - self.width / 2).clamp(0px, root.width - self.width);
+        width: root.dragging ? 15px : touch.has-hover || root.knob ? 12px : 0px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.tint;
+        animate width { duration: Motion.quick; easing: ease-out; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        moved => { if self.pressed { root.changing(root.preview); } }
+        // `clicked` ince çubuğun dışında bırakılan sürüklemeyi saymaz.
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left { root.chosen(root.preview); }
+        }
+        scroll-event(event) => {
+            root.wheel(event.delta-y > 0 ? 1 : -1);
+            accept
+        }
+    }
+}
+
+/// Çalan şarkının üstünde oynayan üç çubuk
+export component Bars inherits Rectangle {
+    in property <bool> playing;
+    in property <color> tint: Theme.ink;
+    width: 18px;
+    height: 16px;
+    /// Sürekli canlandırma bütün pencereyi saniyede altmış kez dolaştırır; bu kadar küçük bir şey için adım yeter.
+    property <int> beat;
+    Timer { interval: 80ms; running: root.playing && Motion.enabled; triggered => { root.beat = mod(root.beat + 1, 100000); } }
+    for speed[i] in [620, 480, 740] : Rectangle {
+        property <float> wave: root.playing && Motion.enabled
+            ? 0.35 + 0.65 * abs(sin(mod(root.beat * 80, speed) / speed * 180deg)) : 0.3;
+        x: i * 7px;
+        y: parent.height - self.height;
+        width: 4px;
+        height: parent.height * wave;
+        border-radius: 2px;
+        background: root.tint;
+    }
+}
+
+export component ScrollBar inherits Rectangle {
+    in property <length> view;
+    in property <length> content;
+    in-out property <length> offset;
+    property <float> share: content > view ? view / content : 1;
+    width: 10px;
+    visible: share < 1;
+    property <length> thumb: max(36px, root.height * share);
+    Rectangle {
+        x: 3px;
+        width: touch.has-hover || touch.pressed ? 7px : 4px;
+        height: root.thumb;
+        y: (root.height - root.thumb) * (-root.offset / max(1px, root.content - root.view)).clamp(0, 1);
+        border-radius: self.width / 2;
+        background: Theme.ink.with-alpha(touch.has-hover || touch.pressed ? 0.45 : 0.22);
+        animate background, width { duration: Motion.quick; }
+    }
+    touch := TouchArea {
+        property <float> place: ((self.mouse-y - root.thumb / 2) / max(1px, root.height - root.thumb)).clamp(0, 1);
+        moved => { root.offset = -(root.content - root.view) * self.place; }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { root.offset = -(root.content - root.view) * self.place; }
+        }
+    }
+}
+
+export component Switch inherits Rectangle {
+    in-out property <bool> on;
+    in property <string> name;
+    callback toggled;
+    width: 46px;
+    height: 26px;
+    border-radius: Theme.pill(13px);
+    accessible-role: switch;
+    accessible-label: name;
+    accessible-checked: on;
+    accessible-action-default => { root.on = !root.on; root.toggled(); }
+    background: on ? Theme.red : Theme.fill-hover;
+    animate background { duration: Motion.normal; }
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        width: touch.pressed ? 24px : 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: white;
+        animate x, width { duration: Motion.normal; easing: ease-out-back; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.on = !root.on; root.toggled(); } }
+}
+
+/// Pencerelerdeki tek satırlık yazı alanı
+export component Input inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text <=> input.text;
+    callback accepted(string);
+    callback edited(string);
+    callback cancelled();
+    height: 46px;
+    border-radius: Theme.r(10px);
+    background: Theme.fill;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.ink.with-alpha(0.35) : transparent;
+    clip: true;
+    public function focus-in() { input.focus(); }
+    if input.text == "" : Text { x: 14px; width: parent.width - 28px; text: root.hint; font-size: 15px; overflow: elide; color: Theme.ink-3; }
+    input := TextInput {
+        x: 14px;
+        width: parent.width - 28px;
+        height: 100%;
+        font-size: 15px;
+        single-line: true;
+        vertical-alignment: center;
+        color: Theme.ink;
+        selection-background-color: Theme.red.with-alpha(0.55);
+        accessible-label: root.hint;
+        accepted => { root.accepted(self.text); }
+        edited => { root.edited(self.text); }
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.cancelled(); return accept; }
+            reject
+        }
+    }
+}

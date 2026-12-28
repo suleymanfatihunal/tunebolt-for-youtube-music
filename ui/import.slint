@@ -1,0 +1,187 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Motion, Icons, Lang } from "theme.slint";
+import { Icon, Pill, Cover, Spinner, Input } from "controls.slint";
+
+export enum ImportStep { ask, reading, matching, review, saving }
+
+export struct ImportRow {
+    title: string,
+    detail: string,
+    cover: string,
+    /// 0 aranıyor, 1 bulundu, 2 emin değiliz, 3 bulunamadı
+    state: int,
+    on: bool,
+}
+
+export global Import {
+    in-out property <ImportStep> step;
+    in property <[ImportRow]> rows;
+    in property <int> done;
+    in property <int> chosen;
+    in property <int> unsure;
+    in property <int> missing;
+    in property <string> note;
+    in property <string> problem;
+    in-out property <string> name;
+    callback open();
+    callback read(string);
+    callback choose-file();
+    callback toggle(int);
+    callback restart();
+    callback play();
+    callback create();
+    callback copy-missing();
+}
+
+component SongRow inherits Rectangle {
+    in property <ImportRow> data;
+    callback clicked;
+    height: 54px;
+    border-radius: Theme.r(10px);
+    background: touch.has-hover && (data.state == 1 || data.state == 2) ? Theme.fill : transparent;
+    accessible-role: checkbox;
+    accessible-label: data.title;
+    accessible-checked: data.on;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea {
+        mouse-cursor: root.data.state == 1 || root.data.state == 2 ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 12px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: Theme.r(5px);
+                background: Theme.fill;
+                if root.data.cover != "" : Cover { url: root.data.cover; radius: Theme.r(5px); }
+                if root.data.cover == "" : Icon { icon: root.data.state == 3 ? Icons.close : Icons.note; size: 20px; tint: Theme.ink-3; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            opacity: root.data.state == 0 || root.data.state == 3 || !root.data.on ? 0.55 : 1;
+            Text { text: root.data.title; font-size: 14.5px; font-weight: 500; overflow: elide; color: Theme.ink; }
+            Text { text: root.data.detail; font-size: 12.5px; overflow: elide; color: Theme.ink-2; }
+        }
+        if root.data.state >= 2 : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 24px;
+                width: label.preferred-width + 18px;
+                border-radius: 12px;
+                background: root.data.state == 3 ? Theme.red.with-alpha(0.22) : Theme.fill-hover;
+                label := Text { text: root.data.state == 3 ? Lang.t("Not found") : Lang.t("Check this one"); font-size: 11.5px; font-weight: 500; color: Theme.ink; }
+            }
+        }
+        if root.data.state == 1 || root.data.state == 2 : VerticalLayout {
+            alignment: center;
+            Icon { icon: root.data.on ? Icons.check : Icons.add; size: 21px; tint: root.data.on ? Theme.accent : Theme.ink-2; }
+        }
+    }
+}
+
+export component ImportView inherits VerticalLayout {
+    in property <bool> signed-in;
+    in property <length> room;
+    callback closed;
+    spacing: 14px;
+    if Import.step == ImportStep.ask : VerticalLayout {
+        spacing: 14px;
+        Text {
+            text: Lang.t("Paste the link of a public Spotify playlist or album. Songs are matched on YouTube Music, and you check the result before anything is saved.");
+            font-size: 14.5px;
+            wrap: word-wrap;
+            color: Theme.ink-2;
+        }
+        address := Input {
+            hint: "https://open.spotify.com/playlist/…";
+            init => { self.focus-in(); }
+            accepted(text) => { Import.read(text); }
+            cancelled => { root.closed(); }
+        }
+        if Import.problem != "" : Text { text: Import.problem; font-size: 13.5px; wrap: word-wrap; color: Theme.ink; }
+        Text {
+            text: Lang.t("Lists longer than 100 songs: export a CSV with Exportify, then choose the file here.");
+            font-size: 13px;
+            wrap: word-wrap;
+            color: Theme.ink-3;
+        }
+        HorizontalLayout {
+            alignment: space-between;
+            Pill { text: Lang.t("Choose file"); clicked => { Import.choose-file(); } }
+            HorizontalLayout {
+                spacing: 8px;
+                Pill { text: Lang.t("Cancel"); clicked => { root.closed(); } }
+                Pill { filled: true; text: Lang.t("Continue"); clicked => { if address.text != "" { Import.read(address.text); } } }
+            }
+        }
+    }
+    if Import.step == ImportStep.reading || Import.step == ImportStep.saving : Rectangle {
+        height: 150px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 18px;
+            HorizontalLayout { alignment: center; Spinner { size: 34px; } }
+            Text { text: Import.step == ImportStep.saving ? Lang.t("Creating the playlist") : Lang.t("Reading the list"); font-size: 14.5px; horizontal-alignment: center; color: Theme.ink-2; }
+        }
+    }
+    if Import.step == ImportStep.matching || Import.step == ImportStep.review : VerticalLayout {
+        spacing: 12px;
+        name := Input {
+            hint: Lang.t("Playlist name");
+            text <=> Import.name;
+            cancelled => { root.closed(); }
+        }
+        if Import.step == ImportStep.matching : VerticalLayout {
+            spacing: 8px;
+            Text { text: Lang.with("Looking for the songs: {0}", Import.done + " / " + Import.rows.length); font-size: 13.5px; color: Theme.ink-2; }
+            Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.fill;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * Import.done / max(1, Import.rows.length);
+                    border-radius: 2px;
+                    background: Theme.red;
+                    animate width { duration: Motion.normal; }
+                }
+            }
+        }
+        if Import.step == ImportStep.review : Text {
+            text: Lang.with("Songs found: {0}", Import.chosen)
+                + (Import.unsure > 0 ? "  •  " + Lang.with("To check: {0}", Import.unsure) : "")
+                + (Import.missing > 0 ? "  •  " + Lang.with("Not found: {0}", Import.missing) : "");
+            font-size: 13.5px;
+            color: Theme.ink-2;
+        }
+        if Import.note != "" : Text { text: Import.note; font-size: 13px; wrap: word-wrap; color: Theme.ink-3; }
+        ListView {
+            height: min(root.room, Import.rows.length * 54px);
+            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            for row[index] in Import.rows : SongRow { data: row; clicked => { Import.toggle(index); } }
+        }
+        HorizontalLayout {
+            alignment: space-between;
+            HorizontalLayout {
+                spacing: 8px;
+                Pill { text: Lang.t("Start over"); clicked => { Import.restart(); } }
+                if Import.step == ImportStep.review && Import.missing > 0 : Pill { text: Lang.t("Copy the missing"); clicked => { Import.copy-missing(); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                if Import.step == ImportStep.review && Import.chosen > 0 : Pill { filled: !root.signed-in; text: Lang.t("Play"); clicked => { Import.play(); } }
+                if Import.step == ImportStep.review && Import.chosen > 0 && root.signed-in : Pill { filled: true; text: Lang.t("Create playlist"); clicked => { Import.create(); } }
+            }
+        }
+        if Import.step == ImportStep.review && !root.signed-in : Text { text: Lang.t("Sign in to save this as a playlist in your account."); font-size: 13px; color: Theme.ink-3; wrap: word-wrap; }
+    }
+}

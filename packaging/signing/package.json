@@ -1,0 +1,6 @@
+{
+  "name": "signing",
+  "private": true,
+  "description": "Yayın dosyalarını imzalayan araç; yalnızca GitHub'daki yayın işinde kullanılır.",
+  "devDependencies": { "@tauri-apps/cli": "2.13.1" }
+}

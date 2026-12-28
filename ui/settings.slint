@@ -1,0 +1,663 @@
+import { Account, SignInPill } from "account.slint";
+import { Import } from "import.slint";
+import { Theme, Motion, Icons, Lang } from "theme.slint";
+import { Themes, ThemeGallery, ThemeEditor } from "themes.slint";
+import { Icon, IconButton, Pill, Chip, Slider, ScrollBar, Switch } from "controls.slint";
+import { Finder } from "finder.slint";
+
+export struct Choice { id: string, label: string }
+
+export enum UpdateState { idle, checking, current, available, loading, failed }
+
+export global Prefs {
+    in-out property <int> section;
+    /// 0 koyu, 1 açık, 2 Windows ile aynı
+    in-out property <int> appearance;
+    in-out property <bool> ambient: true;
+    in-out property <bool> motion: true;
+    in-out property <float> lyrics-size: 1;
+    in-out property <bool> synced-lyrics: true;
+    in-out property <bool> autoplay: true;
+    in-out property <bool> tray: true;
+    in-out property <bool> autostart;
+    in-out property <bool> notifications;
+    in-out property <bool> graphics;
+    in-out property <bool> hotkeys;
+    in-out property <int> hotkey-prefix;
+    callback hotkeys-changed();
+    callback autostart-changed();
+    in-out property <bool> normalize: true;
+    in-out property <float> vocals: 1;
+    in-out property <float> speed: 1;
+    in-out property <bool> keep-pitch: true;
+    in-out property <int> semitones;
+    in-out property <bool> equalizer;
+    in property <[float]> bands;
+    in property <float> preamp;
+    in property <[string]> presets;
+    in property <string> preset;
+    in property <[Choice]> devices;
+    in property <string> device;
+    /// Seçilen dilin kodu; boşsa sistemin dili kullanılır.
+    in property <string> language;
+    in property <string> language-name;
+    in property <[Choice]> languages;
+    in property <string> version;
+    in property <UpdateState> update-state;
+    in property <string> update-version;
+    /// Güncellemenin inen kısmı (0 ile 1 arası)
+    in property <float> update-part;
+    in-out property <bool> updates: true;
+    callback check-updates();
+    callback install-update();
+    callback show-release();
+    callback changed-any();
+    callback set-band(int, float);
+    callback set-preamp(float);
+    callback choose-preset(string);
+    callback save-preset();
+    callback choose-device(string);
+    callback choose-language(string);
+    callback open-link(string);
+    callback section-shown(int);
+}
+
+/// Kullanıcının bağladığı hizmetler
+export global Links {
+    /// Bağlı hesabın adı; bağlı değilse boş
+    in property <string> listenbrainz;
+    in property <string> lastfm;
+    in property <bool> lastfm-available;
+    in property <bool> discord-available;
+    in property <bool> waiting;
+    in-out property <bool> discord;
+    in-out property <bool> history: true;
+    callback connect-listenbrainz(string);
+    callback connect-lastfm();
+    callback disconnect(int);
+    callback changed();
+    callback open(string);
+}
+
+/// Tek satırlık yazı alanı
+component Field inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text <=> input.text;
+    in property <bool> secret;
+    callback accepted(string);
+    height: 36px;
+    border-radius: 9px;
+    background: Theme.fill;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.ink.with-alpha(0.4) : Theme.line;
+    clip: true;
+    if input.text == "" : Text { x: 12px; text: root.hint; font-size: 14px; color: Theme.ink-3; }
+    input := TextInput {
+        x: 12px;
+        width: parent.width - 24px;
+        font-size: 14px;
+        single-line: true;
+        vertical-alignment: center;
+        color: Theme.ink;
+        selection-background-color: Theme.red.with-alpha(0.55);
+        input-type: root.secret ? InputType.password : InputType.text;
+        accessible-label: root.hint;
+        accepted => { root.accepted(self.text); }
+    }
+}
+
+component Row inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    min-height: 64px;
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 20px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: root.label; font-size: 15px; font-weight: 500; color: Theme.ink; wrap: word-wrap; }
+            if root.hint != "" : Text { text: root.hint; font-size: 13px; color: Theme.ink-2; wrap: word-wrap; }
+        }
+        VerticalLayout { alignment: center; @children }
+    }
+}
+
+/// Dil adı bir düğmede durur; basınca bütün diller altında açılır.
+component LanguagePicker inherits VerticalLayout {
+    property <bool> open;
+    property <float> grown: open ? 1 : 0;
+    animate grown { duration: Motion.normal; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+    property <int> lines: ceil(Prefs.languages.length / 4);
+    Row {
+        label: Lang.t("Language");
+        Pill { has-icon: true; icon: Icons.letters; text: Prefs.language-name; clicked => { root.open = !root.open; } }
+    }
+    grid := Rectangle {
+        height: root.grown * (root.lines * 42px + 10px);
+        clip: true;
+        property <length> side: (self.width - 40px - 3 * 8px) / 4;
+        if root.grown > 0 : Rectangle {
+            opacity: root.grown;
+            for item[index] in Prefs.languages : Chip {
+                x: 20px + mod(index, 4) * (grid.side + 8px);
+                y: floor(index / 4) * 42px;
+                width: grid.side;
+                text: item.label;
+                selected: Prefs.language == item.id;
+                clicked => { root.open = false; Prefs.choose-language(item.id); }
+            }
+        }
+    }
+}
+
+component Stepper inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> name;
+    in property <bool> low;
+    in property <bool> high;
+    callback stepped(int);
+    spacing: 4px;
+    IconButton { icon: Icons.remove; size: 20px; box: 34px; enabled: !root.low; tip: root.name + " −"; clicked => { root.stepped(-1); } }
+    Text { width: 40px; text: root.text; font-size: 15px; horizontal-alignment: center; vertical-alignment: center; color: Theme.ink; }
+    IconButton { icon: Icons.add; size: 20px; box: 34px; enabled: !root.high; tip: root.name + " +"; clicked => { root.stepped(1); } }
+}
+
+component Keys inherits Rectangle {
+    in property <string> text;
+    height: 28px;
+    width: label.preferred-width + 20px;
+    border-radius: Theme.r(7px);
+    background: Theme.fill;
+    border-width: 1px;
+    border-color: Theme.line;
+    label := Text { text: root.text; font-size: 13px; font-weight: 500; color: Theme.ink-2; }
+}
+
+component KeyRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> keys;
+    height: 44px;
+    padding-left: 20px;
+    padding-right: 20px;
+    Text { text: root.label; font-size: 14.5px; color: Theme.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+    VerticalLayout { alignment: center; Keys { text: root.keys; } }
+}
+
+component Group inherits Rectangle {
+    border-radius: Theme.r(16px);
+    background: Theme.ink.with-alpha(0.055);
+    VerticalLayout { padding-top: 4px; padding-bottom: 4px; @children }
+}
+
+component Tile inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    horizontal-stretch: 1;
+    height: 76px;
+    border-radius: Theme.r(16px);
+    background: selected ? Theme.button : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Motion.normal; }
+    transform-scale: touch.pressed ? 0.96 : 1;
+    animate transform-scale { duration: Motion.normal; easing: ease-out-back; }
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        alignment: center;
+        spacing: 7px;
+        HorizontalLayout { alignment: center; Icon { icon: root.icon; tint: root.selected ? Theme.button-ink : Theme.ink; } }
+        Text { text: root.text; font-size: 13px; font-weight: 500; horizontal-alignment: center; overflow: elide; color: root.selected ? Theme.button-ink : Theme.ink; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Band inherits Rectangle {
+    in property <float> gain;
+    in property <string> label;
+    in property <bool> enabled;
+    callback chosen(float);
+    property <float> shown: touch.pressed ? ((0.5 - touch.mouse-y / touch.height) * 24).clamp(-12, 12) : gain;
+    horizontal-stretch: 1;
+    opacity: enabled ? 1 : 0.45;
+    animate opacity { duration: Motion.normal; }
+    VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            height: 16px;
+            Text {
+                x: (parent.width - self.width) / 2;
+                y: 0;
+                text: (root.shown > 0.05 ? "+" : "") + round(root.shown * 10) / 10;
+                font-size: 11.5px;
+                color: Theme.ink-2;
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            Rectangle { width: 5px; border-radius: 2.5px; background: Theme.fill-hover; }
+            Rectangle {
+                width: 5px;
+                border-radius: 2.5px;
+                background: Theme.red;
+                height: abs(root.shown) / 24 * parent.height;
+                y: root.shown > 0 ? parent.height / 2 - self.height : parent.height / 2;
+            }
+            Rectangle {
+                width: touch.pressed ? 22px : 18px;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: Theme.button;
+                y: parent.height * (0.5 - root.shown / 24) - self.height / 2;
+                animate width { duration: Motion.quick; }
+            }
+            touch := TouchArea {
+                mouse-cursor: ns-resize;
+                moved => { if self.pressed { root.chosen(root.shown); } }
+                clicked => { root.chosen(root.shown); }
+                double-clicked => { root.chosen(0); }
+                scroll-event(event) => { root.chosen((root.gain + (event.delta-y > 0 ? 0.5 : -0.5)).clamp(-12, 12)); accept }
+            }
+        }
+        Text { text: root.label; font-size: 11.5px; horizontal-alignment: center; color: Theme.ink-2; }
+    }
+}
+
+component Section inherits Tile {
+    in property <int> index;
+    callback shown;
+    selected: Prefs.section == index;
+    clicked => { Prefs.section = root.index; Prefs.section-shown(root.index); root.shown(); }
+}
+
+export component SettingsPage inherits Rectangle {
+    flick := Flickable {
+        mouse-drag-pan-enabled: false;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            width: min(parent.width - 2 * Theme.gutter, 860px);
+            padding-top: 16px;
+            padding-bottom: 40px;
+            spacing: 18px;
+            HorizontalLayout {
+                Text { text: Lang.t("Settings"); font-size: 30px; font-weight: Theme.look.weight; horizontal-stretch: 1; color: Theme.ink; }
+                Pill {
+                    has-icon: true;
+                    icon: Icons.search;
+                    text: Lang.t("Search settings");
+                    clicked => { Finder.settings-only = true; Finder.open = true; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Section { index: 6; icon: Icons.account; text: Lang.t("Account"); shown => { flick.content-y = 0; } }
+                Section { index: 0; icon: Icons.palette; text: Lang.t("Appearance"); shown => { flick.content-y = 0; } }
+                Section { index: 1; icon: Icons.play; text: Lang.t("Playback"); shown => { flick.content-y = 0; } }
+                Section { index: 2; icon: Icons.equalizer; text: Lang.t("Sound"); shown => { flick.content-y = 0; } }
+                Section { index: 3; icon: Icons.lyrics; text: Lang.t("Lyrics"); shown => { flick.content-y = 0; } }
+                Section { index: 7; icon: Icons.link; text: Lang.t("Connections"); shown => { flick.content-y = 0; } }
+                Section { index: 8; icon: Icons.keyboard; text: Lang.t("Shortcuts"); shown => { flick.content-y = 0; } }
+                Section { index: 5; icon: Icons.mini; text: Lang.t("App"); shown => { flick.content-y = 0; } }
+                Section { index: 4; icon: Icons.info; text: Lang.t("About"); shown => { flick.content-y = 0; } }
+            }
+            if Prefs.section == 6 : Group {
+                if !Account.signed-in : Row {
+                    label: Lang.t("Sign in with Google");
+                    hint: Lang.t("Brings your library, likes and playlists. You type your password on Google's own page. TuneBolt isn't made or supported by Google; Google may restrict accounts used in unofficial apps.");
+                    SignInPill { filled: true; }
+                }
+                if Account.signed-in : Row {
+                    label: Account.name;
+                    hint: Account.detail;
+                    Pill { has-icon: true; icon: Icons.logout; text: Lang.t("Sign out"); clicked => { Account.sign-out(); } }
+                }
+            }
+            if Prefs.section == 6 && Account.signed-in : Group {
+                Row {
+                    label: Lang.t("Add what I play to my YouTube history");
+                    hint: Lang.t("Suggestions keep up with what you listen to here.");
+                    Switch { on <=> Links.history; name: Lang.t("Add what I play to my YouTube history"); toggled => { Links.changed(); } }
+                }
+            }
+            if Prefs.section == 7 : Group {
+                Row {
+                    label: "Spotify";
+                    hint: Lang.t("Brings a public playlist or album over to YouTube Music.");
+                    Pill { text: Lang.t("Import"); clicked => { Import.open(); } }
+                }
+                Row {
+                    label: "ListenBrainz";
+                    hint: Links.listenbrainz != "" ? Lang.with("Connected as {0}", Links.listenbrainz)
+                        : Lang.t("Keeps an open record of what you listen to. Paste the user token from your ListenBrainz settings page.");
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if Links.listenbrainz == "" : token := Field {
+                            width: 210px;
+                            hint: Lang.t("User token");
+                            secret: true;
+                            accepted(text) => { Links.connect-listenbrainz(text); }
+                        }
+                        if Links.listenbrainz == "" : Pill { text: Lang.t("Get token"); clicked => { Links.open("https://listenbrainz.org/settings/"); } }
+                        if Links.listenbrainz != "" : Pill { text: Lang.t("Disconnect"); clicked => { Links.disconnect(0); } }
+                    }
+                }
+                if Links.lastfm-available : Row {
+                    label: "Last.fm";
+                    hint: Links.lastfm != "" ? Lang.with("Connected as {0}", Links.lastfm) : Lang.t("Adds the songs you listen to to your Last.fm profile. You give permission in your browser.");
+                    Pill {
+                        text: Links.lastfm != "" ? Lang.t("Disconnect") : Links.waiting ? Lang.t("Waiting for your browser") : Lang.t("Connect");
+                        clicked => { if Links.lastfm != "" { Links.disconnect(1); } else if !Links.waiting { Links.connect-lastfm(); } }
+                    }
+                }
+                if Links.discord-available : Row {
+                    label: "Discord";
+                    hint: Lang.t("Shows the playing song on your Discord profile while Discord is open.");
+                    Switch { on <=> Links.discord; name: "Discord"; toggled => { Links.changed(); } }
+                }
+            }
+            if Prefs.section == 0 && !Themes.editing : ThemeGallery { }
+            if Prefs.section == 0 && Themes.editing : ThemeEditor { }
+            if Prefs.section == 0 : Group {
+                if !Theme.look.custom : Row {
+                    label: Lang.t("Colors");
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for name[index] in [Lang.t("Dark"), Lang.t("Light"), Lang.t("Same as system")] : Chip {
+                            text: name;
+                            selected: Prefs.appearance == index;
+                            clicked => { Prefs.appearance = index; Prefs.changed-any(); }
+                        }
+                    }
+                }
+                Row {
+                    label: Lang.t("Background from the cover");
+                    hint: Lang.t("Colors follow the playing song.");
+                    Switch { on <=> Prefs.ambient; name: Lang.t("Background from the cover"); toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("Animations");
+                    hint: Lang.t("Turn off for the lowest processor use.");
+                    Switch { on <=> Prefs.motion; name: Lang.t("Animations"); toggled => { Prefs.changed-any(); } }
+                }
+            }
+            if Prefs.section == 1 : Group {
+                Row {
+                    label: Lang.t("Keep playing similar songs");
+                    hint: Lang.t("When the queue ends, music goes on with a mix.");
+                    Switch { on <=> Prefs.autoplay; name: Lang.t("Keep playing similar songs"); toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("Playback speed");
+                    HorizontalLayout {
+                        spacing: 6px;
+                        for value in [0.5, 0.75, 1, 1.25, 1.5, 2] : Chip {
+                            text: value + "×";
+                            selected: abs(Prefs.speed - value) < 0.01;
+                            clicked => { Prefs.speed = value; Prefs.changed-any(); }
+                        }
+                    }
+                }
+                Row {
+                    label: Lang.t("Keep the pitch");
+                    hint: Lang.t("Voices stay natural when the speed changes.");
+                    Switch { on <=> Prefs.keep-pitch; name: Lang.t("Keep the pitch"); toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("Pitch");
+                    hint: Lang.t("In semitones, for singing or playing along.");
+                    Stepper {
+                        text: (Prefs.semitones > 0 ? "+" : "") + Prefs.semitones;
+                        name: Lang.t("Pitch");
+                        low: Prefs.semitones <= -12;
+                        high: Prefs.semitones >= 12;
+                        stepped(by) => { Prefs.semitones += by; Prefs.changed-any(); }
+                    }
+                }
+            }
+            if Prefs.section == 2 : Group {
+                Row {
+                    label: Lang.t("Even out loudness");
+                    hint: Lang.t("Quiet and loud songs play at a similar level.");
+                    Switch { on <=> Prefs.normalize; name: Lang.t("Even out loudness"); toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("Sing mode");
+                    hint: Lang.t("Lowers the singer. Works best on songs where the voice is in the centre.");
+                    HorizontalLayout {
+                        spacing: 14px;
+                        if Prefs.vocals < 1 : VerticalLayout {
+                            alignment: center;
+                            Slider {
+                                width: 130px;
+                                name: Lang.t("Singer level");
+                                value: Prefs.vocals;
+                                knob: true;
+                                chosen(value) => { Prefs.vocals = min(0.99, value); Prefs.changed-any(); }
+                                changing(value) => { Prefs.vocals = min(0.99, value); Prefs.changed-any(); }
+                            }
+                        }
+                        Switch {
+                            on: Prefs.vocals < 1;
+                            name: Lang.t("Sing mode");
+                            toggled => { Prefs.vocals = Prefs.vocals < 1 ? 1 : 0.15; Prefs.changed-any(); }
+                        }
+                    }
+                }
+            }
+            if Prefs.section == 2 : Group {
+                Row {
+                    label: Lang.t("Equalizer");
+                    hint: Lang.t("Drag a band up or down. Double-click resets it.");
+                    Switch { on <=> Prefs.equalizer; name: Lang.t("Equalizer"); toggled => { Prefs.changed-any(); } }
+                }
+                Rectangle {
+                    height: 44px;
+                    Flickable {
+                        x: 20px;
+                        width: parent.width - 40px;
+                        content-width: max(self.width, chips.preferred-width);
+                        chips := HorizontalLayout {
+                            x: 0;
+                            y: 5px;
+                            height: 34px;
+                            alignment: start;
+                            spacing: 8px;
+                            for name in Prefs.presets : Chip {
+                                text: Lang.t(name);
+                                selected: Prefs.preset == name;
+                                clicked => { Prefs.choose-preset(name); }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    height: 230px;
+                    padding: 16px;
+                    spacing: 4px;
+                    Band {
+                        label: Lang.t("Level");
+                        gain: Prefs.preamp;
+                        enabled: Prefs.equalizer;
+                        chosen(value) => { Prefs.set-preamp(value); }
+                    }
+                    Rectangle { width: 1px; background: Theme.line; }
+                    for gain[index] in Prefs.bands : Band {
+                        label: ["31", "62", "125", "250", "500", "1K", "2K", "4K", "8K", "16K"][index];
+                        gain: gain;
+                        enabled: Prefs.equalizer;
+                        chosen(value) => { Prefs.set-band(index, value); }
+                    }
+                }
+                HorizontalLayout {
+                    padding: 14px;
+                    padding-left: 20px;
+                    padding-top: 0;
+                    alignment: start;
+                    Pill { text: Lang.t("Save my setting"); clicked => { Prefs.save-preset(); } }
+                }
+            }
+            if Prefs.section == 2 : Group {
+                Row { label: Lang.t("Output device"); }
+                for item in Prefs.devices : Rectangle {
+                    height: 44px;
+                    background: at.has-hover ? Theme.fill : transparent;
+                    at := TouchArea { mouse-cursor: pointer; clicked => { Prefs.choose-device(item.id); } }
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; Icon { icon: Icons.headphones; size: 20px; tint: Theme.ink-2; } }
+                        Text { text: item.label; font-size: 14.5px; vertical-alignment: center; overflow: elide; color: Theme.ink; horizontal-stretch: 1; }
+                        if Prefs.device == item.id : VerticalLayout { alignment: center; Icon { icon: Icons.check; size: 20px; tint: Theme.red; } }
+                    }
+                }
+            }
+            if Prefs.section == 3 : Group {
+                Row {
+                    label: Lang.t("Synced lyrics");
+                    hint: Lang.t("The playing song's title, artist and length are looked up on lrclib.net.");
+                    Switch { on <=> Prefs.synced-lyrics; name: Lang.t("Synced lyrics"); toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("Text size");
+                    HorizontalLayout {
+                        spacing: 6px;
+                        for item in [{ size: 0.8, label: "A−" }, { size: 1, label: "A" }, { size: 1.25, label: "A+" }] : Chip {
+                            text: item.label;
+                            selected: abs(Prefs.lyrics-size - item.size) < 0.01;
+                            clicked => { Prefs.lyrics-size = item.size; Prefs.changed-any(); }
+                        }
+                    }
+                }
+            }
+            if Prefs.section == 5 : Group { LanguagePicker { } }
+            if Prefs.section == 5 : Group {
+                Row {
+                    label: Lang.t("Keep running when closed");
+                    hint: Lang.t("Music keeps playing. Open or quit the app from its icon next to the clock.");
+                    Switch { on <=> Prefs.tray; name: Lang.t("Keep running when closed"); toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("Open when the computer starts");
+                    hint: Lang.t("The window stays hidden and the app waits next to the clock.");
+                    Switch { on <=> Prefs.autostart; name: Lang.t("Open when the computer starts"); toggled => { Prefs.autostart-changed(); } }
+                }
+            }
+            if Prefs.section == 5 : Group {
+                Row {
+                    label: Lang.t("Draw with the graphics card");
+                    hint: Lang.t("Smoother on very large screens, but uses several times more memory. Applies the next time the app opens.");
+                    Switch { on <=> Prefs.graphics; name: Lang.t("Draw with the graphics card"); toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("Tell me the song when it changes");
+                    hint: Lang.t("A silent notification, only while the window isn't in front.");
+                    Switch { on <=> Prefs.notifications; name: Lang.t("Tell me the song when it changes"); toggled => { Prefs.changed-any(); } }
+                }
+            }
+            if Prefs.section == 8 : Group {
+                property <string> prefix: ["Ctrl + Alt + ", "Ctrl + Shift + ", "Ctrl + Alt + Shift + "][Prefs.hotkey-prefix];
+                Row {
+                    label: Lang.t("Control the music from anywhere");
+                    hint: Lang.t("These keys work even while another app or a game is in front.");
+                    Switch { on <=> Prefs.hotkeys; name: Lang.t("Control the music from anywhere"); toggled => { Prefs.hotkeys-changed(); } }
+                }
+                if Prefs.hotkeys : HorizontalLayout {
+                    padding-left: 20px;
+                    padding-bottom: 8px;
+                    height: 42px;
+                    alignment: start;
+                    spacing: 8px;
+                    for name[index] in ["Ctrl + Alt", "Ctrl + Shift", "Ctrl + Alt + Shift"] : Chip {
+                        text: name;
+                        selected: Prefs.hotkey-prefix == index;
+                        clicked => { Prefs.hotkey-prefix = index; Prefs.hotkeys-changed(); }
+                    }
+                }
+                if Prefs.hotkeys : VerticalLayout {
+                    for item in [
+                        { label: Lang.t("Play or pause"), keys: Lang.t("Space") },
+                        { label: Lang.t("Next song"), keys: "→" },
+                        { label: Lang.t("Previous song"), keys: "←" },
+                        { label: Lang.t("Louder or quieter"), keys: "↑ ↓" },
+                        { label: Lang.t("Mute or unmute"), keys: "M" },
+                        { label: Lang.t("Show window"), keys: "O" },
+                    ] : KeyRow { label: item.label; keys: prefix + item.keys; }
+                }
+            }
+            if Prefs.section == 8 : Group {
+                Row { label: Lang.t("In the app"); }
+                for item in [
+                    { label: Lang.t("Search songs, pages and settings"), keys: "Ctrl + K" },
+                    { label: Lang.t("Filter this page"), keys: "Ctrl + F" },
+                    { label: Lang.t("Select songs"), keys: Lang.t("Ctrl + click") },
+                    { label: Lang.t("Select all songs on the page"), keys: "Ctrl + A" },
+                    { label: Lang.t("Undo"), keys: "Ctrl + Z" },
+                    { label: Lang.t("Search"), keys: "/" },
+                    { label: Lang.t("Play or pause"), keys: Lang.t("Space") },
+                    { label: Lang.t("Next song"), keys: "J" },
+                    { label: Lang.t("Previous song"), keys: "K" },
+                    { label: Lang.t("Skip 5 seconds"), keys: "← →" },
+                    { label: Lang.t("Skip 10 seconds"), keys: "H L" },
+                    { label: Lang.t("Louder or quieter"), keys: "+ −" },
+                    { label: Lang.t("Mute or unmute"), keys: "M" },
+                    { label: Lang.t("Shuffle"), keys: "S" },
+                    { label: Lang.t("Change repeat"), keys: "R" },
+                    { label: Lang.t("Loop a part of the song"), keys: "B" },
+                    { label: Lang.t("Fullscreen video"), keys: "F" },
+                ] : KeyRow { label: item.label; keys: Lang.keys(item.keys); }
+            }
+            if Prefs.section == 4 : Group {
+                HorizontalLayout {
+                    padding: 20px;
+                    spacing: 18px;
+                    Image { source: Icons.logo; width: 56px; height: 56px; }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+                        Text { text: "TuneBolt for YouTube Music"; font-size: 18px; font-weight: Theme.look.weight; color: Theme.ink; }
+                        Text { text: Lang.with("Version {0}", Prefs.version) + " • unalsoftware"; font-size: 13.5px; color: Theme.ink-2; }
+                    }
+                }
+                Row {
+                    property <bool> ready: Prefs.update-state == UpdateState.available;
+                    property <bool> busy: Prefs.update-state == UpdateState.checking || Prefs.update-state == UpdateState.loading;
+                    label: ready ? Lang.with("Version {0} is available", Prefs.update-version) : Lang.t("Updates");
+                    hint: Prefs.update-state == UpdateState.checking ? Lang.t("Checking…")
+                        : Prefs.update-state == UpdateState.current ? Lang.t("TuneBolt is up to date")
+                        : Prefs.update-state == UpdateState.failed ? Lang.t("Updates couldn't be checked")
+                        : Prefs.update-state == UpdateState.loading ? Lang.with("Updating: {0}%", round(Prefs.update-part * 100))
+                        : ready ? Lang.t("TuneBolt restarts once and your queue stays where it is.")
+                        : "";
+                    if ready : Pill { text: Lang.t("What's new"); clicked => { Prefs.show-release(); } }
+                    if ready : Pill { filled: true; text: Lang.t("Update"); clicked => { Prefs.install-update(); } }
+                    if !ready && !busy : Pill { text: Lang.t("Check for updates"); clicked => { Prefs.check-updates(); } }
+                }
+                Row {
+                    label: Lang.t("Check for updates automatically");
+                    hint: Lang.t("New versions are looked for on GitHub. Nothing about you is sent.");
+                    Switch { name: Lang.t("Check for updates automatically"); on <=> Prefs.updates; toggled => { Prefs.changed-any(); } }
+                }
+                Row {
+                    label: Lang.t("License");
+                    hint: Lang.t("TuneBolt is free software under GPL-3.0. It is not affiliated with YouTube or Google.");
+                    Pill { text: Lang.t("Licenses"); clicked => { Prefs.open-link("licenses"); } }
+                }
+            }
+        }
+    }
+    ScrollBar {
+        x: parent.width - self.width - 2px;
+        height: 100%;
+        view: flick.height;
+        content: flick.content-height;
+        offset <=> flick.content-y;
+    }
+}

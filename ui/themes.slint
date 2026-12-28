@@ -1,0 +1,358 @@
+import { Theme, Motion, Icons, Lang, Look, BarStyle, NavStyle, PlayerStyle } from "theme.slint";
+import { Icon, IconButton, Pill, Chip, Input, Slider, Switch } from "controls.slint";
+
+export struct ThemeRow {
+    id: string,
+    name: string,
+    author: string,
+    look: Look,
+    /// Kullanıcının kendi listesinde
+    own: bool,
+    added: bool,
+}
+
+export global Themes {
+    in property <[ThemeRow]> rows;
+    /// Depodan gelen, paylaşılmış temalar
+    in property <[ThemeRow]> shared;
+    in property <string> chosen;
+    /// Seçili tema kullanıcınınsa düzenlenebilir.
+    in property <bool> editing;
+    in-out property <string> draft-name;
+    in property <bool> own-ground;
+    in property <string> ground-text;
+    in property <string> accent-text;
+    in property <string> problem;
+    callback shown();
+    callback choose(string);
+    callback add-shared(int);
+    callback create();
+    callback edit(string);
+    callback done();
+    callback remove();
+    callback export();
+    callback import();
+    callback renamed(string);
+    callback ground(color, bool);
+    callback accent(color, bool);
+    callback typed-ground(string);
+    callback typed-accent(string);
+    /// Yalnızca düzeni alınır, renklerine bakılmaz.
+    callback shape(Look);
+}
+
+component Lines inherits Rectangle {
+    in property <color> ink;
+    in property <bool> short;
+    width: short ? 20px : 26px;
+    height: 24px;
+    for i in 4 : Rectangle { x: 0; y: i * 6.5px; width: parent.width - mod(i, 2) * 6px; height: 3px; border-radius: 1.5px; background: root.ink.with-alpha(i == 0 ? 0.9 : 0.4); }
+}
+
+/// Temanın küçük bir penceresi: renkleri, gezintisi, kartları, çubuğu ve oynatıcı düzeniyle.
+component Preview inherits Rectangle {
+    in property <Look> look;
+    // Burada verilmezse içindekiler köşelerden taşar.
+    in property <length> corner;
+    border-radius: corner;
+    property <bool> dark: look.custom ? !look.light : Theme.mode == 0 || Theme.dark;
+    property <color> bg: look.custom ? look.bg : dark ? #030303 : #ffffff;
+    property <color> bar: look.custom ? look.bar : dark ? #1f1f1f : #f4f4f4;
+    property <color> ink: look.custom ? look.ink : dark ? #ffffff : #0f0f0f;
+    property <color> accent: look.follow-cover ? Theme.cover-accent : look.accent;
+    property <bool> top: look.nav-style == NavStyle.top;
+    property <bool> floating: look.bar-style == BarStyle.floating;
+    property <length> left: top ? 12px : 36px;
+    property <length> art: 27px * look.card / 180;
+    clip: true;
+    background: bg;
+    // Gezinti
+    if !top : Rectangle { x: 0; width: 26px; background: look.custom ? look.side : root.bg; Rectangle { x: parent.width - 1px; width: 1px; background: root.ink.with-alpha(0.12); } }
+    for i in 3 : Rectangle {
+        x: root.top ? 12px + i * 22px : 8px;
+        y: root.top ? 9px : 12px + i * 15px;
+        width: root.top ? 17px : 10px;
+        height: root.top ? 7px : 9px;
+        border-radius: min(self.height / 2, 3px * root.look.round);
+        background: root.ink.with-alpha(i == 0 ? 0.85 : 0.35);
+    }
+    // Kart rafı
+    Rectangle { x: root.left; y: 25px; width: 44px; height: root.look.weight > 750 ? 7px : 5px; border-radius: min(2.5px, 2px * root.look.round); background: root.ink.with-alpha(0.9); }
+    for i in 5 : Rectangle {
+        x: root.left + i * (root.art + 6px);
+        y: 38px;
+        width: root.art;
+        height: root.art;
+        border-radius: 3px * root.look.round;
+        background: root.accent.mix(root.ink, 0.95 - i * 0.17).with-alpha(0.85);
+    }
+    // Oynatıcı düzeni, sağ altta küçük bir sayfa olarak
+    Rectangle {
+        x: parent.width - self.width - 10px;
+        y: 60px;
+        width: 74px;
+        height: 42px;
+        border-radius: 4px * root.look.round;
+        background: root.look.custom ? root.look.raised : root.dark ? #2a2a2a : #ffffff;
+        border-width: 1px;
+        border-color: root.ink.with-alpha(0.14);
+        clip: true;
+        if root.look.player-style == PlayerStyle.split : Rectangle { x: 8px; y: 9px; width: 24px; height: 24px; border-radius: 3px * root.look.round; background: root.accent; }
+        if root.look.player-style == PlayerStyle.split : Lines { x: 40px; y: 10px; ink: root.ink; }
+        if root.look.player-style == PlayerStyle.showcase : Rectangle { x: 34px; width: 40px; background: root.accent; }
+        if root.look.player-style == PlayerStyle.showcase : Lines { x: 6px; y: 10px; ink: root.ink; }
+        if root.look.player-style == PlayerStyle.poster : Rectangle { x: 6px; y: 7px; width: 34px; height: 7px; background: root.ink; }
+        if root.look.player-style == PlayerStyle.poster : Rectangle { x: 6px; y: 21px; width: 15px; height: 15px; background: root.accent; }
+        if root.look.player-style == PlayerStyle.poster : Lines { x: 47px; y: 10px; ink: root.ink; short: true; }
+        if root.look.player-style == PlayerStyle.lyrics : Rectangle { x: 6px; y: 5px; width: 9px; height: 9px; border-radius: 1.5px * root.look.round; background: root.accent; }
+        for i in root.look.player-style == PlayerStyle.lyrics ? 3 : 0 : Rectangle { x: 6px; y: 19px + i * 7px; width: 52px - mod(i * 13, 20) * 1px; height: 4px; border-radius: 2px; background: root.ink.with-alpha(i == 0 ? 0.95 : 0.35); }
+    }
+    // Çubuk
+    Rectangle {
+        x: root.floating ? 8px : 0px;
+        y: parent.height - self.height - (root.floating ? 6px : 0px);
+        width: parent.width - 2 * self.x;
+        height: 15px;
+        border-radius: root.floating ? min(7.5px, 5px * root.look.round) : 0px;
+        background: root.bar;
+        Rectangle { x: root.floating ? 6px : 0px; y: 0; width: 46%; height: 1.5px; background: root.look.accent; }
+        Rectangle { x: 9px; y: 5px; width: 6px; height: 6px; border-radius: 3px; background: root.ink; }
+        Rectangle { x: (parent.width - self.width) / 2; y: 6px; width: 40px; height: 4px; border-radius: 2px; background: root.ink.with-alpha(0.6); }
+    }
+}
+
+component ThemeCard inherits Rectangle {
+    in property <ThemeRow> data;
+    in property <bool> selected;
+    in property <bool> addable;
+    callback clicked;
+    height: 176px;
+    accessible-role: button;
+    accessible-label: data.name;
+    accessible-action-default => { root.clicked(); }
+    frame := Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 128px;
+        border-radius: Theme.r(12px);
+        border-width: root.selected ? 2.5px : 1px;
+        border-color: root.selected ? Theme.red : touch.has-hover ? Theme.ink-3 : Theme.line;
+        animate border-color { duration: Motion.quick; }
+        Preview {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            corner: Theme.r(9px);
+            look: root.data.look;
+        }
+    }
+    Text { x: 4px; y: 136px; width: parent.width - 80px; text: root.data.own || root.addable ? root.data.name : Lang.t(root.data.name); font-size: 14.5px; font-weight: 500; overflow: elide; color: Theme.ink; }
+    Text { x: 4px; y: 156px; width: parent.width - 80px; text: root.selected ? Lang.t("In use") : root.data.author; font-size: 12.5px; overflow: elide; color: root.selected ? Theme.red : Theme.ink-2; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    if root.data.own && !root.addable : IconButton {
+        x: parent.width - self.width;
+        y: 134px;
+        icon: Icons.edit;
+        box: 36px;
+        size: 20px;
+        tint: Theme.ink-2;
+        tip: Lang.t("Edit theme");
+        clicked => { Themes.edit(root.data.id); }
+    }
+    if root.addable : Icon { x: parent.width - 30px; y: 142px; icon: root.data.added ? Icons.check : Icons.add; size: 22px; }
+}
+
+export component ThemeGallery inherits VerticalLayout {
+    property <int> columns: max(1, floor((self.width + 16px) / 236px));
+    property <length> column: (self.width + 16px) / columns;
+    spacing: 14px;
+    init => { Themes.shown(); }
+    Rectangle {
+        height: ceil(Themes.rows.length / root.columns) * 192px - 16px;
+        for row[index] in Themes.rows : ThemeCard {
+            x: mod(index, root.columns) * root.column;
+            y: floor(index / root.columns) * 192px;
+            width: root.column - 16px;
+            data: row;
+            selected: Themes.chosen == row.id;
+            clicked => { Themes.choose(row.id); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 10px;
+        Pill { has-icon: true; icon: Icons.add; text: Lang.t("Make your own theme"); clicked => { Themes.create(); } }
+        Pill { text: Lang.t("Add from a file"); clicked => { Themes.import(); } }
+    }
+    if Themes.problem != "" : Text { text: Themes.problem; font-size: 13.5px; color: Theme.ink; wrap: word-wrap; }
+    if Themes.shared.length > 0 : Text { text: Lang.t("From other listeners"); font-size: 19px; font-weight: Theme.look.weight; color: Theme.ink; }
+    if Themes.shared.length > 0 : Rectangle {
+        height: ceil(Themes.shared.length / root.columns) * 192px - 16px;
+        for row[index] in Themes.shared : ThemeCard {
+            x: mod(index, root.columns) * root.column;
+            y: floor(index / root.columns) * 192px;
+            width: root.column - 16px;
+            data: row;
+            addable: true;
+            clicked => { if !row.added { Themes.add-shared(index); } }
+        }
+    }
+}
+
+component Swatch inherits Rectangle {
+    in property <color> tone;
+    in property <bool> selected;
+    callback clicked;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    border-width: 2px;
+    border-color: selected ? Theme.ink : transparent;
+    Rectangle { width: 22px; height: 22px; border-radius: 11px; background: root.tone; border-width: 1px; border-color: Theme.line; }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// Renk kodu alanı; renk başka yoldan değişince o da değişir.
+component Hexes inherits Input {
+    in property <string> code;
+    width: 104px;
+    height: 34px;
+    init => { self.text = self.code; }
+    changed code => { self.text = self.code; }
+}
+
+component Setting inherits HorizontalLayout {
+    in property <string> label;
+    height: 40px;
+    spacing: 12px;
+    Text { text: root.label; width: 130px; font-size: 14px; vertical-alignment: center; color: Theme.ink-2; overflow: elide; }
+    @children
+}
+
+export component ThemeEditor inherits VerticalLayout {
+    property <Look> look: Theme.look;
+    /// Değiştirilecek kopya
+    property <Look> next;
+    property <bool> sure;
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 18px;
+        padding-bottom: 8px;
+        Rectangle {
+            width: 250px;
+            height: 132px;
+            border-width: 1px;
+            border-color: Theme.line;
+            border-radius: Theme.r(10px);
+            Preview { x: 3px; y: 3px; width: 244px; height: 126px; corner: Theme.r(8px); look: root.look; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 10px;
+            horizontal-stretch: 1;
+            Input { hint: Lang.t("Theme name"); text <=> Themes.draft-name; edited(text) => { Themes.renamed(text); } accepted => { Themes.done(); } }
+            Text { text: Lang.t("Changes show in the whole app right away and are saved."); font-size: 13px; wrap: word-wrap; color: Theme.ink-3; }
+        }
+    }
+    Setting {
+        label: Lang.t("Background");
+        VerticalLayout { alignment: center; Chip { text: Lang.t("Dark or light"); selected: !Themes.own-ground; clicked => { Themes.ground(#030303, false); } } }
+        for tone in [#0d1017, #100d0b, #0c1511, #160d18, #0a1420, #faf5ec, #eef3f8] : VerticalLayout {
+            alignment: center;
+            Swatch { tone: tone; selected: Themes.own-ground && root.look.bg == tone; clicked => { Themes.ground(tone, true); } }
+        }
+        VerticalLayout { alignment: center; Hexes { code: Themes.ground-text; hint: "#101820"; accepted(text) => { Themes.typed-ground(text); } } }
+        Rectangle { }
+    }
+    Setting {
+        label: Lang.t("Accent color");
+        VerticalLayout { alignment: center; Chip { text: Lang.t("From the cover"); selected: root.look.follow-cover; clicked => { Themes.accent(#ff0033, false); } } }
+        for tone in [#ff0033, #ff6a3d, #f5b82e, #5fd08a, #38bdf8, #8b7bff, #f472b6] : VerticalLayout {
+            alignment: center;
+            Swatch { tone: tone; selected: !root.look.follow-cover && root.look.accent == tone; clicked => { Themes.accent(tone, true); } }
+        }
+        VerticalLayout { alignment: center; Hexes { code: Themes.accent-text; hint: "#ff6a3d"; accepted(text) => { Themes.typed-accent(text); } } }
+        Rectangle { }
+    }
+    if Themes.problem != "" : Text { text: Themes.problem; font-size: 13.5px; color: Theme.ink; wrap: word-wrap; }
+    Setting {
+        label: Lang.t("Corners");
+        VerticalLayout {
+            alignment: center;
+            Slider {
+                width: 260px;
+                name: Lang.t("Corners");
+                value: root.look.round / 2;
+                tint: Theme.red;
+                knob: true;
+                chosen(value) => { root.next = Theme.look; root.next.round = round(value * 10) / 5; Themes.shape(root.next); }
+            }
+        }
+        Rectangle { }
+    }
+    Setting {
+        label: Lang.t("Card size");
+        VerticalLayout {
+            alignment: center;
+            Slider {
+                width: 260px;
+                name: Lang.t("Card size");
+                value: (root.look.card - 130) / 130;
+                tint: Theme.red;
+                knob: true;
+                chosen(value) => { root.next = Theme.look; root.next.card = 130 + round(value * 13) * 10; Themes.shape(root.next); }
+            }
+        }
+        Rectangle { }
+    }
+    Setting {
+        label: Lang.t("Menu");
+        for item in [{ at: NavStyle.side, name: Lang.t("On the side") }, { at: NavStyle.top, name: Lang.t("At the top") }] : VerticalLayout {
+            alignment: center;
+            Chip { text: item.name; selected: root.look.nav-style == item.at; clicked => { root.next = Theme.look; root.next.nav-style = item.at; Themes.shape(root.next); } }
+        }
+        Rectangle { }
+    }
+    Setting {
+        label: Lang.t("Player bar");
+        for item in [{ at: BarStyle.full, name: Lang.t("Edge to edge") }, { at: BarStyle.floating, name: Lang.t("Floating") }] : VerticalLayout {
+            alignment: center;
+            Chip { text: item.name; selected: root.look.bar-style == item.at; clicked => { root.next = Theme.look; root.next.bar-style = item.at; Themes.shape(root.next); } }
+        }
+        Rectangle { }
+    }
+    Setting {
+        label: Lang.t("Player page");
+        for item in [{ at: PlayerStyle.split, name: Lang.t("Side by side") }, { at: PlayerStyle.showcase, name: Lang.t("Big cover") }, { at: PlayerStyle.poster, name: Lang.t("Big title") }, { at: PlayerStyle.lyrics, name: Lang.t("Big lyrics") }] : VerticalLayout {
+            alignment: center;
+            Chip { text: item.name; selected: root.look.player-style == item.at; clicked => { root.next = Theme.look; root.next.player-style = item.at; Themes.shape(root.next); } }
+        }
+        Rectangle { }
+    }
+    Setting {
+        label: Lang.t("Headings");
+        for item in [{ at: 500, name: Lang.t("Thin") }, { at: 700, name: Lang.t("Bold") }, { at: 900, name: Lang.t("Heavy") }] : VerticalLayout {
+            alignment: center;
+            Chip { text: item.name; selected: root.look.weight == item.at; clicked => { root.next = Theme.look; root.next.weight = item.at; Themes.shape(root.next); } }
+        }
+        Rectangle { }
+    }
+    HorizontalLayout {
+        padding-top: 8px;
+        spacing: 8px;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            Pill {
+                has-icon: true;
+                icon: Icons.delete;
+                text: root.sure ? Lang.t("Press again to delete") : Lang.t("Delete");
+                clicked => { if root.sure { Themes.remove(); } else { root.sure = true; } }
+            }
+        }
+        Pill { has-icon: true; icon: Icons.share; text: Lang.t("Save as a file"); clicked => { Themes.export(); } }
+        Pill { filled: true; text: Lang.t("Done"); clicked => { Themes.done(); } }
+    }
+}

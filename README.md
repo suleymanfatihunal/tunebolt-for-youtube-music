@@ -1,120 +1,129 @@
 <div align="center">
 
-<img src="docs/images/hero.webp" alt="TuneBolt, an unofficial YouTube Music desktop app for Windows, with its home page and miniplayer" width="100%">
+<img src="docs/images/hero.webp" alt="TuneBolt, an unofficial YouTube Music desktop app: home page, lyrics that follow the song, and the miniplayer" width="100%">
 
 # TuneBolt for YouTube Music
 
-**A fast, unofficial YouTube Music desktop app for Windows, built with Rust and Tauri.**
+**A light, native YouTube Music player for your desktop. Written in Rust, with no browser inside.**
 
 [![Latest release](https://img.shields.io/github/v/release/suleymanfatihunal/tunebolt-for-youtube-music?style=flat-square&color=d90429&label=release)](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/suleymanfatihunal/tunebolt-for-youtube-music/total?style=flat-square&color=d90429)](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases)
-[![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-1f1f23?style=flat-square)](#download)
+[![Tests](https://img.shields.io/github/actions/workflow/status/suleymanfatihunal/tunebolt-for-youtube-music/test.yml?branch=main&style=flat-square&label=tests)](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/actions/workflows/test.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-1f1f23?style=flat-square)](LICENSE)
 
-### [⬇ Download for Windows](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
+### [⬇ Download for Windows](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe)
+
+[Portable .exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) · [Linux and all files](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
 
 English | [Türkçe](README.tr.md)
 
 </div>
 
-TuneBolt gives YouTube Music its own window. It keeps the look you know, plays through the official YouTube Music player, and adds what a browser tab can't: a tray icon, a miniplayer, global shortcuts, song notifications and in-app updates.
+Most YouTube Music desktop apps are the website in a browser window. TuneBolt isn't. One small program draws the pages, plays the sound and talks to YouTube Music itself.
 
-- **Small.** The installer is about 5 MB, because it uses the WebView2 engine that ships with Windows instead of bundling a browser.
-- **Quick.** It opens in about two seconds on a 2020 laptop (Core i5-10300H), and pages you have already visited appear right away.
-- **Private.** You sign in on Google's own page. TuneBolt adds no ads, tracking or servers of its own. For lyrics that follow the song, it looks up the song's title, artist and length on [LRCLIB](https://lrclib.net); you can turn that off in Settings.
+- **Light.** About 20 MB of memory on the home page and 22 MB while a song plays, with around 2% of one processor core.<sup>1</sup>
+- **Familiar.** Home, Explore, Library, search, artists, albums and playlists sit where you expect them.
+- **Yours.** Seven layouts, your own themes, a ten-band equalizer and 23 languages.
+
+<sub><sup>1</sup> Private working set, Windows, Xeon E-2244G, 1280×820 window, signed out, measured on 28 December 2026 with the last build before 1.0. Lyrics and music videos use more processor time.</sub>
 
 ## Screenshots
 
-| Player and queue | Playlist, light theme |
+| Showcase layout | Poster layout |
 | --- | --- |
-| <img src="docs/images/player.webp" alt="YouTube Music player page with the queue on the right, dark theme"> | <img src="docs/images/playlist-light.webp" alt="YouTube Music playlist page in the light theme"> |
+| <img src="docs/images/showcase.webp" alt="Showcase layout: the cover fills the player, lyrics on the left"> | <img src="docs/images/poster.webp" alt="Poster layout: large song title and the queue"> |
 
-| Home page with Speed dial | Miniplayer |
+| Light mode | Equalizer |
 | --- | --- |
-| <img src="docs/images/home.webp" alt="YouTube Music home page with Speed dial and Listen again"> | <img src="docs/images/mini.webp" alt="Always on top YouTube Music miniplayer" width="300"> |
+| <img src="docs/images/light.webp" alt="YouTube Music home page in light mode"> | <img src="docs/images/equalizer.webp" alt="Sound settings with a ten-band equalizer and presets"> |
 
-<sub>The songs, artists and covers in the screenshots are made up.</sub>
+<sub>The songs, artists, covers and lyrics in the pictures are made up.</sub>
 
 ## Features
 
-**Music**
-- Home, Explore, Library, search, albums, artists, playlists and podcasts
-- Queue, shuffle, repeat, lyrics that follow the song, related songs, and switching between song and video
-- Like songs; create, edit, reorder and sort playlists
+**Listening**
+- Queue, shuffle, repeat, similar songs when the queue ends, and switching between a song and its video
+- Lyrics that follow the song, word by word where the timing exists; click a line to jump to it
+- Translation of the lyrics and their reading in Latin letters
+- Ten-band equalizer with presets, even loudness, speed and pitch, Sing mode, looping a part of a song, sleep timer
+- Listening together with up to 16 people (early: so far tried only between copies on one computer)
 
-**Windows**
-- System tray, always-on-top miniplayer and start with Windows
-- Media keys and the Windows media controls, including seeking
-- Global shortcuts and song notifications
-- Dark, light or the same theme as Windows
+**Your music**
+- Your library, likes and history after you sign in; create, edit, sort and reorder playlists
+- Import of public Spotify playlists and albums, ListenBrainz scrobbling
+
+**On your desktop**
+- Miniplayer that stays on top, tray icon, start with the system
+- Media keys, the system's media controls with seeking, song notifications, global shortcuts
+- <kbd>Ctrl</kbd> <kbd>K</kbd> to find songs, pages and settings
+- Dark, light or the same as the system, and a background that takes the colours of the cover
 - Updates from inside the app, each one checked against a signature before it is installed
 
-## Download
+## Install
 
-1. Open the [latest release](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest) and download the file that ends with `setup.exe`.
-2. Run it. It needs no administrator rights.
-3. Sign in with your Google account, or listen without one.
+**Windows 10 and 11.** Run [TuneBolt-setup.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe). It needs no administrator rights. If you would rather not install anything, [TuneBolt.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) is the whole app in one file.
 
-Windows may show **"Windows protected your PC"**, because the installer has no paid code signing certificate yet. Choose **More info**, then **Run anyway**. You can also [build it yourself](docs/DEVELOPMENT.md).
+Windows may say **"Windows protected your PC"**, because the files have no paid code signing certificate. Choose **More info**, then **Run anyway**.
 
-You need Windows 10 or 11 and an internet connection. TuneBolt has been tested on Windows 11 so far; if you use Windows 10, tell us how it goes. The app opens in Turkish on a Turkish Windows and in English everywhere else.
+**Linux (x86-64).** Download the `.deb` or the `.tar.gz` from the [latest release](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest). It is built on Ubuntu 22.04. Updates are announced in the app, but you install them yourself.
+
+**macOS.** There is no ready download yet. You can [build it](docs/DEVELOPMENT.md), but nobody has used it on a Mac so far.
+
+Coming from TuneBolt 0.1? The in-app update brings you here. Version 1.0 is a new program, so sign in once more and choose your settings again.
 
 ## Keyboard shortcuts
 
-| Keys | Action | Works |
-| --- | --- | --- |
-| <kbd>Space</kbd> | Play or pause | In the app |
-| <kbd>/</kbd> | Search | In the app |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>↓</kbd> | Play or pause | Everywhere |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>→</kbd> or <kbd>←</kbd> | Next or previous song | Everywhere |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Home</kbd> | Show the window | Everywhere |
+| Keys | Action |
+| --- | --- |
+| <kbd>Space</kbd> | Play or pause |
+| <kbd>J</kbd> / <kbd>K</kbd> | Next or previous song |
+| <kbd>←</kbd> / <kbd>→</kbd> | Skip 5 seconds |
+| <kbd>/</kbd> | Search |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | Find songs, pages and settings |
+| <kbd>Ctrl</kbd> <kbd>F</kbd> | Filter the page |
+| <kbd>B</kbd> | Loop a part of the song |
 
-The shortcuts that work everywhere are off at first. Turn them on in Settings.
+The rest are in Settings › Shortcuts. There you can also turn on the ones that work while TuneBolt is in the background.
 
 ## FAQ
 
 <details>
-<summary><b>Is this the official YouTube Music app for Windows?</b></summary>
+<summary><b>Is this the official YouTube Music app?</b></summary>
 
 No. TuneBolt is an independent open source project. It is not made, approved or supported by Google or YouTube.
 </details>
 
 <details>
-<summary><b>Do I need YouTube Premium?</b></summary>
-
-No. What you can play depends on your account, as it does on the website. So far TuneBolt has been tested mostly with a Premium account, so reports from free accounts are especially helpful.
-</details>
-
-<details>
-<summary><b>Does it block ads or download songs?</b></summary>
-
-No. Ads play as they do on the website, and there are no downloads or offline playback. DRM is left alone.
-</details>
-
-<details>
 <summary><b>Is my Google account safe?</b></summary>
 
-You sign in on Google's own page, so the app never sees your password. Your session stays in the WebView2 profile on your computer. The app talks to YouTube and Google, to LRCLIB for lyrics that follow the song (you can turn this off), and to GitHub when you check for updates.
+You sign in on Google's own page, in Microsoft Edge WebView2 on Windows and in your own Chrome, Edge, Brave or Chromium on Linux and macOS. TuneBolt never sees your password. The session stays on your computer, encrypted with your Windows account on Windows.
+
+TuneBolt uses the same undocumented service as the YouTube Music website. A change there can break something until it is fixed here, it may be seen as against YouTube's terms, and Google may restrict accounts used in unofficial apps. You can also listen without signing in.
 </details>
 
 <details>
-<summary><b>How does it work?</b></summary>
+<summary><b>What leaves my computer?</b></summary>
 
-The window holds two web views: TuneBolt's own interface and the official music.youtube.com player. The official player always plays the music. It appears when there is a video, an ad or Google's sign-in page to show, and stays out of sight the rest of the time.
+No ads, tracking or servers of ours. The app talks to:
+
+- YouTube and Google for pages, sound and pictures
+- [LRCLIB](https://lrclib.net) for timed lyrics: the title, artist and length of the song (you can turn this off)
+- Google Translate, only when you ask for a translation of the lyrics
+- GitHub to look for a new version (you can turn this off)
+- the services you connect yourself, such as ListenBrainz
+- the other people in a listening room, directly or through the public relays of [iroh](https://www.iroh.computer), so they may learn your IP address
 </details>
 
 <details>
-<summary><b>What are the limits?</b></summary>
+<summary><b>Can it download songs?</b></summary>
 
-- YouTube Music has no public API. TuneBolt uses the website's own data requests, so a change on the site can break a page until it is fixed here, and this use may be seen as against YouTube's terms.
-- You can't switch between accounts without signing out.
-- It is an early version. If something goes wrong, please [open an issue](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/issues/new/choose).
+No. There are no downloads and no offline playback, and protected (DRM) streams are never opened.
 </details>
 
 <details>
-<summary><b>Is there a macOS or Linux version?</b></summary>
+<summary><b>Do I need YouTube Premium?</b></summary>
 
-Not yet. TuneBolt is made and tested for Windows.
+No. Songs play in the quality that is available without an account, also when you are signed in.
 </details>
 
 ## Contributing
@@ -125,6 +134,6 @@ If TuneBolt is useful to you, a star helps other people find it.
 
 ## License
 
-[GPL-3.0](LICENSE) © unalsoftware
+[GPL-3.0](LICENSE) © unalsoftware. The licenses of the libraries are in [THIRD_PARTY.txt](THIRD_PARTY.txt) and in Settings › About.
 
 <sub>YouTube and YouTube Music are trademarks of Google LLC. TuneBolt is not affiliated with Google LLC.</sub>

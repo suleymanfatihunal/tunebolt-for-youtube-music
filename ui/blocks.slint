@@ -1,0 +1,564 @@
+import { Theme, Motion, Icons, Covers, Shape, Lang } from "theme.slint";
+import { Icon, IconButton, Pill, Cover, Spinner, Bars } from "controls.slint";
+import { Page, Now, Block, BlockKind, CardData } from "state.slint";
+
+component PlayBadge inherits Rectangle {
+    in property <bool> shown;
+    callback clicked;
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: black.with-alpha(touch.has-hover ? 0.92 : 0.72);
+    opacity: shown || touch.has-hover ? 1 : 0;
+    transform-scale: touch.pressed ? 0.88 : shown || touch.has-hover ? 1 : 0.7;
+    animate opacity { duration: Motion.quick; }
+    animate transform-scale { duration: Motion.normal; easing: ease-out-back; }
+    Icon { icon: Icons.play; size: 30px; tint: white; zoom: touch.pressed ? 0.85 : root.shown || touch.has-hover ? 1 : 0.6; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Card inherits Rectangle {
+    in property <CardData> data;
+    in property <length> cover-width: Theme.card;
+    property <length> cover-height: data.shape == Shape.wide ? cover-width * 9 / 16 : cover-width;
+    property <bool> current: data.track && data.video-id != "" && data.video-id == Now.video-id;
+    height: body.preferred-height;
+    accessible-role: button;
+    accessible-label: data.title;
+    accessible-action-default => { Page.open(data.shelf, data.index); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Page.open(root.data.shelf, root.data.index); }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.right {
+                Page.item-menu(root.data.shelf, root.data.index,
+                    self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    body := VerticalLayout {
+        spacing: 0px;
+        alignment: start;
+        frame := Rectangle {
+            height: root.cover-height;
+            Cover {
+                url: root.data.cover;
+                shape: root.data.shape;
+                zoom: touch.pressed ? 0.97 : 1;
+            }
+            Rectangle {
+                border-radius: root.data.shape == Shape.circle ? self.width / 2 : 6px;
+                background: black.with-alpha(0.32);
+                opacity: touch.has-hover || badge.shown ? 1 : 0;
+                animate opacity { duration: Motion.normal; }
+            }
+            badge := PlayBadge {
+                visible: root.data.playable;
+                x: root.data.track ? (parent.width - self.width) / 2 : parent.width - self.width - 12px;
+                y: root.data.track ? (parent.height - self.height) / 2 : parent.height - self.height - 12px;
+                shown: touch.has-hover && !root.current;
+                clicked => { Page.play(root.data.shelf, root.data.index); }
+            }
+            if root.current : Rectangle {
+                width: 44px;
+                height: 44px;
+                border-radius: 22px;
+                background: black.with-alpha(0.72);
+                Bars { playing: Now.playing; tint: white; }
+            }
+        }
+        Rectangle { height: 10px; }
+        Text {
+            text: root.data.title;
+            width: root.cover-width;
+            font-size: 15px;
+            font-weight: 500;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: 38px;
+            color: Theme.ink;
+            horizontal-alignment: root.data.shape == Shape.circle ? center : left;
+        }
+        Rectangle { height: 3px; }
+        Text {
+            text: root.data.subtitle;
+            width: root.cover-width;
+            font-size: 13.5px;
+            overflow: elide;
+            color: Theme.ink-2;
+            horizontal-alignment: root.data.shape == Shape.circle ? center : left;
+        }
+    }
+}
+
+/// Kendi listesinde sürüklenen satır
+global Moving {
+    in-out property <int> from: -1;
+    in-out property <int> to;
+    in-out property <int> shelf;
+    in-out property <length> delta;
+}
+
+export component TrackRow inherits Rectangle {
+    in property <CardData> data;
+    /// Seçilebilir liste satırı mı, raftaki kart mı
+    in property <bool> listed;
+    property <bool> current: data.video-id != "" && data.video-id == Now.video-id;
+    height: 56px;
+    border-radius: Theme.r(6px);
+    background: data.picked ? Theme.fill-hover : touch.has-hover || current ? Theme.fill : transparent;
+    animate background { duration: Motion.quick; }
+    accessible-role: button;
+    accessible-label: data.title;
+    accessible-action-default => { Page.open(data.shelf, data.index); }
+    touch := TouchArea {
+        property <bool> control;
+        property <bool> shift;
+        mouse-cursor: pointer;
+        clicked => {
+            if root.listed && root.data.track && (self.control || self.shift || Page.picked > 0) {
+                Page.pick(root.data.shelf, root.data.index, self.shift);
+            } else {
+                Page.open(root.data.shelf, root.data.index);
+            }
+        }
+        pointer-event(event) => {
+            self.control = event.modifiers.control;
+            self.shift = event.modifiers.shift;
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.right {
+                Page.item-menu(root.data.shelf, root.data.index,
+                    self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: data.shape == Shape.wide ? 72px : 42px;
+                height: 42px;
+                if root.data.cover != "" : Cover { url: root.data.cover; shape: root.data.shape; radius: Theme.r(4px); }
+                if root.data.cover == "" && !touch.has-hover && !root.current : Text {
+                    text: root.data.number;
+                    color: Theme.ink-2;
+                    font-size: 15px;
+                }
+                Rectangle {
+                    border-radius: root.data.shape == Shape.circle ? self.width / 2 : 4px;
+                    background: root.data.cover == "" ? transparent : black.with-alpha(0.5);
+                    opacity: (touch.has-hover && root.data.playable) || root.current || root.data.picked ? 1 : 0;
+                    animate opacity { duration: Motion.quick; }
+                    if root.current && !root.data.picked : Bars { playing: Now.playing; tint: root.data.cover == "" ? Theme.ink : white; }
+                    if !root.current && root.data.playable && !root.data.picked : Icon {
+                        icon: Icons.play;
+                        tint: root.data.cover == "" ? Theme.ink : white;
+                    }
+                    if root.data.picked : Icon { icon: Icons.check; tint: root.data.cover == "" ? Theme.ink : white; }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.data.title;
+                font-size: 15px;
+                font-weight: 500;
+                overflow: elide;
+                color: Theme.ink;
+            }
+            if root.data.subtitle != "" : Text {
+                text: root.data.subtitle;
+                font-size: 13.5px;
+                overflow: elide;
+                color: Theme.ink-2;
+            }
+        }
+        if root.data.duration != "" : Text {
+            text: root.data.duration;
+            font-size: 13.5px;
+            color: Theme.ink-2;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            dots := IconButton {
+                icon: Icons.more;
+                size: 20px;
+                box: 36px;
+                tint: Theme.ink-2;
+                opacity: touch.has-hover || self.background != transparent ? 1 : 0;
+                tip: Lang.t("More actions");
+                clicked => {
+                    Page.item-menu(root.data.shelf, root.data.index,
+                        self.absolute-position.x + self.width, self.absolute-position.y + self.height);
+                }
+            }
+        }
+    }
+}
+
+/// Alt alta duran satır: seçilir, kendi listesindeyse solundan tutulup taşınır.
+component ListedRow inherits Rectangle {
+    in property <CardData> data;
+    in property <bool> movable;
+    property <bool> held: movable && Moving.from == data.index && Moving.shelf == data.shelf;
+    // Sürüklenen satır geçtikçe diğerleri ona yer açar.
+    property <int> shift: !movable || held || Moving.from < 0 || Moving.shelf != data.shelf ? 0
+        : data.index > Moving.from && data.index <= Moving.to ? -1
+        : data.index < Moving.from && data.index >= Moving.to ? 1 : 0;
+    property <length> pushed: shift * 58px;
+    animate pushed { duration: Moving.from < 0 ? 0ms : Motion.normal; easing: ease-out; }
+    height: 56px;
+    Rectangle {
+        y: root.held ? Moving.delta : root.pushed;
+        height: 56px;
+        border-radius: Theme.r(6px);
+        background: root.held ? Theme.raised : transparent;
+        TrackRow { x: root.movable ? 24px : 0px; width: parent.width - self.x; data: root.data; listed: true; }
+        if root.movable : grip := TouchArea {
+            x: 0;
+            width: 24px;
+            mouse-cursor: self.pressed ? grabbing : grab;
+            moved => {
+                if self.pressed {
+                    Moving.shelf = root.data.shelf;
+                    Moving.from = root.data.index;
+                    // Satır elle birlikte kaydığı için kendi kayması da hesaba katılır.
+                    Moving.delta = Moving.delta + self.mouse-y - self.pressed-y;
+                    Moving.to = max(0, root.data.index + round(Moving.delta / 58px));
+                }
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && Moving.from >= 0 {
+                    Moving.from = -1;
+                    Moving.delta = 0px;
+                    if event.kind == PointerEventKind.up && Moving.to != root.data.index {
+                        Page.move-item(root.data.shelf, root.data.index, Moving.to);
+                    }
+                }
+            }
+            Icon { icon: Icons.grip; size: 18px; tint: Theme.ink-3; }
+        }
+    }
+}
+
+component ShelfTitle inherits Rectangle {
+    in property <Block> data;
+    height: data.over != "" ? 92px : 74px;
+    VerticalLayout {
+        x: 0;
+        width: parent.width - 180px;
+        alignment: end;
+        padding-bottom: 14px;
+        spacing: 2px;
+        if root.data.over != "" : Text { text: root.data.over; font-size: 13px; color: Theme.ink-2; overflow: elide; }
+        Text {
+            text: root.data.title;
+            font-size: 28px;
+            font-weight: Theme.look.weight;
+            overflow: elide;
+            color: Theme.ink;
+        }
+    }
+    if root.data.more : Pill {
+        x: parent.width - self.width;
+        y: parent.height - self.height - 14px;
+        width: self.preferred-width;
+        text: root.data.detail;
+        clicked => { Page.more(root.data.shelf); }
+    }
+}
+
+component Arrow inherits Rectangle {
+    in property <bool> forward;
+    in property <bool> shown;
+    callback clicked;
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.line;
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: Motion.quick; }
+    Icon {
+        icon: root.forward ? Icons.right : Icons.left;
+        zoom: at.pressed ? 0.8 : 1;
+    }
+    at := TouchArea { enabled: root.shown; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// Yana kayan kartlar. Oklar yalnızca kayacak yer varsa çıkar.
+component Carousel inherits Rectangle {
+    in property <Block> data;
+    in property <bool> rows;
+    in property <length> column: rows ? min(460px, (self.width - 24px) / max(1, floor(self.width / 400px))) : Theme.card;
+    property <length> gap: rows ? 12px : 20px;
+    property <int> columns: rows ? ceil(data.items.length / 4) : data.items.length;
+    property <length> content: columns * (column + gap) - gap;
+    height: rows ? 4 * 58px + 8px : data.shallow ? 172px : 250px;
+    flick := Flickable {
+        content-width: max(self.width, root.content);
+        content-height: self.height;
+        mouse-drag-pan-enabled: false;
+        for item[i] in root.data.items : Rectangle {
+            property <length> place: (root.rows ? floor(i / 4) : i) * (root.column + root.gap);
+            // Uzun şeritte görünmeyen kartlar hiç kurulmaz.
+            property <bool> near: place + root.column > -flick.content-x - 60px
+                && place < -flick.content-x + flick.width + 60px;
+            x: place;
+            y: root.rows ? mod(i, 4) * 58px : 0;
+            width: root.column;
+            height: root.rows ? 56px : root.height;
+            if near && root.rows : TrackRow { data: item; }
+            if near && !root.rows : Card { y: 0; data: item; cover-width: root.column; }
+        }
+    }
+    property <length> page: max(column + gap, floor(self.width / (column + gap)) * (column + gap));
+    property <length> middle: rows ? (self.height - 44px) / 2 : (data.shallow ? Theme.card * 9 / 16 : Theme.card) / 2 - 22px;
+    if flick.content-x < -1px : Arrow {
+        x: -14px;
+        y: root.middle;
+        shown: true;
+        clicked => { flick.scroll-to({ x: -flick.content-x - root.page, y: 0 }, ScrollBehavior.smooth); }
+    }
+    if -flick.content-x + flick.width < root.content - 1px : Arrow {
+        x: root.width - self.width + 14px;
+        y: root.middle;
+        forward: true;
+        shown: true;
+        clicked => { flick.scroll-to({ x: -flick.content-x + root.page, y: 0 }, ScrollBehavior.smooth); }
+    }
+}
+
+component GridRow inherits Rectangle {
+    in property <Block> data;
+    height: line.preferred-height + 24px;
+    line := HorizontalLayout {
+        x: 0;
+        y: 0;
+        alignment: start;
+        spacing: 20px;
+        for item in root.data.items : Card { width: Theme.card; data: item; }
+    }
+}
+
+component ButtonsRow inherits Rectangle {
+    in property <Block> data;
+    height: 60px;
+    HorizontalLayout {
+        spacing: 12px;
+        padding-bottom: 12px;
+        for item in root.data.items : Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 200px;
+            border-radius: Theme.r(8px);
+            clip: false;
+            background: spot.has-hover ? Theme.fill-hover : Theme.fill;
+            animate background { duration: Motion.quick; }
+            Rectangle {
+                x: 0;
+                width: 5px;
+                border-top-left-radius: Theme.r(8px);
+                border-bottom-left-radius: Theme.r(8px);
+                background: item.color;
+            }
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 10px;
+                Text {
+                    text: item.title;
+                    font-size: 15px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    color: Theme.ink;
+                }
+            }
+            spot := TouchArea { mouse-cursor: pointer; clicked => { Page.open(item.shelf, item.index); } }
+        }
+    }
+}
+
+/// Albüm ve listelerin başlığı
+component Hero inherits Rectangle {
+    in property <Block> data;
+    property <bool> artist: data.kind == BlockKind.artist;
+    height: 260px;
+    HorizontalLayout {
+        padding-top: 12px;
+        padding-bottom: 24px;
+        spacing: 28px;
+        if root.data.cover != "" : VerticalLayout {
+            alignment: center;
+            Cover {
+                width: 210px;
+                height: 210px;
+                url: root.data.cover;
+                shape: root.artist ? Shape.circle : Shape.rounded;
+                radius: Theme.r(8px);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            horizontal-stretch: 1;
+            if root.data.over != "" : Text { text: root.data.over; font-size: 14px; color: Theme.ink-2; overflow: elide; }
+            Text {
+                text: root.data.title;
+                font-size: root.artist ? 44px : 34px;
+                font-weight: Theme.look.weight;
+                wrap: word-wrap;
+                overflow: elide;
+                max-height: root.artist ? 110px : 86px;
+                color: Theme.ink;
+            }
+            if root.data.text != "" : Text { text: root.data.text; font-size: 14px; color: Theme.ink-2; overflow: elide; }
+            if root.data.detail != "" : Rectangle {
+                height: min(about.preferred-height, 35px);
+                about := Text {
+                    width: min(parent.width, 760px);
+                    x: 0;
+                    height: parent.height;
+                    text: root.data.detail;
+                    font-size: 13.5px;
+                    color: Theme.ink-3;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                padding-top: 6px;
+                spacing: 10px;
+                if root.data.more : Pill {
+                    filled: true;
+                    has-icon: true;
+                    icon: Icons.play;
+                    text: Lang.t("Play");
+                    clicked => { Page.play-page(0); }
+                }
+                if root.data.shuffle : Pill {
+                    filled: !root.data.more;
+                    has-icon: true;
+                    icon: Icons.shuffle;
+                    text: Lang.t("Shuffle");
+                    clicked => { Page.play-page(1); }
+                }
+                if root.data.radio : Pill {
+                    has-icon: true;
+                    icon: Icons.radio;
+                    text: Lang.t("Mix");
+                    clicked => { Page.play-page(2); }
+                }
+                if root.data.kept > 0 : Pill {
+                    has-icon: true;
+                    icon: root.data.kept == 2 ? Icons.check : Icons.add;
+                    text: root.artist ? (root.data.kept == 2 ? Lang.t("Subscribed") : Lang.t("Subscribe"))
+                        : root.data.kept == 2 ? Lang.t("In library") : Lang.t("Save to library");
+                    clicked => { Page.keep-page(); }
+                }
+                if root.data.sort != "" : sorter := Pill {
+                    has-icon: true;
+                    icon: Icons.sort;
+                    text: root.data.sort;
+                    clicked => { Page.sort-menu(root.data.shelf, sorter.absolute-position.x, sorter.absolute-position.y + sorter.height + 6px); }
+                }
+                if root.data.own : VerticalLayout {
+                    alignment: center;
+                    IconButton { icon: Icons.edit; size: 21px; tip: Lang.t("Edit playlist"); clicked => { Page.edit-page(); } }
+                }
+                if root.data.own : VerticalLayout {
+                    alignment: center;
+                    IconButton { icon: Icons.delete; size: 21px; tip: Lang.t("Delete playlist"); clicked => { Page.delete-page(); } }
+                }
+            }
+        }
+    }
+}
+
+/// Aramanın en iyi sonucu
+component TopResult inherits Rectangle {
+    in property <Block> data;
+    height: 148px;
+    Rectangle {
+        height: 128px;
+        y: 0;
+        border-radius: Theme.r(12px);
+        background: spot.has-hover ? Theme.fill-hover : Theme.fill;
+        animate background { duration: Motion.quick; }
+        spot := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Page.open(root.data.item.shelf, root.data.item.index); }
+        }
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 20px;
+            Cover {
+                width: root.data.item.shape == Shape.wide ? 170px : 96px;
+                height: 96px;
+                url: root.data.item.cover;
+                shape: root.data.item.shape;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                horizontal-stretch: 1;
+                Text { text: root.data.item.title; font-size: 22px; font-weight: Theme.look.weight; overflow: elide; color: Theme.ink; }
+                Text { text: root.data.item.subtitle; font-size: 14px; overflow: elide; color: Theme.ink-2; }
+            }
+            if root.data.item.playable : VerticalLayout {
+                alignment: center;
+                Pill {
+                    filled: true;
+                    has-icon: true;
+                    icon: Icons.play;
+                    text: Lang.t("Play");
+                    clicked => { Page.play(root.data.item.shelf, root.data.item.index); }
+                }
+            }
+        }
+    }
+}
+
+export component BlockView inherits Rectangle {
+    in property <Block> data;
+    in property <length> inset: Theme.gutter;
+    z: Moving.from >= 0 && data.own && data.item.index == Moving.from ? 1 : 0;
+    height: data.kind == BlockKind.title ? (data.over != "" ? 92px : 74px)
+        : data.kind == BlockKind.cards ? (data.shallow ? 184px : 262px)
+        : data.kind == BlockKind.rows ? 4 * 58px + 12px
+        : data.kind == BlockKind.track ? 58px
+        : data.kind == BlockKind.grid ? 274px
+        : data.kind == BlockKind.buttons ? 60px
+        : data.kind == BlockKind.top ? 148px
+        : data.kind == BlockKind.loading ? 72px
+        : data.kind == BlockKind.note ? 120px
+        : data.kind == BlockKind.gap ? 28px
+        : 262px;
+    Rectangle {
+        x: root.inset;
+        width: root.width - 2 * root.inset;
+        if root.data.kind == BlockKind.title : ShelfTitle { y: 0; data: root.data; }
+        if root.data.kind == BlockKind.cards : Carousel { y: 0; data: root.data; }
+        if root.data.kind == BlockKind.rows : Carousel { y: 0; data: root.data; rows: true; }
+        if root.data.kind == BlockKind.track : ListedRow { y: 0; data: root.data.item; movable: root.data.own; }
+        if root.data.kind == BlockKind.grid : GridRow { y: 0; data: root.data; }
+        if root.data.kind == BlockKind.buttons : ButtonsRow { y: 0; data: root.data; }
+        if root.data.kind == BlockKind.hero || root.data.kind == BlockKind.artist : Hero { y: 0; data: root.data; }
+        if root.data.kind == BlockKind.top : TopResult { y: 0; data: root.data; }
+        if root.data.kind == BlockKind.loading : Spinner {
+            init => { Page.load-more(); }
+        }
+        if root.data.kind == BlockKind.note : Text {
+            text: root.data.title;
+            font-size: 16px;
+            color: Theme.ink-2;
+        }
+    }
+}

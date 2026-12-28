@@ -1,0 +1,135 @@
+import { Theme, Motion, Icons, Lang } from "theme.slint";
+import { Icon, IconButton, Pill, Spinner, Switch, Input } from "controls.slint";
+
+export enum TogetherStep { outside, connecting, inside }
+
+export global Together {
+    in-out property <TogetherStep> step;
+    in property <bool> hosting;
+    in-out property <string> name;
+    in property <string> code;
+    in property <[string]> people;
+    in property <string> problem;
+    /// Müziği herkes yönetebilir
+    in-out property <bool> everyone;
+    /// Bağlantı koptu, yeniden deneniyor
+    in property <bool> waiting;
+    callback open();
+    callback create(string);
+    callback join(string, string);
+    callback leave();
+    callback copy();
+    callback everyone-changed(bool);
+    pure callback initial(string) -> string;
+}
+
+component Person inherits Rectangle {
+    in property <string> name;
+    in property <int> index;
+    width: 74px;
+    height: 78px;
+    property <[color]> colors: [#e0457b, #4a7dff, #1fa67a, #d9822b, #8b5cf6, #0ea5b7, #c2410c, #65a30d];
+    property <float> grown: 0;
+    init => { grown = 1; }
+    animate grown { duration: Motion.normal; easing: ease-out-back; }
+    opacity: min(1, grown);
+    Rectangle {
+        y: 0;
+        width: 46px * root.grown;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.colors[mod(root.index, 8)];
+        Text { text: Together.initial(root.name); font-size: 19px; font-weight: 700; color: white; }
+    }
+    if root.index == 0 : Rectangle {
+        x: 43px;
+        y: 30px;
+        width: 19px;
+        height: 19px;
+        border-radius: 9.5px;
+        background: Theme.raised;
+        Icon { icon: Icons.note; size: 14px; }
+    }
+    Text { y: 54px; width: 100%; text: root.name; font-size: 12.5px; horizontal-alignment: center; overflow: elide; color: Theme.ink; }
+}
+
+export component TogetherView inherits VerticalLayout {
+    callback closed;
+    spacing: 14px;
+    if Together.step == TogetherStep.outside : VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: Lang.t("Up to 16 people hear the same second of the same song. Computers connect to each other directly, so people in the room can learn your IP address.");
+            font-size: 14px;
+            wrap: word-wrap;
+            color: Theme.ink-2;
+        }
+        name := Input {
+            hint: Lang.t("Your name");
+            text <=> Together.name;
+            init => { if Together.name == "" { self.focus-in(); } else { code.focus-in(); } }
+            accepted => { code.focus-in(); }
+            cancelled => { root.closed(); }
+        }
+        Pill { filled: true; text: Lang.t("Create a room"); clicked => { Together.create(Together.name); } }
+        Text { text: Lang.t("or join a friend's room"); font-size: 13px; horizontal-alignment: center; color: Theme.ink-3; }
+        HorizontalLayout {
+            spacing: 8px;
+            code := Input {
+                horizontal-stretch: 1;
+                hint: "ABCD-EFGH-JKMN";
+                accepted(text) => { Together.join(Together.name, text); }
+                cancelled => { root.closed(); }
+            }
+            VerticalLayout { alignment: center; Pill { text: Lang.t("Join"); clicked => { Together.join(Together.name, code.text); } } }
+        }
+        if Together.problem != "" : Text { text: Together.problem; font-size: 13.5px; wrap: word-wrap; color: Theme.ink; }
+    }
+    if Together.step == TogetherStep.connecting : Rectangle {
+        height: 190px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 18px;
+            HorizontalLayout { alignment: center; Spinner { size: 34px; } }
+            Text { text: Lang.t("Connecting"); font-size: 14.5px; horizontal-alignment: center; color: Theme.ink-2; }
+            HorizontalLayout { alignment: center; Pill { text: Lang.t("Cancel"); clicked => { Together.leave(); } } }
+        }
+    }
+    if Together.step == TogetherStep.inside : VerticalLayout {
+        spacing: 14px;
+        Rectangle {
+            height: 92px;
+            border-radius: Theme.r(14px);
+            background: Theme.fill;
+            Text { x: 18px; y: 16px; text: Together.hosting ? Lang.t("Share this code with your friends") : Lang.t("Room code"); font-size: 13px; color: Theme.ink-2; }
+            Text { x: 18px; y: 42px; text: Together.code; font-size: 25px; font-weight: 700; letter-spacing: 1px; color: Theme.ink; }
+            Pill { width: self.preferred-width; x: parent.width - self.width - 14px; y: 41px; text: Lang.t("Copy"); clicked => { Together.copy(); } }
+        }
+        if Together.waiting : Text { text: Lang.t("The connection dropped, trying again"); font-size: 13.5px; color: Theme.ink; }
+        Text { text: Lang.with("People in the room: {0}", Together.people.length); font-size: 13.5px; color: Theme.ink-2; }
+        Rectangle {
+            height: ceil(Together.people.length / 5) * 84px;
+            for name[index] in Together.people : Person {
+                x: mod(index, 5) * 84px;
+                y: floor(index / 5) * 84px;
+                name: name;
+                index: index;
+            }
+        }
+        if Together.hosting : HorizontalLayout {
+            height: 40px;
+            Text { text: Lang.t("Everyone can control the music"); font-size: 14.5px; vertical-alignment: center; horizontal-stretch: 1; color: Theme.ink; }
+            VerticalLayout { alignment: center; Switch { on <=> Together.everyone; name: Lang.t("Everyone can control the music"); toggled => { Together.everyone-changed(self.on); } } }
+        }
+        if !Together.hosting : Text {
+            text: Together.everyone ? Lang.t("You can control the music too") : Lang.t("Only the host controls the music");
+            font-size: 14px;
+            color: Theme.ink-2;
+        }
+        HorizontalLayout {
+            alignment: space-between;
+            Pill { text: Together.hosting ? Lang.t("Close the room") : Lang.t("Leave the room"); clicked => { Together.leave(); } }
+            Pill { filled: true; text: Lang.t("Done"); clicked => { root.closed(); } }
+        }
+    }
+}

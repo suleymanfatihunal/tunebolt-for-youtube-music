@@ -13,17 +13,17 @@ body:
     id: version
     attributes:
       label: TuneBolt version
-      description: Shown at the bottom of Settings.
-      placeholder: 0.1.1
+      description: Shown in Settings › About.
+      placeholder: 1.0.0
     validations:
       required: true
   - type: input
-    id: windows
+    id: system
     attributes:
-      label: Windows version
+      label: Operating system
       placeholder: Windows 11 25H2
   - type: textarea
     id: logs
     attributes:
       label: Logs or screenshots
-      description: Logs are in %LOCALAPPDATA%\io.github.suleymanfatihunal.tunebolt\logs. Read them before you post them.
+      description: Logs are in %LOCALAPPDATA%\TuneBolt\tunebolt.log on Windows and ~/.local/share/TuneBolt/tunebolt.log on Linux. Read it before you post it; it can hold song names.

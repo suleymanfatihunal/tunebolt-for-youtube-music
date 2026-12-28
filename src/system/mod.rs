@@ -1,0 +1,61 @@
+//! İşletim sistemiyle konuşan küçük parçalar
+
+#[cfg(windows)]
+mod signin;
+#[cfg(windows)]
+mod signin_window;
+#[cfg(windows)]
+mod taskbar;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use signin::{prepare_sign_in, sign_in};
+#[cfg(windows)]
+pub use signin_window::is_sign_in_window;
+#[cfg(windows)]
+pub use windows::{MediaCard, first_instance, note_version, notify, prepare, seal, set_autostart, unseal};
+
+#[cfg(not(windows))]
+mod other;
+#[cfg(not(windows))]
+mod signin_browser;
+#[cfg(not(windows))]
+pub use other::{
+    MediaCard, first_instance, is_sign_in_window, notify, prepare, prepare_sign_in, seal, set_autostart, sign_in,
+    unseal,
+};
+
+/// Medya tuşlarından ya da sistemin medya kartından gelen istek.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MediaAction {
+    Toggle,
+    Play,
+    Pause,
+    Next,
+    Previous,
+    Seek(f64),
+}
+
+pub struct Song<'a> {
+    pub title: &'a str,
+    pub artist: &'a str,
+    pub album: &'a str,
+    pub cover: &'a str,
+    #[cfg_attr(windows, expect(dead_code, reason = "Windows süreyi konumla birlikte alır"))]
+    pub duration: u32,
+}
+
+/// Oturum açma penceresinin sonucu.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(windows, derive(serde::Serialize, serde::Deserialize))]
+pub enum SignIn {
+    /// Tarayıcının kendini tanıttığı ad ve sitenin çerezleri.
+    Done { agent: String, cookies: Vec<(String, String)> },
+    /// Kullanıcı pencereyi kapattı.
+    Closed,
+    /// WebView2 (Windows) ya da uygun bir tarayıcı yok, veya açılamadı.
+    Unavailable,
+    /// Pencere yarıda çöktü.
+    #[cfg_attr(not(windows), expect(dead_code, reason = "Tarayıcının kapanması iptal sayılır"))]
+    Broken,
+}

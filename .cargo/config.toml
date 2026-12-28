@@ -1,0 +1,3 @@
+# Klip çözücünün C++ kitaplığını build.rs exe'nin içine koyar; ayrı DLL gerekmez.
+[env]
+CXXSTDLIB_x86_64_pc_windows_gnu = ""

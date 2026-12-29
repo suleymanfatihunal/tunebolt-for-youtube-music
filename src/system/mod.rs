@@ -31,6 +31,11 @@ pub use other::{
     set_autostart, set_pace, sign_in, unseal,
 };
 
+#[cfg(target_os = "macos")]
+mod dock;
+#[cfg(target_os = "macos")]
+pub use dock::answer_dock;
+
 mod site;
 mod site_words;
 pub use site::SitePlayer;

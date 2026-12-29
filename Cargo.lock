@@ -6813,6 +6813,7 @@ dependencies = [
  "md5",
  "minisign-verify",
  "notify-rust",
+ "objc2 0.6.5",
  "openh264",
  "rfd",
  "rtrb",

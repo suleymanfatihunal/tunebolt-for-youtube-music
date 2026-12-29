@@ -1,0 +1,28 @@
+# Geçici: hazır derlemeyle .dmg denemesi.
+name: Mac deneme
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/mac-dene.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  try:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-aarch64-apple-darwin
+          run-id: 52571460216
+          github-token: ${{ github.token }}
+      - run: chmod +x tunebolt-aarch64-apple-darwin && bash packaging/macos.sh out tunebolt-aarch64-apple-darwin
+      - run: bash packaging/try-mac.sh out/TuneBolt.dmg pictures
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: pictures
+          retention-days: 3

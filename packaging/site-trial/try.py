@@ -105,9 +105,6 @@ play(6, "iyiuzun6", play=False, seek=[2, 12.0])
 time.sleep(2.5)
 tell({"Change": [6, {**state, "seek": [2, 12.0]}]})
 check("dinlendikten sonra kaldığı yerden", wait(place(6, lambda p: p["moving"] and 12 <= p["at"] < 14)))
-size = lambda: [name for _, _, names in os.walk(os.path.join(data, "site")) for name in names if name == "Cookies"]
-check("çerezler diske yazılmadı", all(b"SAPISID" not in open(os.path.join(path, name), "rb").read()
-      for path, _, names in os.walk(data) for name in names if name == "Cookies"), size())
 app.stdin.close()
 try:
     app.wait(5)
@@ -117,6 +114,13 @@ except subprocess.TimeoutExpired:
 time.sleep(2)
 left = subprocess.run(["tasklist", "/fi", "imagename eq msedgewebview2.exe"], capture_output=True, text=True).stdout
 check("tarayıcı süreci kalmadı", "msedgewebview2" not in left, left)
+kept = []
+for path, _, names in os.walk(data):
+    for name in names:
+        with open(os.path.join(path, name), "rb") as file:
+            if b"SAPISID" in file.read():
+                kept.append(name)
+check("oturum diske yazılmadı", not kept, kept)
 page.kill()
 print("HATA sayısı:", failed)
 sys.exit(bool(failed))

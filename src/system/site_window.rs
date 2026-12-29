@@ -564,15 +564,14 @@ fn site() -> std::borrow::Cow<'static, str> {
 
 fn put_cookies(view: &ICoreWebView2, cookies: &[(String, String)]) -> Result<()> {
     // Deneme sunucusunun adresi bir alan adı değildir.
-    let real = &*site() == SITE;
-    let domain = if real { w!(".youtube.com") } else { w!("127.0.0.1") };
+    let domain = if &*site() == SITE { w!(".youtube.com") } else { w!("127.0.0.1") };
     // SAFETY: Görünüm açık; dizeler çağrı boyunca yaşar.
     unsafe {
         let manager = view.cast::<ICoreWebView2_2>()?.CookieManager()?;
         // `__Host-` çerezleri bir alan adıyla konamaz; oturum onlarsız da geçerlidir.
         for (name, value) in cookies.iter().filter(|(name, _)| !name.starts_with("__Host-")) {
             let cookie = manager.CreateCookie(&HSTRING::from(name), &HSTRING::from(value), domain, w!("/"))?;
-            cookie.SetIsSecure(real || name.starts_with("__Secure-"))?;
+            cookie.SetIsSecure(true)?;
             cookie.SetIsHttpOnly(!READABLE.contains(&name.as_str()))?;
             let elsewhere = name.starts_with("__Secure-3P") || name == "LOGIN_INFO" || name == "VISITOR_INFO1_LIVE";
             cookie.SetSameSite(if elsewhere {

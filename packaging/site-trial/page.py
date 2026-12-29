@@ -33,7 +33,7 @@ class H(BaseHTTPRequestHandler):
         yol=s.path.split('?')[0]
         if yol=='/watch':
             c=s.headers.get('Cookie',''); sys.stderr.write('CEREZ '+','.join(sorted(x.split('=')[0].strip() for x in c.split(';') if x))+'\n'); sys.stderr.flush()
-            b=SAYFA.encode(); s.send_response(200); s.send_header('Content-Type','text/html; charset=utf-8'); s.send_header('Set-Cookie','SIDCC=yeni; Path=/')
+            b=SAYFA.encode(); s.send_response(200); s.send_header('Content-Type','text/html; charset=utf-8'); s.send_header('Set-Cookie','SIDCC=yeni; Path=/; Secure')
         elif yol in SES:
             d=SES[yol]; r=s.headers.get('Range'); a,z=0,len(d)-1
             if r: x=r[6:].split('-'); a=int(x[0] or 0); z=int(x[1]) if x[1] else z

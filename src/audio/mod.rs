@@ -274,6 +274,9 @@ impl Engine {
 
     /// Uyuyup uyanan ya da hatasız duran aygıt ses istemeyi keser; yeniden açılır.
     fn watch_card(&mut self) {
+        if let Some(gap) = self.clock.gate.take_gap() {
+            log::warn!("ses kesildi: kart {gap} ms beslenemedi");
+        }
         let calls = self.clock.gate.calls();
         if !self.playing || !self.running || calls != self.last_call.0 {
             self.last_call = (calls, Instant::now());

@@ -5,6 +5,7 @@ The notes of each version appear in the GitHub release.
 ## 1.0.2
 
 - Age-restricted songs play when you are signed in on Windows. YouTube's own player plays them out of sight, so YouTube decides by your account. If it asks you to confirm first, its page opens and you answer there. The equalizer and the video don't work with these songs, and accounts without Premium may hear ads
+- TuneBolt.dmg for Macs with Apple or Intel processors, macOS 11 or newer. macOS blocks the first launch: try to open it once, then choose Open Anyway in System Settings › Privacy & Security
 
 ## 1.0.1
 

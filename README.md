@@ -13,7 +13,7 @@
 
 ### [⬇ Download for Windows](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe)
 
-[Portable .exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) · [Linux and all files](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
+[Portable .exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) · [Mac (.dmg)](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.dmg) · [Linux and all files](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
 
 English | [Türkçe](README.tr.md)
 
@@ -67,7 +67,9 @@ Windows may say **"Windows protected your PC"**, because the files have no paid 
 
 **Linux (x86-64).** Download the `.deb` or the `.tar.gz` from the [latest release](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest). It is built on Ubuntu 22.04. Updates are announced in the app, but you install them yourself.
 
-**macOS.** There is no ready download yet. You can [build it](docs/DEVELOPMENT.md), but nobody has used it on a Mac so far.
+**macOS 11 and newer.** Open [TuneBolt.dmg](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.dmg) and drag TuneBolt onto Applications. The same file is for Apple and Intel Macs.
+
+macOS blocks the first launch, because the app isn't registered with Apple, which costs a yearly fee. Try to open it once, then go to **System Settings › Privacy & Security** and choose **Open Anyway**. Updates are announced in the app, but you install them yourself. So far TuneBolt has been tried only on GitHub's test Macs (macOS 15 and 26), without an account. Please [report](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/issues) what doesn't work.
 
 Coming from TuneBolt 0.1? The in-app update brings you here. Version 1.0 is a new program, so sign in once more and choose your settings again.
 

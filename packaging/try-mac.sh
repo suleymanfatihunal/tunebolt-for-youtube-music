@@ -37,7 +37,7 @@ check "pencere açıldı" 'wait_for "[ \"\$(windows)\" = 1 ]"'
 sleep 8; screencapture -x "$pictures/acilis.png"
 press() { osascript -e "tell application \"System Events\" to $1"; }
 press 'key code 49'; sleep 12; screencapture -x "$pictures/calma.png"
-press 'keystroke "k" using command down'; sleep 2; screencapture -x "$pictures/komutlar.png"; press 'key code 53'
+for step in 'key down command' 'key code 40' 'key up command'; do press "$step"; sleep 0.3; done; sleep 2; screencapture -x "$pictures/komutlar.png"; press 'key code 53'
 press 'key code 49'
 
 ask 'click (first button of window 1 whose subrole is "AXCloseButton")' > /dev/null

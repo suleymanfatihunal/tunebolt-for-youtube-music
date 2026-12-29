@@ -2,6 +2,8 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use slint::platform::Key as Keyboard;
@@ -50,6 +52,8 @@ pub struct Playback {
     tick: Duration,
     /// Geçerli şarkının istendiği an
     asked: Instant,
+    /// Başlatılan şarkıların sayacı; geçilen şarkının uzayan isteği buna bakıp bırakılır.
+    started: Arc<AtomicU64>,
     /// Birlikte dinlerken uygulanan hız
     pub speed: f32,
     /// Sistemin medya kartına en son ne zaman hangi saniyenin bildirildiği; kart arasını kendisi sayar.
@@ -93,6 +97,7 @@ impl Playback {
             related_of: String::new(),
             tick: Duration::ZERO,
             asked: Instant::now(),
+            started: Arc::default(),
             speed: 1.0,
             told: Cell::new((Instant::now(), 0.0)),
         }
@@ -101,6 +106,12 @@ impl Playback {
     fn token(&mut self, entry: u64) -> Loaded {
         self.last_token += 1;
         Loaded { token: self.last_token, entry }
+    }
+
+    /// Arka plandaki isteğe verilir: o arada başka bir şarkı başlatıldıysa `false` döner.
+    pub fn still_wanted(&self) -> impl Fn() -> bool + Send + 'static {
+        let (started, mine) = (Arc::clone(&self.started), self.started.load(Ordering::Relaxed));
+        move || started.load(Ordering::Relaxed) == mine
     }
 
     /// Duyulan (ya da yüklenen) şarkının motordaki numarası.
@@ -350,14 +361,16 @@ impl Core {
         self.playback.next = None;
         self.playback.resume = at;
         self.playback.asked = Instant::now();
+        self.playback.started.fetch_add(1, Ordering::Relaxed);
         self.player.send(Command::Stop);
         self.show_song();
         self.show_queue();
         self.now().set_position(at as f32);
         self.now().set_buffering(true);
         self.show_playing();
+        let wanted = self.playback.still_wanted();
         self.playback.streams.ask(
-            move || stream::resolve(&video_id),
+            move || stream::resolve(&video_id, wanted),
             move |result| {
                 core(|core| core.stream_arrived(loaded, result));
             },
@@ -381,8 +394,17 @@ impl Core {
                 }
             }
             Err(StreamError::Net(error)) => self.interrupt(explain(&error)),
-            Err(StreamError::Refused(reason)) => self.skip_broken(reason),
-            Err(StreamError::NoStream) => self.skip_broken(String::new()),
+            Err(error) => {
+                let title = self.playback.track().map(|track| track.title.clone()).unwrap_or_default();
+                self.skip_broken(match error {
+                    StreamError::Refused(reason) => reason,
+                    StreamError::Doubted => {
+                        lang::with("YouTube didn't open {0} right now. Try again in a moment.", &title)
+                    }
+                    StreamError::AgeLimited => lang::with("{0} is age-restricted and can't be played here", &title),
+                    StreamError::NoStream | StreamError::Net(_) => String::new(),
+                });
+            }
         }
     }
 
@@ -489,9 +511,10 @@ impl Core {
         let known = [self.playback.loaded, self.playback.next].into_iter().flatten().find(|l| l.token == token);
         let entry = known.and_then(|known| self.playback.queue.entries().iter().find(|entry| entry.id == known.entry));
         let Some(video_id) = entry.map(|entry| entry.track.video_id.clone()) else { return };
+        let wanted = self.playback.still_wanted();
         let ask = move || {
             stream::forget(&video_id);
-            stream::resolve(&video_id)
+            stream::resolve(&video_id, wanted)
         };
         self.playback.streams.ask(ask, move |result| {
             core(|core| match result {
@@ -752,8 +775,9 @@ impl Core {
         let Some((id, video_id)) = upcoming else { return };
         let next = self.playback.token(id);
         self.playback.next = Some(next);
+        let wanted = self.playback.still_wanted();
         self.playback.streams.ask(
-            move || stream::resolve(&video_id),
+            move || stream::resolve(&video_id, wanted),
             move |result| {
                 core(|core| {
                     if core.playback.next != Some(next) {

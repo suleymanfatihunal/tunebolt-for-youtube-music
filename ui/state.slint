@@ -69,6 +69,10 @@ export global Page {
     in property <int> section;
     in-out property <length> scroll;
     in property <[string]> suggestions;
+    /// Önerilerin arasında doğrudan açılan şarkı ve sanatçılar
+    in property <[CardData]> suggested;
+    /// Değişince arama kutusu odağı bırakır.
+    in-out property <int> search-left;
     in property <int> recent-count;
     in-out property <string> query;
 
@@ -192,6 +196,11 @@ export global Shell {
     in-out property <Tab> tab: Tab.queue;
     in-out property <bool> wide: true;
     in-out property <bool> settings-open;
+    /// Şarkı ekranı ayarları örtüyorsa düğme kapatmaz, öne getirir.
+    public function toggle-settings() {
+        settings-open = player-open || !settings-open;
+        player-open = false;
+    }
     /// Klip bütün ekranı kaplıyor
     in-out property <bool> full;
     in property <string> toast;

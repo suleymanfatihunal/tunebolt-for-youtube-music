@@ -358,5 +358,7 @@
  "Check for updates automatically": "Tự động kiểm tra bản cập nhật",
  "New versions are looked for on GitHub. Nothing about you is sent.": "Phiên bản mới được tìm trên GitHub. Không có thông tin nào về bạn được gửi đi.",
  "TuneBolt was updated to version {0}": "TuneBolt đã được cập nhật lên phiên bản {0}",
- "The update couldn't be installed": "Không thể cài đặt bản cập nhật"
+ "The update couldn't be installed": "Không thể cài đặt bản cập nhật",
+ "YouTube didn't open {0} right now. Try again in a moment.": "YouTube hiện chưa mở được {0}. Hãy thử lại sau giây lát.",
+ "{0} is age-restricted and can't be played here": "{0} bị giới hạn độ tuổi nên không thể phát tại đây"
 }

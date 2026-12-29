@@ -1,4 +1,4 @@
-# Kurulum dosyasını gerçek Windows'ta dener: 0.1.2'nin üstüne güncelleme, açılış, kaldırma ve temiz kurulum.
+# Kurulum dosyasını gerçek Windows'ta dener: yayındaki son sürümün üstüne güncelleme, açılış, kaldırma ve temiz kurulum.
 # Yalnızca GitHub'ın deneme makinelerinde çalıştır; kurulu bir TuneBolt'u kaldırır.
 param([Parameter(Mandatory)] [string] $Setup, [Parameter(Mandatory)] [string] $Version)
 $ErrorActionPreference = "Stop"
@@ -39,10 +39,10 @@ function Remove {
 }
 
 $Setup = (Resolve-Path $Setup).Path
-gh release download v0.1.2 --pattern "*setup.exe" --dir old
+gh release download --pattern "TuneBolt-setup.exe" --dir old
 Run (Get-ChildItem old\*.exe).FullName "/S"
-Check "0.1.2 kuruldu" (Test-Path $entry)
-# 0.1.2'nin güncelleyicisi kurulum dosyasını böyle çağırır.
+Check "yayındaki sürüm $((Get-ItemProperty $entry).DisplayVersion) kuruldu" (Test-Path $entry)
+# 0.1 sürümlerinin güncelleyicisi kurulum dosyasını böyle çağırır.
 Run $Setup "/P /R /UPDATE /ARGS"
 Installed
 Opens

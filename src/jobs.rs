@@ -2,6 +2,8 @@
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
+use crate::system::{self, Pace};
+
 type Work = Box<dyn FnOnce() + Send>;
 
 struct Shared {
@@ -15,19 +17,31 @@ pub struct Pool(Arc<Shared>);
 
 impl Pool {
     pub fn new(name: &str, threads: usize) -> Self {
+        Self::with_pace(name, threads, Pace::Normal)
+    }
+
+    /// Kapak hazırlama gibi, çalan sesin önüne geçmemesi gereken işler için.
+    pub fn quiet(name: &str, threads: usize) -> Self {
+        Self::with_pace(name, threads, Pace::Low)
+    }
+
+    fn with_pace(name: &str, threads: usize, pace: Pace) -> Self {
         let shared = Arc::new(Shared { work: Mutex::default(), ready: Condvar::new() });
         for _ in 0..threads {
             let shared = Arc::clone(&shared);
-            let run = move || loop {
-                let mut waiting = shared.work.lock().unwrap_or_else(PoisonError::into_inner);
-                let work = loop {
-                    match waiting.pop() {
-                        Some(work) => break work,
-                        None => waiting = shared.ready.wait(waiting).unwrap_or_else(PoisonError::into_inner),
-                    }
-                };
-                drop(waiting);
-                work();
+            let run = move || {
+                system::set_pace(pace);
+                loop {
+                    let mut waiting = shared.work.lock().unwrap_or_else(PoisonError::into_inner);
+                    let work = loop {
+                        match waiting.pop() {
+                            Some(work) => break work,
+                            None => waiting = shared.ready.wait(waiting).unwrap_or_else(PoisonError::into_inner),
+                        }
+                    };
+                    drop(waiting);
+                    work();
+                }
             };
             if let Err(error) = std::thread::Builder::new().name(name.into()).spawn(run) {
                 log::error!("arka plan işi başlatılamadı: {error}");

@@ -358,5 +358,7 @@
  "Check for updates automatically": "자동으로 업데이트 확인",
  "New versions are looked for on GitHub. Nothing about you is sent.": "새 버전은 GitHub에서 확인합니다. 사용자에 관한 정보는 전송되지 않습니다.",
  "TuneBolt was updated to version {0}": "TuneBolt가 버전 {0}(으)로 업데이트되었습니다",
- "The update couldn't be installed": "업데이트를 설치할 수 없습니다"
+ "The update couldn't be installed": "업데이트를 설치할 수 없습니다",
+ "YouTube didn't open {0} right now. Try again in a moment.": "지금은 YouTube에서 {0}을(를) 열지 못했습니다. 잠시 후 다시 시도하세요.",
+ "{0} is age-restricted and can't be played here": "{0}은(는) 연령 제한이 있어 여기에서 재생할 수 없습니다"
 }

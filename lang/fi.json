@@ -358,5 +358,7 @@
  "Check for updates automatically": "Tarkista päivitykset automaattisesti",
  "New versions are looked for on GitHub. Nothing about you is sent.": "Uusia versioita etsitään GitHubista. Sinusta ei lähetetä mitään.",
  "TuneBolt was updated to version {0}": "TuneBolt päivitettiin versioon {0}",
- "The update couldn't be installed": "Päivitystä ei voitu asentaa"
+ "The update couldn't be installed": "Päivitystä ei voitu asentaa",
+ "YouTube didn't open {0} right now. Try again in a moment.": "YouTube ei avannut kappaletta {0} juuri nyt. Yritä hetken kuluttua uudelleen.",
+ "{0} is age-restricted and can't be played here": "{0} on ikärajoitettu, eikä sitä voi toistaa täällä"
 }

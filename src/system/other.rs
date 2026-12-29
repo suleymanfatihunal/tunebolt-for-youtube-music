@@ -175,3 +175,6 @@ pub fn seal(content: &[u8]) -> Option<Vec<u8>> {
 pub fn unseal(sealed: &[u8]) -> Option<Vec<u8>> {
     Some(sealed.to_vec())
 }
+
+/// Sırayı yükseltmek Linux'ta ayrıcalık ister; macOS ses iş parçacığını kendisi öne alır.
+pub fn set_pace(_: super::Pace) {}

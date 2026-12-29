@@ -1,6 +1,7 @@
 #!/bin/bash
 # try-mac.sh <TuneBolt.dmg> <görüntü klasörü>: dosyayı bir kullanıcının yapacağı gibi açar, kurar ve dener.
 # Yalnızca denemeye ayrılmış bir Mac'te çalıştır: /Applications/TuneBolt.app'i değiştirir.
+# YouTube bu makineye ses vermezse, hata ayıklama derlemesi `TUNEBOLT_STREAM` ile yerel bir dosyayı çalar.
 set -uo pipefail
 dmg=$1; mkdir -p "$2"; pictures=$(cd "$2" && pwd)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$(dirname "$0")/../Cargo.toml" | head -1)
@@ -31,12 +32,13 @@ echo '{"muted":true,"updates":false}' > "$data/settings.json"
 cat > "$data/session.json" <<'S'
 {"queue":{"entries":[{"id":1,"order":0,"track":{"video_id":"aqz-KE-bpKQ","title":"Big Buck Bunny","artists":[],"album":null,"duration":635,"thumbnail":null,"video_type":"MUSIC_VIDEO_TYPE_UGC","counterpart":null}}],"current":0,"repeat":"Off","shuffled":false,"last_id":1,"continuation":null},"position":0.0}
 S
-open --env TUNEBOLT_DATA="$data" "$app"
+open --env TUNEBOLT_DATA="$data" --env TUNEBOLT_STREAM="${TUNEBOLT_STREAM:-}" "$app"
 check "pencere açıldı" 'wait_for "[ \"\$(windows)\" = 1 ]"'
 sleep 8; screencapture -x "$pictures/acilis.png"
-osascript -e 'tell application "System Events" to key code 49'; sleep 12
-screencapture -x "$pictures/calma.png"
-osascript -e 'tell application "System Events" to key code 49'
+press() { osascript -e "tell application \"System Events\" to $1"; }
+press 'key code 49'; sleep 12; screencapture -x "$pictures/calma.png"
+press 'keystroke "k" using command down'; sleep 2; screencapture -x "$pictures/komutlar.png"; press 'key code 53'
+press 'key code 49'
 
 ask 'click (first button of window 1 whose subrole is "AXCloseButton")' > /dev/null
 check "kapatınca pencere gitti" 'wait_for "[ \"\$(windows)\" = 0 ]"'

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["claude/**"]
-    paths: ["packaging/macos.sh", "packaging/try-mac.sh", "packaging/dmg/**", "packaging/Info.plist", "src/system/dock.rs", ".github/workflows/mac.yml"]
+    paths: ["packaging/macos.sh", "packaging/try-mac.sh", "packaging/dmg/**", "packaging/Info.plist", "src/system/dock.rs", "assets/icon.icns", ".github/workflows/mac.yml"]
 
 permissions:
   contents: read

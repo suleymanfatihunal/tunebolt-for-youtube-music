@@ -698,7 +698,7 @@ component Toast inherits Rectangle {
 }
 
 export component App inherits Window {
-    title: Now.available ? Now.title + " • " + Now.artist : "TuneBolt";
+    title: !Now.available ? "TuneBolt" : Now.artist == "" ? Now.title : Now.title + " • " + Now.artist;
     icon: @image-url("../assets/128x128.png");
     default-font-family: "Roboto";
     default-font-size: 14px;

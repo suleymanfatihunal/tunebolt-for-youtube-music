@@ -191,6 +191,9 @@ impl Core {
             Ok(tray) => tray,
             Err(error) => return log::warn!("tepsi simgesi yok: {error}"),
         };
+        if cfg!(target_os = "macos") {
+            tray.set_name("".into());
+        }
         tray.on_open(|| core(Core::show_main));
         tray.on_toggle(|| core(Core::toggle));
         tray.on_next(|| core(Core::skip));

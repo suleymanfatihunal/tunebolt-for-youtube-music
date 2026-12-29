@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "TuneBolt đã được cập nhật lên phiên bản {0}",
  "The update couldn't be installed": "Không thể cài đặt bản cập nhật",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube hiện chưa mở được {0}. Hãy thử lại sau giây lát.",
- "{0} is age-restricted and can't be played here": "{0} bị giới hạn độ tuổi nên không thể phát tại đây"
+ "{0} is age-restricted and can't be played here": "{0} bị giới hạn độ tuổi nên không thể phát tại đây",
+ "{0} is age-restricted. Sign in to play it.": "{0} bị giới hạn độ tuổi. Hãy đăng nhập để phát.",
+ "YouTube is playing an ad": "YouTube đang phát quảng cáo",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "YouTube cần bạn đồng ý để phát bài hát này. Hãy trả lời trong cửa sổ vừa mở."
 }

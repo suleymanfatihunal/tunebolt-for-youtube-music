@@ -2,6 +2,10 @@
 
 The notes of each version appear in the GitHub release.
 
+## 1.0.2
+
+- Age-restricted songs play when you are signed in on Windows. YouTube's own player plays them out of sight, so YouTube decides by your account. If it asks you to confirm first, its page opens and you answer there. The equalizer and the video don't work with these songs, and accounts without Premium may hear ads
+
 ## 1.0.1
 
 - The search box now suggests songs, artists and albums with their covers while you type. Click a song to play it right away

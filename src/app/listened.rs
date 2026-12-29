@@ -177,7 +177,8 @@ impl Core {
         listening.counted = true;
         let since = listening.since;
         let Some(song) = self.song() else { return };
-        if self.settings.history && account::signed_in() {
+        // YouTube'un kendi oynatıcısı bunu zaten yazar.
+        if self.settings.history && account::signed_in() && !self.player.on_site() {
             let video_id = song.video_id.clone();
             self.api.run(move || {
                 if let Err(error) = youtube::remember(&video_id) {

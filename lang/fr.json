@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "TuneBolt a été mis à jour vers la version {0}",
  "The update couldn't be installed": "La mise à jour n'a pas pu être installée",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube n'a pas ouvert {0} pour l'instant. Réessayez dans un moment.",
- "{0} is age-restricted and can't be played here": "{0} est soumis à une limite d'âge et ne peut pas être lu ici"
+ "{0} is age-restricted and can't be played here": "{0} est soumis à une limite d'âge et ne peut pas être lu ici",
+ "{0} is age-restricted. Sign in to play it.": "{0} est soumis à une limite d'âge. Connectez-vous pour l'écouter.",
+ "YouTube is playing an ad": "YouTube diffuse une publicité",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "YouTube demande votre accord pour ce titre. Répondez dans la fenêtre qui s'est ouverte."
 }

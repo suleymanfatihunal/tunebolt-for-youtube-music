@@ -167,6 +167,11 @@ pub fn sign_in(_title: String, _wait: String, done: impl FnOnce(SignIn) + Send +
     done(SignIn::Done { agent: "Mozilla/5.0".into(), cookies });
 }
 
+/// YouTube'un kendi sayfasını tutacak bileşen yalnızca Windows'ta var.
+pub fn is_site_window() -> bool {
+    false
+}
+
 /// Bu sistemlerde koruma dosya iznidir: dosyayı yalnızca sahibi okuyabilir (`store::write`).
 pub fn seal(content: &[u8]) -> Option<Vec<u8>> {
     Some(content.to_vec())

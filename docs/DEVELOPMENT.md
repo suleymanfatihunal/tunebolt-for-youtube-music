@@ -35,6 +35,7 @@ Discord and Last.fm need keys of your own at build time. Without them the two se
 | `src/audio/` | Decoding, equalizer, speed and pitch, output, on its own thread |
 | `src/youtube/` | Client for the YouTube Music service: pages, playlists, streams |
 | `src/system/` | Media controls, notifications, sign-in window, start with the system |
+| `src/system/site*` | YouTube's own page for age-restricted songs, in a separate process; `src/app/speaker.rs` chooses between it and `src/audio/` |
 | `src/room.rs` | Listening together |
 | `src/services/` | ListenBrainz, Last.fm, Discord |
 | `src/update.rs` | Finding, checking and installing a new version |
@@ -53,6 +54,8 @@ A few things to keep in mind:
 ## Trying it without your own data
 
 `TUNEBOLT_DATA=<folder>` keeps settings, queue and session in another folder. Debug builds can also be pointed at local servers with `TUNEBOLT_API`, `TUNEBOLT_LYRICS`, `TUNEBOLT_UPDATES` and similar variables (`net::service`).
+
+`packaging/site-trial/try.py <debug tunebolt.exe>` tries the page for age-restricted songs on Windows, with the installed WebView2 and an imitation of the site (`page.py`).
 
 On Windows, `tools/sessiz-deneme.ps1` runs the app for about a minute off the screen, without sound, and leaves a log and pictures in a folder.
 

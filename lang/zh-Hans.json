@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "TuneBolt 已更新到版本 {0}",
  "The update couldn't be installed": "无法安装更新",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube 目前没有打开 {0}。请稍后再试。",
- "{0} is age-restricted and can't be played here": "{0} 有年龄限制，无法在此播放"
+ "{0} is age-restricted and can't be played here": "{0} 有年龄限制，无法在此播放",
+ "{0} is age-restricted. Sign in to play it.": "“{0}”有年龄限制。请登录后播放。",
+ "YouTube is playing an ad": "YouTube 正在播放广告",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "YouTube 需要你同意才能播放这首歌曲。请在打开的窗口中作答。"
 }

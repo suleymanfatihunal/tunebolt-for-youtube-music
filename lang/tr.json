@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "TuneBolt {0} sürümüne güncellendi",
  "The update couldn't be installed": "Güncelleme kurulamadı",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube {0} şarkısını şu an açmadı. Biraz sonra yeniden dene.",
- "{0} is age-restricted and can't be played here": "{0} yaş sınırlı olduğu için burada çalınamıyor"
+ "{0} is age-restricted and can't be played here": "{0} yaş sınırlı olduğu için burada çalınamıyor",
+ "{0} is age-restricted. Sign in to play it.": "{0} yaş sınırlı. Çalmak için oturum aç.",
+ "YouTube is playing an ad": "YouTube reklam gösteriyor",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "YouTube bu şarkı için onayını istiyor. Açılan pencerede yanıtla."
 }

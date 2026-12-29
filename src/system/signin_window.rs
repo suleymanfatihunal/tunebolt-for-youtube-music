@@ -4,49 +4,45 @@
 
 use std::cell::{Cell, RefCell};
 use std::io::{BufRead, Write};
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Instant;
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, COREWEBVIEW2_PROCESS_FAILED_KIND,
     COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED, ICoreWebView2, ICoreWebView2_2, ICoreWebView2Controller,
-    ICoreWebView2CookieList, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, ICoreWebView2Environment,
-    ICoreWebView2Environment10, ICoreWebView2Settings2,
+    ICoreWebView2CookieList, ICoreWebView2Environment, ICoreWebView2Environment10, ICoreWebView2Settings2,
 };
 use webview2_com::{
     ContentLoadingEventHandler, CreateCoreWebView2ControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, DOMContentLoadedEventHandler, GetCookiesCompletedHandler,
     NavigationCompletedEventHandler, ProcessFailedEventHandler, take_pwstr,
 };
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CLEARTYPE_QUALITY, CreateFontW, CreateSolidBrush, DT_CENTER, DT_SINGLELINE, DT_VCENTER, DeleteObject,
-    DrawTextW, EndPaint, FW_NORMAL, FillRect, GetMonitorInfoW, HDC, InvalidateRect, MONITOR_DEFAULTTONEAREST,
-    MONITORINFO, MonitorFromPoint, PAINTSTRUCT, SelectObject, SetBkMode, SetTextColor, TRANSPARENT, UpdateWindow,
+    DrawTextW, EndPaint, FW_NORMAL, FillRect, HDC, InvalidateRect, PAINTSTRUCT, SelectObject, SetBkMode, SetTextColor,
+    TRANSPARENT, UpdateWindow,
 };
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
-use windows::Win32::System::Registry::{
-    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RRF_SUBKEY_WOW6432KEY, RegGetValueW,
-};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CREATESTRUCTW, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect, GetCursorPos,
-    GetMessageW, GetWindowLongPtrW, IDC_ARROW, IDI_APPLICATION, KillTimer, LoadCursorW, LoadIconW, MSG, PostMessageW,
+    CREATESTRUCTW, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetClientRect, GetMessageW,
+    GetWindowLongPtrW, IDC_ARROW, IDI_APPLICATION, KillTimer, LoadCursorW, LoadIconW, MSG, PostMessageW,
     RegisterClassW, SW_HIDE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
     SetWindowPos, ShowWindow, TranslateMessage, WM_APP, WM_CLOSE, WM_DPICHANGED, WM_ERASEBKGND, WM_NCCREATE, WM_PAINT,
     WM_SETFOCUS, WM_SIZE, WM_TIMER, WNDCLASSW, WS_CLIPCHILDREN, WS_OVERLAPPEDWINDOW,
 };
-use windows::core::{BOOL, Error, HRESULT, HSTRING, Interface, PCSTR, PCWSTR, PWSTR, Result, s, w};
+use windows::core::{BOOL, Error, HSTRING, Interface, PCWSTR, PWSTR, Result, w};
 
 use super::SignIn;
 use super::signin::{HELPER, SHOW, Word};
+use super::webview::{address, create_environment, list_cookies, place};
 use super::windows::IDENTITY;
 use crate::store::FOLDER;
 
@@ -253,7 +249,7 @@ fn run(title: &str, wait: String) -> Result<()> {
             (&raw const dark).cast(),
             size_of::<BOOL>() as u32,
         );
-        place(window);
+        place(window, 520, 720);
         listen(window);
         open_browser(&state)?;
         let mut message = MSG::default();
@@ -263,29 +259,6 @@ fn run(title: &str, wait: String) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// Pencereyi kullanıcının tıkladığı ekranın ortasına koyar.
-unsafe fn place(window: HWND) {
-    // SAFETY: Pencere az önce bu iş parçacığında açıldı.
-    unsafe {
-        let mut pointer = POINT::default();
-        let _ = GetCursorPos(&mut pointer);
-        let monitor = MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST);
-        let mut found = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        if !GetMonitorInfoW(monitor, &mut found).as_bool() {
-            return;
-        }
-        let area = found.rcWork;
-        let flags = SWP_NOZORDER | SWP_NOACTIVATE;
-        // Önce o ekrana taşınır; ekranın ölçeği ancak ondan sonra bilinir.
-        let _ = SetWindowPos(window, None, area.left, area.top, 520, 720, flags);
-        let dpi = GetDpiForWindow(window) as i32;
-        let width = (520 * dpi / 96).min(area.right - area.left);
-        let height = (720 * dpi / 96).min(area.bottom - area.top);
-        let (left, top) = ((area.left + area.right - width) / 2, (area.top + area.bottom - height) / 2);
-        let _ = SetWindowPos(window, None, left, top, width, height, flags);
-    }
 }
 
 /// Uygulamanın isteklerini bekler; uygulama kapanırsa pencere de kapanır.
@@ -384,7 +357,7 @@ unsafe fn open_browser(state: &Rc<State>) -> Result<()> {
     };
     let handler = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(ready));
     // SAFETY: Klasör dizesi çağrı boyunca yaşar.
-    unsafe { create_environment(&FOLDER.join("browser"), &handler) }
+    unsafe { create_environment(&FOLDER.join("browser"), None, &handler) }
 }
 
 fn give_up(error: &Error) -> ! {
@@ -427,15 +400,6 @@ unsafe fn open_view(state: &Rc<State>, environment: &ICoreWebView2Environment, p
         let options = environment.CreateCoreWebView2ControllerOptions()?;
         options.SetIsInPrivateModeEnabled(true)?;
         environment.CreateCoreWebView2ControllerWithOptions(window, &options, &opened)
-    }
-}
-
-unsafe fn address(view: &ICoreWebView2) -> Result<String> {
-    let mut address = PWSTR::null();
-    // SAFETY: Dizeyi `take_pwstr` bırakır.
-    unsafe {
-        view.Source(&mut address)?;
-        Ok(take_pwstr(address))
     }
 }
 
@@ -508,20 +472,7 @@ unsafe fn read_cookies(state: &Rc<State>, view: &ICoreWebView2, early: bool) -> 
     let state = Rc::clone(state);
     let read = move |_: Result<()>, list: Option<ICoreWebView2CookieList>| {
         let Some(list) = list else { return Ok(()) };
-        // SAFETY: Liste bu çağrı boyunca geçerlidir; dizeleri `take_pwstr` bırakır.
-        let cookies = unsafe {
-            let mut count = 0;
-            list.Count(&mut count)?;
-            let mut cookies = Vec::with_capacity(count as usize);
-            for index in 0..count {
-                let cookie = list.GetValueAtIndex(index)?;
-                let (mut name, mut value) = (PWSTR::null(), PWSTR::null());
-                cookie.Name(&mut name)?;
-                cookie.Value(&mut value)?;
-                cookies.push((take_pwstr(name), take_pwstr(value)));
-            }
-            cookies
-        };
+        let cookies = list_cookies(&list)?;
         let has = |wanted: &str| cookies.iter().any(|(name, _)| name == wanted);
         // Oturum açılmadan da çerez vardır; belirleyici olan budur.
         let signed_in = has("SAPISID") || has("__Secure-3PAPISID");
@@ -537,44 +488,4 @@ unsafe fn read_cookies(state: &Rc<State>, view: &ICoreWebView2, early: bool) -> 
     let handler = GetCookiesCompletedHandler::create(Box::new(read));
     // SAFETY: Görünüm açık.
     unsafe { view.cast::<ICoreWebView2_2>()?.CookieManager()?.GetCookies(&HSTRING::from(SITE), &handler) }
-}
-
-type Create = unsafe extern "system" fn(
-    BOOL,
-    i32,
-    PCWSTR,
-    *mut core::ffi::c_void,
-    ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler,
-) -> HRESULT;
-
-/// Kurulu WebView2'yi doğrudan açar; ayrı bir yükleyici DLL'i dağıtılmaz.
-unsafe fn create_environment(
-    folder: &Path,
-    handler: &ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler,
-) -> Result<()> {
-    let library = find_runtime().ok_or_else(Error::empty)?;
-    // SAFETY: Giriş noktası WebView2'nin kendi yükleyicisinin çağırdığıdır; imzası sürümler arasında sabittir.
-    unsafe {
-        let library = LoadLibraryW(&HSTRING::from(library.as_path()))?;
-        let name: PCSTR = s!("CreateWebViewEnvironmentWithOptionsInternal");
-        let create = GetProcAddress(library, name).ok_or_else(Error::from_thread)?;
-        let create: Create = std::mem::transmute(create);
-        create(true.into(), 0, PCWSTR(HSTRING::from(folder).as_ptr()), std::ptr::null_mut(), handler.clone()).ok()
-    }
-}
-
-fn find_runtime() -> Option<PathBuf> {
-    let key = w!("Software\\Microsoft\\EdgeUpdate\\ClientState\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}");
-    let place = [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER].into_iter().find_map(|root| {
-        let mut text = [0u16; 1024];
-        let mut size = size_of_val(&text) as u32;
-        let flags = RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY;
-        // SAFETY: Boyut, dizinin bayt cinsinden uzunluğudur.
-        let found = unsafe {
-            RegGetValueW(root, key, w!("EBWebView"), flags, None, Some(text.as_mut_ptr().cast()), Some(&mut size))
-        };
-        found.is_ok().then(|| String::from_utf16_lossy(&text[..(size as usize / 2).saturating_sub(1)]))
-    })?;
-    let library = Path::new(&place).join("EBWebView\\x64\\EmbeddedBrowserWebView.dll");
-    library.is_file().then_some(library)
 }

@@ -13,6 +13,7 @@ mod mini;
 mod pages;
 mod playback;
 mod prefs;
+mod speaker;
 mod timer;
 mod together;
 mod trial;
@@ -37,6 +38,7 @@ use crate::youtube;
 use crate::{App, Lang, MenuEntry, Mini, Page as PageState, Shape, Shell, Tray, lang};
 use pages::Pages;
 use playback::Playback;
+use speaker::Speaker;
 
 pub struct Core {
     ui: App,
@@ -45,7 +47,7 @@ pub struct Core {
     /// Dakikalarca sürebilen, kimsenin beklemediği işler
     slow: Pool,
     settings: Settings,
-    player: Player,
+    player: Speaker,
     pages: Pages,
     playback: Playback,
     menu: Option<Menu>,
@@ -151,7 +153,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         ui: ui.clone_strong(),
         api,
         slow: Pool::new("uzun iş", 1),
-        player,
+        player: Speaker::new(player),
         menu: None,
         menu_place: (0.0, 0.0),
         mini: None,

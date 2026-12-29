@@ -21,6 +21,7 @@ use crate::room::{self, Act};
 use crate::store::{self, Session};
 use crate::system::Song;
 use crate::youtube;
+use crate::youtube::account;
 use crate::youtube::content::{Page, PlayTarget, QueuePage, QueueTrack, TrackTabs};
 use crate::youtube::stream::{self, Stream, StreamError};
 use crate::{App, LyricsState, MiniPanel, Now, QueueRow, Shell, Tab, lang};
@@ -394,31 +395,49 @@ impl Core {
                 }
             }
             Err(StreamError::Net(error)) => self.interrupt(explain(&error)),
-            Err(error) => {
-                let title = self.playback.track().map(|track| track.title.clone()).unwrap_or_default();
-                self.skip_broken(match error {
-                    StreamError::Refused(reason) => reason,
-                    StreamError::Doubted => {
-                        lang::with("YouTube didn't open {0} right now. Try again in a moment.", &title)
-                    }
-                    StreamError::AgeLimited => lang::with("{0} is age-restricted and can't be played here", &title),
-                    StreamError::NoStream | StreamError::Net(_) => String::new(),
-                });
+            Err(StreamError::Refused(reason)) => self.skip_broken(reason),
+            Err(StreamError::Doubted) => self.skip_doubted(),
+            Err(StreamError::AgeLimited) if self.drop_clip() => self.start(self.playback.resume),
+            Err(StreamError::AgeLimited) => {
+                let Some(track) = self.playback.track() else { return };
+                let (video, title) = (track.video_id.clone(), track.title.clone());
+                if self.leave_to_site(loaded.token, &video, self.playback.resume, self.playback.wanted) {
+                    return;
+                }
+                let text = if cfg!(windows) && !account::signed_in() {
+                    "{0} is age-restricted. Sign in to play it."
+                } else {
+                    "{0} is age-restricted and can't be played here"
+                };
+                self.skip_broken(lang::with(text, &title));
             }
+            Err(StreamError::NoStream) => self.skip_broken(String::new()),
         }
     }
 
     /// Bağlantı ya da aygıt sorunu: şarkı yerinde kalır, "çal" kaldığı yerden yeniden dener.
-    fn interrupt(&mut self, reason: String) {
-        self.playback.resume = self.position();
-        self.playback.loaded = None;
-        self.playback.next = None;
-        self.player.send(Command::Stop);
-        self.now().set_buffering(false);
-        self.give_up(reason);
+    pub fn interrupt(&mut self, reason: String) {
+        self.lose_song(self.position());
+        self.toast(reason);
     }
 
-    fn skip_broken(&mut self, reason: String) {
+    /// Şarkı `at` saniyesinde durur ve elde tutulmaz.
+    pub fn lose_song(&mut self, at: f64) {
+        self.playback.resume = at;
+        self.playback.loaded = None;
+        self.playback.next = None;
+        self.playback.wanted = false;
+        self.player.send(Command::Stop);
+        self.now().set_buffering(false);
+        self.show_playing();
+    }
+
+    pub fn skip_doubted(&mut self) {
+        let title = self.playback.track().map(|track| track.title.clone()).unwrap_or_default();
+        self.skip_broken(lang::with("YouTube didn't open {0} right now. Try again in a moment.", &title));
+    }
+
+    pub fn skip_broken(&mut self, reason: String) {
         let title = self.playback.track().map(|track| track.title.clone()).unwrap_or_default();
         log::warn!("çalınamadı: {title}: {reason}");
         let reason = if reason.is_empty() { lang::with("{0} can't be played", &title) } else { reason };

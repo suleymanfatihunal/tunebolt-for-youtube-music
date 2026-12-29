@@ -1,0 +1,25 @@
+name: Site trial
+
+on:
+  push:
+    branches: ["dev/**"]
+    paths: ["src/system/site*", "src/system/webview.rs", "packaging/site-trial/**", ".github/workflows/site-trial.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RUST: 1.100.1
+      PYTHONUTF8: 1
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install $env:RUST --profile minimal; rustup default $env:RUST
+      - run: cargo build --locked
+      - run: python packaging/site-trial/try.py target/debug/tunebolt.exe

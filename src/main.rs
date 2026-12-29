@@ -29,7 +29,7 @@ mod ui {
 use ui::*;
 
 fn main() -> Result<(), slint::PlatformError> {
-    if system::is_sign_in_window() {
+    if system::is_sign_in_window() || system::is_site_window() {
         return Ok(());
     }
     if !update::after_old(|| system::first_instance(app::reopen)) {

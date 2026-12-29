@@ -75,6 +75,19 @@ impl Core {
         }
     }
 
+    /// Yalnızca klibi yaş sınırlıysa şarkının kendisine dönülür.
+    pub fn drop_clip(&mut self) -> bool {
+        let Some(entry) = self.playback.queue.current_mut().filter(|_| self.clip.on) else { return false };
+        let song = !entry.track.is_song() && entry.track.counterpart.as_ref().is_some_and(|other| other.is_song());
+        if song && entry.track.swap() {
+            self.clip.on = false;
+            self.now().set_video(false);
+            self.toast(lang::t("The video can't be shown"));
+            return true;
+        }
+        false
+    }
+
     /// Klip düğmesinin durumu. Sıra bilgisinde klip yoksa bir kez aranır.
     pub fn look_for_clip(&mut self) {
         let Some(track) = self.playback.queue.current().map(|entry| entry.track.clone()) else { return };
@@ -111,7 +124,8 @@ impl Core {
     /// Duyulan şarkı klipse ve video açıksa görüntüyü başlatır, değilse durdurur.
     pub fn follow_clip(&mut self) {
         let track = self.playback.queue.current().map(|entry| &entry.track);
-        let wanted = self.clip.on && track.is_some_and(|track| !track.is_song());
+        // YouTube'un oynatıcısındaki şarkının görüntüsü alınamaz.
+        let wanted = self.clip.on && !self.player.on_site() && track.is_some_and(|track| !track.is_song());
         self.now().set_video(wanted);
         let Some(token) = self.playback.token_now().filter(|_| wanted) else {
             self.clip.playing = None;
@@ -147,7 +161,7 @@ impl Core {
         };
         // Arayüz yetişemezse kare biriktirilmez.
         let busy = Arc::new(AtomicBool::new(false));
-        let clip = Clip::start(source, self.player.clone(), token, move |frame| {
+        let clip = Clip::start(source, self.player.motor(), token, move |frame| {
             if busy.swap(true, Ordering::AcqRel) {
                 return;
             }

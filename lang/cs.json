@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "TuneBolt byl aktualizován na verzi {0}",
  "The update couldn't be installed": "Aktualizaci se nepodařilo nainstalovat",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube teď {0} neotevřel. Zkuste to za chvíli znovu.",
- "{0} is age-restricted and can't be played here": "{0} má věkové omezení a nelze jej zde přehrát"
+ "{0} is age-restricted and can't be played here": "{0} má věkové omezení a nelze jej zde přehrát",
+ "{0} is age-restricted. Sign in to play it.": "{0} má věkové omezení. Chcete-li ji přehrát, přihlaste se.",
+ "YouTube is playing an ad": "YouTube přehrává reklamu",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "YouTube chce k této skladbě váš souhlas. Odpovězte v okně, které se otevřelo."
 }

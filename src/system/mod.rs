@@ -5,13 +5,19 @@ mod signin;
 #[cfg(windows)]
 mod signin_window;
 #[cfg(windows)]
+mod site_window;
+#[cfg(windows)]
 mod taskbar;
+#[cfg(windows)]
+mod webview;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 pub use signin::{prepare_sign_in, sign_in};
 #[cfg(windows)]
 pub use signin_window::is_sign_in_window;
+#[cfg(windows)]
+pub use site_window::is_site_window;
 #[cfg(windows)]
 pub use windows::{MediaCard, first_instance, note_version, notify, prepare, seal, set_autostart, set_pace, unseal};
 
@@ -21,9 +27,14 @@ mod other;
 mod signin_browser;
 #[cfg(not(windows))]
 pub use other::{
-    MediaCard, first_instance, is_sign_in_window, notify, prepare, prepare_sign_in, seal, set_autostart, set_pace,
-    sign_in, unseal,
+    MediaCard, first_instance, is_sign_in_window, is_site_window, notify, prepare, prepare_sign_in, seal,
+    set_autostart, set_pace, sign_in, unseal,
 };
+
+mod site;
+mod site_words;
+pub use site::SitePlayer;
+pub use site_words::{Opening, PageNews, SiteNews, State};
 
 /// Bir iş parçacığının işlemcideki sırası. Zayıf bilgisayarda pencere baştan çizilirken ses kesilmesin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "TuneBolt diperbarui ke versi {0}",
  "The update couldn't be installed": "Pembaruan tidak dapat dipasang",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube tidak membuka {0} saat ini. Coba lagi sebentar lagi.",
- "{0} is age-restricted and can't be played here": "{0} dibatasi usia dan tidak dapat diputar di sini"
+ "{0} is age-restricted and can't be played here": "{0} dibatasi usia dan tidak dapat diputar di sini",
+ "{0} is age-restricted. Sign in to play it.": "{0} dibatasi usia. Login untuk memutarnya.",
+ "YouTube is playing an ad": "YouTube sedang memutar iklan",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "YouTube meminta persetujuanmu untuk lagu ini. Jawab di jendela yang terbuka."
 }

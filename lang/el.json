@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "Το TuneBolt ενημερώθηκε στην έκδοση {0}",
  "The update couldn't be installed": "Δεν ήταν δυνατή η εγκατάσταση της ενημέρωσης",
  "YouTube didn't open {0} right now. Try again in a moment.": "Το YouTube δεν άνοιξε το {0} αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο.",
- "{0} is age-restricted and can't be played here": "Το {0} έχει περιορισμό ηλικίας και δεν μπορεί να αναπαραχθεί εδώ"
+ "{0} is age-restricted and can't be played here": "Το {0} έχει περιορισμό ηλικίας και δεν μπορεί να αναπαραχθεί εδώ",
+ "{0} is age-restricted. Sign in to play it.": "Το {0} έχει περιορισμό ηλικίας. Συνδέσου για να το ακούσεις.",
+ "YouTube is playing an ad": "Το YouTube παίζει διαφήμιση",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "Το YouTube ζητά την έγκρισή σου για αυτό το τραγούδι. Απάντησε στο παράθυρο που άνοιξε."
 }

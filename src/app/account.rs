@@ -90,6 +90,7 @@ impl Core {
     /// Site oturumu kapattıysa kullanıcıya söylenir; uygulama oturumsuz sürer.
     pub fn notice_expiry(&mut self) {
         if account::take_expired() {
+            self.account_moved();
             self.show_account();
             self.toast(lang::t("Your Google sign-in has ended. Sign in again to see your library."));
         }
@@ -111,6 +112,7 @@ impl Core {
         match result {
             SignIn::Done { agent, cookies } => {
                 account::set(Some(SignedIn { agent, cookies }));
+                self.account_moved();
                 self.show_account();
                 self.forget_pages();
                 self.look_at_rating();
@@ -128,6 +130,7 @@ impl Core {
 
     fn sign_out(&mut self) {
         account::set(None);
+        self.account_moved();
         self.show_account();
         self.open_section(0);
         self.forget_pages();

@@ -360,5 +360,8 @@
  "TuneBolt was updated to version {0}": "TuneBolt оновлено до версії {0}",
  "The update couldn't be installed": "Не вдалося встановити оновлення",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube зараз не відкрив {0}. Спробуйте ще раз трохи згодом.",
- "{0} is age-restricted and can't be played here": "{0} має вікове обмеження, тут це не відтворити"
+ "{0} is age-restricted and can't be played here": "{0} має вікове обмеження, тут це не відтворити",
+ "{0} is age-restricted. Sign in to play it.": "{0}: є вікове обмеження. Увійдіть, щоб слухати.",
+ "YouTube is playing an ad": "YouTube показує рекламу",
+ "YouTube wants your approval for this song. Answer in the window that opened.": "YouTube просить вашої згоди на відтворення цього треку. Дайте відповідь у вікні, що відкрилося."
 }

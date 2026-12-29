@@ -36,6 +36,18 @@ pub fn signed_in() -> bool {
     held(|held| held.account.is_some())
 }
 
+/// Geçerli oturumun çerezleri ve sırası
+pub fn cookies() -> Option<(u64, Vec<(String, String)>)> {
+    held(|held| Some((held.turn, held.account.as_ref()?.cookies.clone())))
+}
+
+/// YouTube'un kendi sayfası `turn` sırasındaki oturumun çerezlerini yenilemiş olabilir.
+pub fn keep(turn: u64, cookies: Vec<(String, String)>) {
+    if held(|held| held.turn) == turn {
+        renew(&cookies.into_iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>());
+    }
+}
+
 pub fn set(account: Option<SignedIn>) {
     store::save_account(account.as_ref());
     held(|held| *held = Held { account, turn: held.turn + 1, expired: false });

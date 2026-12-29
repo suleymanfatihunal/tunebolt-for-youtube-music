@@ -186,6 +186,7 @@ impl Core {
     }
 
     pub fn choose_design(&mut self, id: &str) {
+        log::info!("tema: {id}");
         self.settings.theme = id.into();
         self.save_settings();
         self.dress();

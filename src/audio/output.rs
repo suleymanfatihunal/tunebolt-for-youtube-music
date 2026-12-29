@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
@@ -12,6 +13,8 @@ use crate::system::{self, Pace};
 
 /// Windows'ta ses kartının önünde hazır duran ses.
 const CARD_MS: u32 = 60;
+/// Kart bundan uzun süre beslenmezse ses kesilmiştir. Linux'ta PulseAudio önünde bir saniyeye yakın ses tutar.
+const LATE_MS: u64 = if cfg!(windows) { CARD_MS as u64 } else { 2000 };
 
 /// Motor ile ses kartı arasında paylaşılan durum.
 #[derive(Default)]
@@ -24,6 +27,8 @@ pub struct Gate {
     skip_to: AtomicU64,
     /// Kartın kaç kez ses istediği; artmıyorsa aygıt sessizce durmuştur.
     calls: AtomicU64,
+    /// Çalarken iki istek arasında geçen en uzun süre (ms).
+    gap: AtomicU64,
 }
 
 impl Gate {
@@ -41,6 +46,11 @@ impl Gate {
 
     pub fn calls(&self) -> u64 {
         self.calls.load(Ordering::Relaxed)
+    }
+
+    /// Son bakıştan beri kartın en geç beslendiği an, elindeki ses bitecek kadar uzunsa.
+    pub fn take_gap(&self) -> Option<u64> {
+        Some(self.gap.swap(0, Ordering::Relaxed)).filter(|gap| *gap > LATE_MS)
     }
 
     /// Dinleyicinin bulunduğu çerçeve.
@@ -61,12 +71,13 @@ pub struct Tap {
     gate: Arc<Gate>,
     gain: f32,
     step: f32,
+    last: Option<Instant>,
 }
 
 impl Tap {
     pub fn new(ring: Consumer<[f32; 2]>, gate: Arc<Gate>, rate: u32) -> Self {
         // Duraklatma ve ses değişimi 15 ms'de yumuşakça olur, "tık" sesi çıkmaz.
-        Self { ring, gate, gain: 0.0, step: 1.0 / (rate as f32 * 0.015) }
+        Self { ring, gate, gain: 0.0, step: 1.0 / (rate as f32 * 0.015), last: None }
     }
 
     #[cfg(test)]
@@ -87,6 +98,10 @@ impl Tap {
             self.gain = 0.0;
         }
         let playing = self.gate.playing.load(Ordering::Relaxed);
+        let last = std::mem::replace(&mut self.last, playing.then(Instant::now));
+        if let Some(gap) = last.filter(|_| playing).map(|last| last.elapsed().as_millis() as u64) {
+            self.gate.gap.fetch_max(gap, Ordering::Relaxed);
+        }
         let target = if playing { f32::from_bits(self.gate.volume.load(Ordering::Relaxed)) } else { 0.0 };
         for index in 0..frames {
             self.gain += (target - self.gain).clamp(-self.step, self.step);

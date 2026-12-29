@@ -22,6 +22,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       needed: ${{ steps.version.outputs.needed }}
+      mac: ${{ steps.version.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: version
@@ -30,16 +31,17 @@ jobs:
           HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          needed=true
+          needed=true mac=true
           if [ "$HAS_KEY" != true ]; then
             echo "::notice::İmza anahtarı (TAURI_SIGNING_PRIVATE_KEY) yok; sürüm hazırlanmadı."
-            needed=false
-          elif gh release view "v$version" > /dev/null 2>&1; then
+            needed=false mac=false
+          elif files=$(gh release view "v$version" --json assets --jq '.assets[].name' 2> /dev/null); then
             echo "::notice::v$version zaten var; yeni sürüm için Cargo.toml'daki sürümü artır."
             needed=false
+            # Mac dosyası sonradan da eklenebilir.
+            if grep -qx TuneBolt.dmg <<< "$files"; then mac=false; fi
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "version=$version" "needed=$needed" "mac=$mac" >> "$GITHUB_OUTPUT"
 
   test:
     needs: check
@@ -163,4 +165,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+
+  # Mac makineleri bazen geç bulunur; Windows ve Linux yayını onları beklemez, .dmg hazır olunca eklenir.
+  mac:
+    needs: check
+    if: needs.check.outputs.mac == 'true'
+    uses: ./.github/workflows/mac.yml
+
+  publish-mac:
+    needs: [check, mac, publish]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.mac.result == 'success' &&
+      (needs.publish.result == 'success' || needs.check.outputs.needed == 'false')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dmg
+      - run: |
+          gh release upload "v$VERSION" TuneBolt.dmg
+          awk -v title="## $VERSION" '/^## /{on = $0 == title; next} on' CHANGELOG.md > notes.md
+          gh release edit "v$VERSION" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}

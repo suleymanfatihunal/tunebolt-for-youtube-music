@@ -13,7 +13,9 @@ export component Tray inherits SystemTrayIcon {
     callback previous();
     callback quit();
     icon: @image-url("../assets/128x128.png");
-    title: "TuneBolt";
+    // macOS adı menü çubuğunda simgenin yanına yazar; orada boş bırakılır.
+    in property <string> name: "TuneBolt";
+    title: name;
     tooltip: hint;
     clicked => { root.open(); }
     Menu {

@@ -12,7 +12,7 @@
 
 ### [⬇ Windows için indir](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe)
 
-[Kurulumsuz .exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) · [Linux ve bütün dosyalar](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
+[Kurulumsuz .exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) · [Mac (.dmg)](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.dmg) · [Linux ve bütün dosyalar](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest)
 
 [English](README.md) | Türkçe
 
@@ -66,7 +66,9 @@ Dosyaların ücretli bir imza sertifikası olmadığı için Windows **"Windows 
 
 **Linux (x86-64).** [Son sürümden](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest) `.deb` ya da `.tar.gz` dosyasını al. Ubuntu 22.04'te derlenir. Uygulama yeni sürümü haber verir, kurmak sana kalır.
 
-**macOS.** Henüz hazır dosya yok. [Kendin derleyebilirsin](docs/DEVELOPMENT.md), ama şimdiye kadar bir Mac'te kullanılmadı.
+**macOS 11 ve sonrası.** [TuneBolt.dmg](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.dmg) dosyasını aç, TuneBolt'u Applications klasörüne sürükle. Aynı dosya hem Apple hem Intel işlemcili Mac'ler içindir.
+
+macOS ilk açılışı engeller, çünkü uygulama Apple'a kayıtlı değil; kayıt yıllık ücretli. Bir kez açmayı dene, sonra **Sistem Ayarları › Gizlilik ve Güvenlik** bölümünde **Yine de Aç**'ı seç. Yeni sürümleri uygulama haber verir, kurmak sana kalır. TuneBolt şimdiye kadar yalnızca GitHub'ın deneme Mac'lerinde (macOS 15 ve 26), hesap açılmadan denendi. Çalışmayan bir şey görürsen [bildir](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/issues).
 
 TuneBolt 0.1'den mi geliyorsun? Uygulama içindeki güncelleme seni buraya getirir. 1.0 yeni bir programdır: bir kez daha oturum aç ve ayarlarını yeniden seç.
 

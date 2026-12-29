@@ -16,9 +16,9 @@ env:
 
 jobs:
   # GitHub'da boş Mac zor bulunuyor; derleme, paketleme ve ilk deneme bu yüzden tek makinede sırayla yapılır.
-  # Intel makine Apple işlemciler için de derler.
+  # Apple işlemcili makine Intel için de derler; "macos-latest" yerine boşu daha çok olan sürüm yazılıdır.
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
@@ -39,13 +39,13 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pictures-intel
+          name: pictures-apple
           path: pictures
           retention-days: 3
 
   try:
     needs: build
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,6 +56,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pictures-apple
+          name: pictures-intel
           path: pictures
           retention-days: 3

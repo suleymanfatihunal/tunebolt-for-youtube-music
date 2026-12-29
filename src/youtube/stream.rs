@@ -68,6 +68,10 @@ pub enum StreamError {
     Net(NetError),
     /// YouTube şarkıyı vermedi; nedeni kullanıcının dilinde.
     Refused(String),
+    /// YouTube oturumsuz isteği doğrulamak istedi. Aynı istek birazdan çoğu zaman geçer.
+    Doubted,
+    /// Yaş sınırı var; akışı yalnızca oturum açılmış tarayıcıya verilir.
+    AgeLimited,
     /// Açık akış yok (korumalı ya da canlı yayın).
     NoStream,
 }
@@ -82,10 +86,11 @@ struct Response {
 }
 
 #[derive(Deserialize, Default)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 struct Playability {
     status: String,
     reason: String,
+    desktop_legacy_age_gate_reason: u32,
 }
 
 #[derive(Deserialize, Default)]
@@ -133,8 +138,12 @@ struct Details {
 type Cache = Mutex<HashMap<String, (Instant, Stream)>>;
 static CACHE: LazyLock<Cache> = LazyLock::new(Cache::default);
 
+/// Doğrulama istenince aynı isteğin yinelenmesinden önceki beklemeler (ms).
+const WAITS: [u64; 3] = [700, 1500, 3000];
+
 /// Akış adresini getirir; süresi dolmamış olan yeniden istenmez.
-pub fn resolve(video_id: &str) -> Result<Stream, StreamError> {
+/// Uzun sürerse `wanted` arada bir sorulur: kullanıcı başka şarkıya geçtiyse bırakılır.
+pub fn resolve(video_id: &str, wanted: impl Fn() -> bool) -> Result<Stream, StreamError> {
     // Yalnızca geliştirme derlemesinde: YouTube'a ulaşılamayan makinede "adres|başlık sonu" ile denenir.
     #[cfg(debug_assertions)]
     if let Some((url, header_end)) = sample("TUNEBOLT_STREAM") {
@@ -147,7 +156,7 @@ pub fn resolve(video_id: &str) -> Result<Stream, StreamError> {
         });
         return Ok(Stream { audio, video: video.into_iter().collect(), duration: 0.0 });
     }
-    resolve_real(video_id)
+    resolve_real(video_id, wanted)
 }
 
 #[cfg(debug_assertions)]
@@ -156,13 +165,38 @@ fn sample(name: &str) -> Option<(String, u64)> {
     Some((url, end?))
 }
 
-fn resolve_real(video_id: &str) -> Result<Stream, StreamError> {
+fn resolve_real(video_id: &str, wanted: impl Fn() -> bool) -> Result<Stream, StreamError> {
     let cached = CACHE.lock().unwrap_or_else(PoisonError::into_inner).get(video_id).cloned();
     if let Some((_, stream)) = cached.filter(|(until, _)| *until > Instant::now()) {
         return Ok(stream);
     }
     // Oturumsuz kimlik olmadan YouTube akış vermiyor; açılışta ilk şarkı ana sayfadan önce istenebilir.
     super::ensure_visitor().map_err(StreamError::Net)?;
+    insist(&WAITS, wanted, || ask_all(video_id))
+}
+
+/// Doğrulama istenen isteği kısa aralarla yineler; öteki yanıtlar kesindir.
+fn insist<T>(
+    waits: &[u64],
+    wanted: impl Fn() -> bool,
+    mut ask: impl FnMut() -> Result<T, StreamError>,
+) -> Result<T, StreamError> {
+    for wait in waits {
+        match ask() {
+            Err(StreamError::Doubted) if wanted() => {
+                log::info!("YouTube doğrulama istedi, {wait} ms sonra yeniden sorulacak");
+                std::thread::sleep(Duration::from_millis(*wait));
+            }
+            result => return result,
+        }
+        if !wanted() {
+            return Err(StreamError::Doubted);
+        }
+    }
+    ask()
+}
+
+fn ask_all(video_id: &str) -> Result<Stream, StreamError> {
     let mut failure = StreamError::NoStream;
     for client in &CLIENTS {
         match ask(client, video_id) {
@@ -210,15 +244,21 @@ fn ask(client: &Client, video_id: &str) -> Result<(Stream, Duration), StreamErro
         ("X-Youtube-Client-Name", client.number),
         ("X-Youtube-Client-Version", client.version),
     ];
-    let response: Response = net::retry(3, || net::post_json(URL, &headers, &body)).map_err(StreamError::Net)?;
+    let url = net::service("PLAYER", URL);
+    let response: Response = net::retry(3, || net::post_json(&url, &headers, &body)).map_err(StreamError::Net)?;
     let lifetime = response.streaming_data.expires_in_seconds.parse::<u64>().unwrap_or(3600);
     // Uzun bir şarkının ortasında dolmasın diye yarım saat pay bırakılır.
     Ok((choose(response, client.agent)?, Duration::from_secs(lifetime.saturating_sub(1800).max(60))))
 }
 
 fn choose(response: Response, agent: &str) -> Result<Stream, StreamError> {
-    if response.playability_status.status != "OK" {
-        return Err(StreamError::Refused(response.playability_status.reason));
+    let Playability { status, reason, desktop_legacy_age_gate_reason: age } = response.playability_status;
+    match status.as_str() {
+        "OK" => {}
+        "AGE_VERIFICATION_REQUIRED" | "AGE_CHECK_REQUIRED" => return Err(StreamError::AgeLimited),
+        "LOGIN_REQUIRED" if age != 0 => return Err(StreamError::AgeLimited),
+        "LOGIN_REQUIRED" => return Err(StreamError::Doubted),
+        _ => return Err(StreamError::Refused(reason)),
     }
     let open =
         |format: &&Format| format.url.is_some() && format.index_range.is_some() && format.drm_families.is_empty();
@@ -298,5 +338,35 @@ mod tests {
     fn a_refusal_carries_its_reason() {
         let refused = json!({ "playabilityStatus": { "status": "UNPLAYABLE", "reason": "Ülkende yok" } });
         assert_eq!(choose(response(refused), "a"), Err(StreamError::Refused("Ülkende yok".into())));
+    }
+
+    #[test]
+    fn sign_in_demands_are_told_apart() {
+        let doubted = json!({ "playabilityStatus": { "status": "LOGIN_REQUIRED", "reason": "Sign in" } });
+        assert_eq!(choose(response(doubted), "a"), Err(StreamError::Doubted));
+        let aged = json!({ "playabilityStatus": { "status": "LOGIN_REQUIRED", "desktopLegacyAgeGateReason": 1 } });
+        assert_eq!(choose(response(aged), "a"), Err(StreamError::AgeLimited));
+    }
+
+    #[test]
+    fn a_doubted_request_is_repeated_until_it_passes() {
+        let tries = |answers: &[Result<u8, StreamError>], wanted: bool| {
+            let mut left = answers.iter().cloned();
+            let mut count = 0;
+            let result = insist(
+                &[0, 0],
+                || wanted,
+                || {
+                    count += 1;
+                    left.next().unwrap_or(Err(StreamError::NoStream))
+                },
+            );
+            (result, count)
+        };
+        let doubted = || Err(StreamError::Doubted);
+        assert_eq!(tries(&[doubted(), Ok(7)], true), (Ok(7), 2));
+        assert_eq!(tries(&[doubted(), doubted(), doubted()], true), (doubted(), 3));
+        assert_eq!(tries(&[Err(StreamError::AgeLimited), Ok(7)], true), (Err(StreamError::AgeLimited), 1));
+        assert_eq!(tries(&[doubted(), Ok(7)], false), (doubted(), 1));
     }
 }

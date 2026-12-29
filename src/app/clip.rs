@@ -126,8 +126,9 @@ impl Core {
         self.now().set_frame(Image::default());
         let Some(video_id) = track.map(|track| track.video_id.clone()) else { return };
         // Ses için az önce alınan adres saklıdır, yeniden sorulmaz.
+        let wanted = self.playback.still_wanted();
         self.playback.streams.ask(
-            move || stream::resolve(&video_id),
+            move || stream::resolve(&video_id, wanted),
             move |result| {
                 if let Ok(stream) = result {
                     core(|core| core.start_clip(token, &stream));

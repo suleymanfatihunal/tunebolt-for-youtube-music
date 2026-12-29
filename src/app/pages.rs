@@ -9,7 +9,8 @@ use super::lists::{self, View};
 use super::{COVERS, Core, Menu, core, explain};
 use crate::net;
 use crate::youtube::content::{
-    Credit, Item, ItemKind, LikeStatus, Page, PageHeader, PlayTarget, QueueTrack, Shelf, ShelfLayout, TextRun,
+    Credit, Item, ItemKind, LikeStatus, Page, PageHeader, PlayTarget, QueueTrack, Shelf, ShelfLayout, Suggestions,
+    TextRun,
 };
 use crate::youtube::{self, EXPLORE, HISTORY, HOME, LIBRARY, account};
 use crate::{App, Block, BlockKind, CardData, ChipData, Icons, MenuEntry, Page as PageState, Shape, Shell, lang};
@@ -37,12 +38,22 @@ pub struct Pages {
     columns: usize,
     loading_more: bool,
     suggesting: Timer,
+    /// Arama kutusunun altında duran öneriler
+    suggested: Suggestions,
+    /// Önerilerin istendiği yazı
+    suggested_for: String,
     /// Çalan ekranındaki "Benzer" sekmesi
     related: Option<Page>,
 }
 
 /// "Benzer" sekmesindeki kartların raf numarası buradan başlar.
 const RELATED: i32 = 1000;
+/// Arama önerilerindeki şarkı ve sanatçıların raf numarası.
+const SUGGESTED: i32 = 2000;
+/// Öneriler ekrana sığsın: doğrudan açılanların yanında daha az arama metni gösterilir.
+const TEXTS: usize = 9;
+const TEXTS_WITH_ITEMS: usize = 4;
+const SUGGESTED_ITEMS: usize = 6;
 const VISITS: usize = 30;
 const SEARCHES: usize = 12;
 
@@ -74,6 +85,8 @@ impl Pages {
             columns: 4,
             loading_more: false,
             suggesting: Timer::default(),
+            suggested: Suggestions::default(),
+            suggested_for: String::new(),
             related: None,
         }
     }
@@ -91,8 +104,16 @@ impl Pages {
     }
 
     pub fn item(&self, shelf: i32, index: i32) -> Option<&Item> {
+        if shelf == SUGGESTED {
+            return self.suggested.items.get(index as usize);
+        }
         let page = if shelf >= RELATED { self.related.as_ref()? } else { self.page()? };
         page.shelves.get((shelf % RELATED) as usize)?.items.get(index as usize)
+    }
+
+    /// Şarkının içinde durduğu sayfa; önerilerin ve "Benzer" sekmesinin arkadaki sayfayla ilgisi yoktur.
+    fn around(&self, shelf: i32) -> Option<&Page> {
+        self.page().filter(|_| shelf < RELATED)
     }
 }
 
@@ -146,6 +167,13 @@ impl Core {
         let shell = self.ui.global::<Shell>();
         shell.set_player_open(false);
         shell.set_settings_open(false);
+        self.leave_search();
+    }
+
+    /// Arama kutusunu bırakır; öneriler kapanır.
+    fn leave_search(&self) {
+        let state = self.ui.global::<PageState>();
+        state.set_search_left(state.get_search_left() ^ 1);
     }
 
     pub fn search(&mut self, query: &str) {
@@ -190,8 +218,12 @@ impl Core {
     }
 
     pub fn travel(&mut self, step: isize) {
-        // Ayarlar sayfanın üstünde durur; geri düğmesi önce onu kapatır.
-        if step < 0 && self.ui.global::<Shell>().get_settings_open() {
+        // Şarkı ekranı ve ayarlar sayfanın üstünde durur; geri düğmesi önce en üsttekini kapatır.
+        let shell = self.ui.global::<Shell>();
+        if step < 0 && shell.get_player_open() {
+            return shell.set_player_open(false);
+        }
+        if step < 0 && shell.get_settings_open() {
             return self.close_panels();
         }
         let Some(target) = self.pages.current.checked_add_signed(step) else { return };
@@ -390,6 +422,9 @@ impl Core {
     fn open_item(&mut self, shelf: i32, index: i32) {
         let Some(item) = self.pages.item(shelf, index) else { return };
         if item.video_id.is_some() {
+            if shelf == SUGGESTED {
+                self.leave_search();
+            }
             self.play_item(shelf, index);
         } else if let Some(link) = item.link.clone() {
             self.browse(&link.browse_id, link.params);
@@ -408,10 +443,11 @@ impl Core {
 
     fn play_item(&mut self, shelf: i32, index: i32) {
         let Some(item) = self.pages.item(shelf, index) else { return };
-        let seed = track_of(item, self.pages.page());
+        let page = self.pages.around(shelf);
+        let seed = track_of(item, page);
         // Listenin içindeki şarkı, listenin geri kalanıyla birlikte çalar.
-        let list = self.pages.page().and_then(|page| page.header.as_ref()?.play.as_ref()?.playlist_id.clone());
-        let list = list.filter(|_| shelf < RELATED && item.video_id.is_some());
+        let list = page.and_then(|page| page.header.as_ref()?.play.as_ref()?.playlist_id.clone());
+        let list = list.filter(|_| item.video_id.is_some());
         let target = PlayTarget {
             video_id: item.video_id.clone(),
             playlist_id: item.playlist_id.clone().or(list),
@@ -509,34 +545,47 @@ impl Core {
 
     fn suggest(&mut self, text: &str) {
         let text = text.trim().to_owned();
-        let matching = |old: &&String| text.is_empty() || old.to_lowercase().starts_with(&text.to_lowercase());
-        let limit = if text.is_empty() { 8 } else { 3 };
-        let recent: Vec<String> = self.settings.searches.iter().filter(matching).take(limit).cloned().collect();
-        self.show_suggestions(&recent, Vec::new());
         if text.is_empty() {
             self.pages.suggesting.stop();
-            return;
+            return self.show_suggestions(&text, Suggestions::default());
         }
+        // Yazmaya devam edilirken eldekiler yenileri gelene kadar durur; liste her harfte boşalıp dolmaz.
+        let old = self.pages.suggested_for.as_str();
+        let going_on = !old.is_empty() && (text.starts_with(old) || old.starts_with(&text));
+        let kept = if going_on { self.pages.suggested.clone() } else { Suggestions::default() };
+        self.show_suggestions(&text, kept);
         self.pages.suggesting.start(TimerMode::SingleShot, Duration::from_millis(130), move || {
-            let (text, recent) = (text.clone(), recent.clone());
+            let text = text.clone();
             core(|core| {
                 let query = text.clone();
                 core.api.ask(
                     move || youtube::suggestions(&query),
                     move |result| {
-                        core_suggestions(&text, &recent, result);
+                        super::core(|core| {
+                            // Yazı bu arada değiştiyse eski öneriler gösterilmez.
+                            if core.ui.global::<PageState>().get_query().trim() == text {
+                                core.show_suggestions(&text, result.unwrap_or_default());
+                            }
+                        });
                     },
                 );
             });
         });
     }
 
-    fn show_suggestions(&self, recent: &[String], found: Vec<String>) {
+    fn show_suggestions(&mut self, typed: &str, found: Suggestions) {
+        self.pages.suggested = found;
+        self.pages.suggested_for = typed.into();
+        let (texts, recent) = texts(typed, &self.settings.searches, &self.pages.suggested);
+        let items = self.pages.suggested.items.iter().take(SUGGESTED_ITEMS).enumerate();
+        let cards = items.map(|(index, item)| {
+            let card = card(item, SUGGESTED, index as i32);
+            CardData { shape: if card.shape == Shape::Circle { Shape::Circle } else { Shape::Rounded }, ..card }
+        });
         let state = self.ui.global::<PageState>();
-        let fresh = found.into_iter().filter(|text| !recent.contains(text)).take(8);
-        let all: Vec<SharedString> = recent.iter().cloned().chain(fresh).map(Into::into).collect();
-        state.set_recent_count(recent.len() as i32);
-        state.set_suggestions(ModelRc::new(VecModel::from(all)));
+        state.set_suggested(ModelRc::new(VecModel::from(cards.collect::<Vec<_>>())));
+        state.set_recent_count(recent as i32);
+        state.set_suggestions(ModelRc::new(VecModel::from(texts)));
     }
 
     fn item_menu(&mut self, shelf: i32, index: i32, x: f32, y: f32) {
@@ -634,7 +683,7 @@ impl Core {
         match id {
             entry::PICK => self.pick(place, false),
             entry::PLAY_NEXT | entry::ADD_TO_QUEUE => {
-                if let Some(track) = track_of(&item, self.pages.page()) {
+                if let Some(track) = track_of(&item, self.pages.around(place.0)) {
                     self.enqueue(track, id == entry::PLAY_NEXT);
                 }
             }
@@ -645,7 +694,7 @@ impl Core {
                     (None, None) => None,
                 };
                 let target = PlayTarget { playlist_id, video_id: item.video_id.clone(), ..Default::default() };
-                let seed = track_of(&item, self.pages.page());
+                let seed = track_of(&item, self.pages.around(place.0));
                 self.play(target, seed);
             }
             entry::ARTIST | entry::ALBUM => {
@@ -721,13 +770,17 @@ impl Core {
     }
 }
 
-fn core_suggestions(text: &str, recent: &[String], result: net::Result<Vec<String>>) {
-    core(|core| {
-        // Yazı bu arada değiştiyse eski öneriler gösterilmez.
-        if core.ui.global::<PageState>().get_query().trim() == text {
-            core.show_suggestions(recent, result.unwrap_or_default());
-        }
-    });
+/// Gösterilecek arama metinleri: önce kullanıcının eski aramaları (sayısıyla), sonra önerilenler.
+fn texts(typed: &str, searches: &[String], found: &Suggestions) -> (Vec<SharedString>, usize) {
+    let matching = |old: &&String| typed.is_empty() || old.to_lowercase().starts_with(&typed.to_lowercase());
+    let (recent, limit) = match (typed.is_empty(), found.items.is_empty()) {
+        (true, _) => (8, 8),
+        (false, true) => (3, TEXTS),
+        (false, false) => (2, TEXTS_WITH_ITEMS),
+    };
+    let recent: Vec<&String> = searches.iter().filter(matching).take(recent).collect();
+    let fresh = found.texts.iter().filter(|text| !recent.contains(text));
+    (recent.iter().copied().chain(fresh).take(limit).map(SharedString::from).collect(), recent.len())
 }
 
 fn fetch(address: &Address) -> net::Result<Page> {

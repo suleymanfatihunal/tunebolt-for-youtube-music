@@ -2,6 +2,17 @@
 
 The notes of each version appear in the GitHub release.
 
+## 1.0.1
+
+- The search box now suggests songs, artists and albums with their covers while you type. Click a song to play it right away
+- The search box, Home and the other pages stay in reach while the player page is open
+- YouTube sometimes asks for a check before it opens a song. TuneBolt now tries again by itself instead of telling you to sign in
+- A single odd answer from YouTube no longer signs you out
+- Songs YouTube limits by age still can't be played, and TuneBolt now says so
+- Sound has priority over drawing on Windows, so changing the theme shouldn't make a song stutter on slower computers
+- Covers stay on screen while the theme changes
+- Keyboard shortcuts work again right after a search
+
 ## 1.0.0
 
 TuneBolt is a new program. It is written from scratch in Rust and no longer runs the YouTube Music website in the background: it draws the pages and plays the sound itself, so it needs far less memory.

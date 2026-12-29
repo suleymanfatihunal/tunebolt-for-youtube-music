@@ -2,7 +2,7 @@ import "fonts/Roboto.ttf";
 import { ListView, Palette } from "std-widgets.slint";
 import { Theme, Motion, Icons, Lang, Covers, Shape, Look, BarStyle, NavStyle, PlayerStyle } from "theme.slint";
 import { Icon, IconButton, Pill, Chip, Cover, Spinner, ScrollBar, Input } from "controls.slint";
-import { Page, Now, Shell, Tab, MenuEntry, Block, BlockKind, LyricsState } from "state.slint";
+import { Page, Now, Shell, Tab, MenuEntry, Block, BlockKind, CardData, LyricsState } from "state.slint";
 import { BlockView } from "blocks.slint";
 import { PlayerBar, PlayerPage, FullVideo } from "player.slint";
 import { SettingsPage, Prefs, Choice, Links, UpdateState } from "settings.slint";
@@ -51,8 +51,17 @@ component NavItem inherits Rectangle {
 }
 
 component SideNav inherits Rectangle {
-    background: Theme.side.with-alpha(0.55);
-    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+    in property <bool> wide;
+    /// Şarkı ekranı açıkken pencere dar; menü genişletilemez, düğmesinin yerinde uygulamanın simgesi durur.
+    in property <bool> tight;
+    /// Yüzen çalma çubuğunun altında da süren zemin
+    in property <length> under;
+    Rectangle {
+        y: 0;
+        height: parent.height + root.under;
+        background: Theme.side.with-alpha(0.55);
+        Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+    }
     VerticalLayout {
         padding: 12px;
         padding-top: 0;
@@ -63,11 +72,12 @@ component SideNav inherits Rectangle {
             alignment: start;
             padding-left: 4px;
             spacing: 6px;
-            VerticalLayout {
+            if root.tight : VerticalLayout { alignment: center; padding-left: 12px; Image { source: Icons.logo; width: 28px; height: 28px; } }
+            if !root.tight : VerticalLayout {
                 alignment: center;
                 IconButton { icon: Icons.menu; tip: Lang.t("Menu"); clicked => { Shell.wide = !Shell.wide; } }
             }
-            if Shell.wide : HorizontalLayout {
+            if root.wide : HorizontalLayout {
                 spacing: 9px;
                 VerticalLayout { alignment: center; Image { source: Icons.logo; width: 28px; height: 28px; } }
                 Text {
@@ -81,7 +91,7 @@ component SideNav inherits Rectangle {
             }
         }
         NavItem {
-            wide: Shell.wide;
+            wide: root.wide;
             icon: Icons.home;
             icon-on: Icons.home-fill;
             text: Lang.t("Home");
@@ -89,7 +99,7 @@ component SideNav inherits Rectangle {
             clicked => { Page.open-section(0); }
         }
         NavItem {
-            wide: Shell.wide;
+            wide: root.wide;
             icon: Icons.explore;
             icon-on: Icons.explore-fill;
             text: Lang.t("Explore");
@@ -97,7 +107,7 @@ component SideNav inherits Rectangle {
             clicked => { Page.open-section(1); }
         }
         NavItem {
-            wide: Shell.wide;
+            wide: root.wide;
             icon: Icons.library;
             icon-on: Icons.library-fill;
             text: Lang.t("Library");
@@ -105,22 +115,22 @@ component SideNav inherits Rectangle {
             clicked => { Page.open-section(2); }
         }
         if Account.signed-in : NavItem {
-            wide: Shell.wide;
+            wide: root.wide;
             icon: Icons.history;
             icon-on: Icons.history;
             text: Lang.t("History");
             selected: Page.section == 4 && !Shell.settings-open;
             clicked => { Page.open-section(4); }
         }
-        if Account.signed-in && Shell.wide : Rectangle { height: 17px; Rectangle { height: 1px; background: Theme.line; } }
-        if Account.signed-in && Shell.wide : Pill {
+        if Account.signed-in && root.wide : Rectangle { height: 17px; Rectangle { height: 1px; background: Theme.line; } }
+        if Account.signed-in && root.wide : Pill {
             has-icon: true;
             icon: Icons.add;
             text: Lang.t("New playlist");
             clicked => { Account.create(""); }
         }
     }
-    if Account.signed-in && Shell.wide : SideLists {
+    if Account.signed-in && root.wide : SideLists {
         x: 12px;
         y: 338px;
         width: parent.width - 24px;
@@ -131,26 +141,33 @@ component SideNav inherits Rectangle {
         alignment: end;
         spacing: 4px;
         if Prefs.update-state == UpdateState.available || Prefs.update-state == UpdateState.loading : NavItem {
-            wide: Shell.wide;
+            wide: root.wide;
             icon: Icons.refresh;
             icon-on: Icons.refresh;
             text: Prefs.update-state == UpdateState.loading ? Lang.with("Updating: {0}%", round(Prefs.update-part * 100)) : Lang.t("Update");
             clicked => { Prefs.install-update(); }
         }
         NavItem {
-            wide: Shell.wide;
+            wide: root.wide;
             icon: Icons.settings;
             icon-on: Icons.settings-fill;
             text: Lang.t("Settings");
             selected: Shell.settings-open;
-            clicked => { Shell.settings-open = !Shell.settings-open; Shell.player-open = false; }
+            clicked => { Shell.toggle-settings(); }
         }
     }
 }
 
 component SearchBox inherits Rectangle {
     out property <bool> focused: input.has-focus;
+    /// Odağı pencereye geri verir; yoksa kısayol tuşları çalışmaz.
+    callback release();
+    /// Ok tuşlarıyla seçilen öneri: önce arama metinleri, ardından şarkı ve sanatçılar
     out property <int> picked: -1;
+    out property <int> texts: Page.suggestions.length;
+    property <int> choices: Page.suggestions.length + Page.suggested.length;
+    property <int> left: Page.search-left;
+    changed left => { if input.has-focus { root.release(); } root.picked = -1; }
     border-radius: Theme.r(10px);
     height: 42px;
     background: focused ? Theme.raised : Theme.fill;
@@ -160,7 +177,7 @@ component SearchBox inherits Rectangle {
     public function grab() { input.focus(); input.select-all(); }
     function submit(text: string) {
         Page.search(text);
-        input.clear-focus();
+        root.release();
         root.picked = -1;
     }
     HorizontalLayout {
@@ -188,12 +205,15 @@ component SearchBox inherits Rectangle {
                 accessible-label: Lang.t("Search");
                 edited => { root.picked = -1; Page.typed(self.text); }
                 accepted => {
-                    root.submit(root.picked >= 0 && root.picked < Page.suggestions.length
-                        ? Page.suggestions[root.picked] : self.text);
+                    if root.picked >= root.texts && root.picked < root.choices {
+                        root.open(Page.suggested[root.picked - root.texts]);
+                    } else {
+                        root.submit(root.picked >= 0 && root.picked < root.texts ? Page.suggestions[root.picked] : self.text);
+                    }
                 }
                 key-pressed(event) => {
                     if event.text == Key.DownArrow {
-                        root.picked = min(Page.suggestions.length - 1, root.picked + 1);
+                        root.picked = min(root.choices - 1, root.picked + 1);
                         return accept;
                     }
                     if event.text == Key.UpArrow {
@@ -201,7 +221,7 @@ component SearchBox inherits Rectangle {
                         return accept;
                     }
                     if event.text == Key.Escape {
-                        self.clear-focus();
+                        root.release();
                         return accept;
                     }
                     reject
@@ -221,8 +241,119 @@ component SearchBox inherits Rectangle {
             }
         }
     }
-    
     public function choose(text: string) { input.text = text; root.submit(text); }
+    public function open(card: CardData) { Page.open(card.shelf, card.index); }
+}
+
+component Suggestion inherits Rectangle {
+    in property <bool> picked;
+    callback pressed;
+    border-radius: Theme.r(8px);
+    background: hint.has-hover || picked ? Theme.fill : transparent;
+    accessible-role: button;
+    accessible-action-default => { root.pressed(); }
+    hint := TouchArea {
+        mouse-cursor: pointer;
+        // Odak kaybolmadan önce davranmak için basma anı kullanılır.
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left { root.pressed(); }
+        }
+    }
+    @children
+}
+
+component Suggestions inherits Rectangle {
+    in property <int> picked;
+    /// Pencereye sığan yükseklik; liste daha uzunsa kayar
+    in property <length> room;
+    callback choose(string);
+    callback open(CardData);
+    property <length> text-height: 40px;
+    property <length> card-height: 58px;
+    property <int> texts: Page.suggestions.length;
+    height: min(room, list.preferred-height);
+    border-radius: Theme.r(12px);
+    background: Theme.raised;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: black.with-alpha(0.45);
+    changed picked => {
+        if picked >= 0 {
+            // Ok tuşlarıyla seçilen satır görünür kalır.
+            shown.content-y = shown.content-y.clamp(
+                shown.height - 6px - text-height * min(picked + 1, texts) - card-height * max(0, picked + 1 - texts),
+                0px - text-height * min(picked, texts) - card-height * max(0, picked - texts)).clamp(shown.height - list.preferred-height, 0px);
+        }
+    }
+    // Boşluğa basmak arkadaki sayfaya geçmesin.
+    TouchArea { }
+    shown := Flickable {
+        content-height: list.preferred-height;
+        mouse-drag-pan-enabled: false;
+        list := VerticalLayout {
+            y: 0;
+            alignment: start;
+            padding: 6px;
+            for text[index] in Page.suggestions : Suggestion {
+                height: root.text-height;
+                picked: root.picked == index;
+                accessible-label: text;
+                pressed => { root.choose(text); }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: 12px;
+                    // Metinler alttaki kapaklı satırların metinleriyle aynı hizada başlar.
+                    Rectangle {
+                        width: 44px;
+                        Icon { icon: index < Page.recent-count ? Icons.history : Icons.search; size: 20px; tint: Theme.ink-2; }
+                    }
+                    Text { text: text; font-size: 15px; vertical-alignment: center; overflow: elide; color: Theme.ink; horizontal-stretch: 1; }
+                    if index < Page.recent-count : VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: Icons.close;
+                            size: 16px;
+                            box: 30px;
+                            tint: Theme.ink-2;
+                            tip: Lang.t("Remove from history");
+                            clicked => { Page.forget-search(text); }
+                        }
+                    }
+                }
+            }
+            for card[index] in Page.suggested : Suggestion {
+                height: root.card-height;
+                picked: root.picked == root.texts + index;
+                accessible-label: card.title + ", " + card.subtitle;
+                pressed => { root.open(card); }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: 12px;
+                    VerticalLayout { alignment: center; Cover { width: 44px; height: 44px; url: card.cover; shape: card.shape; } }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text { text: card.title; font-size: 15px; font-weight: 500; overflow: elide; color: Theme.ink; }
+                        Text { text: card.subtitle; font-size: 13px; overflow: elide; color: Theme.ink-2; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        dots := IconButton {
+                            icon: Icons.more;
+                            size: 20px;
+                            box: 36px;
+                            tint: Theme.ink-2;
+                            tip: Lang.t("More");
+                            clicked => { Page.item-menu(card.shelf, card.index, dots.absolute-position.x - 210px, dots.absolute-position.y + 34px); }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 component TopTab inherits Rectangle {
@@ -253,10 +384,12 @@ component TopTab inherits Rectangle {
 component TopBar inherits Rectangle {
     /// Temada yan menü yok; bölümler burada durur.
     in property <bool> tabs;
+    /// Önerilerin sığabileceği yükseklik
+    in property <length> room;
     property <bool> tight: self.width < 1080px;
     height: 64px;
     public function search() { box.grab(); }
-    public function leave() { }
+    callback release();
     HorizontalLayout {
         padding-left: Theme.gutter - 10px;
         padding-right: Theme.gutter;
@@ -274,7 +407,7 @@ component TopBar inherits Rectangle {
         if root.tabs : Rectangle { width: 10px; }
         VerticalLayout {
             alignment: center;
-            IconButton { icon: Icons.back; size: 22px; enabled: Page.can-back || Shell.settings-open; tip: Lang.t("Back"); clicked => { Page.back(); } }
+            IconButton { icon: Icons.back; size: 22px; enabled: Page.can-back || Shell.settings-open || Shell.player-open; tip: Lang.t("Back"); clicked => { Page.back(); } }
         }
         VerticalLayout {
             alignment: center;
@@ -282,14 +415,14 @@ component TopBar inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            IconButton { icon: Icons.refresh; size: 21px; tip: Lang.t("Refresh"); clicked => { Page.reload(); } }
+            IconButton { icon: Icons.refresh; size: 21px; enabled: !Shell.settings-open && !Shell.player-open; tip: Lang.t("Refresh"); clicked => { Page.reload(); } }
         }
         Rectangle { width: 14px; }
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
             max-width: 600px;
-            box := SearchBox { }
+            box := SearchBox { release => { root.release(); } }
         }
         Rectangle { horizontal-stretch: 0.0001; }
         VerticalLayout {
@@ -321,7 +454,7 @@ component TopBar inherits Rectangle {
                 icon: Shell.settings-open ? Icons.settings-fill : Icons.settings;
                 size: 23px;
                 tip: Lang.t("Settings");
-                clicked => { Shell.settings-open = !Shell.settings-open; Shell.player-open = false; }
+                clicked => { Shell.toggle-settings(); }
             }
         }
         Rectangle { width: 6px; }
@@ -351,52 +484,14 @@ component TopBar inherits Rectangle {
             }
         }
     }
-    if box.focused && Page.suggestions.length > 0 : Rectangle {
+    if box.focused && Page.suggestions.length + Page.suggested.length > 0 : Suggestions {
         x: box.absolute-position.x - root.absolute-position.x;
         y: 57px;
         width: box.width;
-        height: list.preferred-height;
-        border-radius: Theme.r(12px);
-        background: Theme.raised;
-        drop-shadow-blur: 24px;
-        drop-shadow-offset-y: 8px;
-        drop-shadow-color: black.with-alpha(0.45);
-        list := VerticalLayout {
-            padding: 6px;
-            for text[index] in Page.suggestions : Rectangle {
-                height: 40px;
-                border-radius: Theme.r(8px);
-                background: hint.has-hover || box.picked == index ? Theme.fill : transparent;
-                hint := TouchArea {
-                    mouse-cursor: pointer;
-                    // Odak kaybolmadan önce davranmak için basma anı kullanılır.
-                    pointer-event(event) => {
-                        if event.kind == PointerEventKind.down && event.button == PointerEventButton.left { box.choose(text); }
-                    }
-                }
-                HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 4px;
-                    spacing: 14px;
-                    VerticalLayout {
-                        alignment: center;
-                        Icon { icon: index < Page.recent-count ? Icons.history : Icons.search; size: 19px; tint: Theme.ink-2; }
-                    }
-                    Text { text: text; font-size: 15px; vertical-alignment: center; overflow: elide; color: Theme.ink; horizontal-stretch: 1; }
-                    if index < Page.recent-count : VerticalLayout {
-                        alignment: center;
-                        IconButton {
-                            icon: Icons.close;
-                            size: 16px;
-                            box: 30px;
-                            tint: Theme.ink-2;
-                            tip: Lang.t("Remove from history");
-                            clicked => { Page.forget-search(text); }
-                        }
-                    }
-                }
-            }
-        }
+        room: root.room;
+        picked: box.picked;
+        choose(text) => { box.choose(text); }
+        open(card) => { box.open(card); }
     }
 }
 
@@ -635,6 +730,8 @@ export component App inherits Window {
 
     keys := FocusScope {
         capture-key-pressed(event) => {
+            // Menü arama kutusu yazılırken de açılabilir; önce o kapanır.
+            if event.text == Key.Escape && Shell.menu-open { Shell.menu-open = false; return accept; }
             if event.modifiers.control && event.text == "k" {
                 Shell.menu-open = false;
                 Finder.open = !Finder.open;
@@ -647,7 +744,6 @@ export component App inherits Window {
                 return accept;
             }
             if event.modifiers.control && (event.text == "f" || event.text == "l") {
-                Shell.player-open = false;
                 top.search();
                 return accept;
             }
@@ -655,7 +751,6 @@ export component App inherits Window {
         }
         key-pressed(event) => {
             if event.text == Key.Escape {
-                if Shell.menu-open { Shell.menu-open = false; return accept; }
                 if Shell.full { Shell.full = false; return accept; }
                 if Shell.player-open { Shell.player-open = false; return accept; }
                 if Shell.settings-open { Shell.settings-open = false; return accept; }
@@ -678,6 +773,9 @@ export component App inherits Window {
                     height: parent.height - (floating ? 0px : bar.height);
                     // Oynatıcı bütünüyle örtünce arkadaki sayfa her karede boşuna dolaşılmasın.
                     property <bool> uncovered: player.lift < 1;
+                    // Sayfanın menüye ayırdığı yer; şarkı ekranı açılırken menü daralsa da sayfa yeniden dizilmez.
+                    property <length> beside: tabs-on-top ? 0px : Shell.wide ? 236px : 84px;
+                    animate beside { duration: Motion.normal; easing: ease-out; }
                     if Prefs.ambient : Image {
                         visible: uncovered;
                         x: 0;
@@ -692,10 +790,7 @@ export component App inherits Window {
                         visible: uncovered;
                         y: 0;
                         height: parent.height - (floating ? bar.height : 0px);
-                        if !tabs-on-top : SideNav {
-                            width: Shell.wide ? 236px : 84px;
-                            animate width { duration: Motion.normal; easing: ease-out; }
-                        }
+                        padding-left: beside;
                         Rectangle {
                             clip: true;
                             page := VerticalLayout {
@@ -728,7 +823,6 @@ export component App inherits Window {
                                     if Shell.settings-open : SettingsPage { }
                                 }
                             }
-                            top := TopBar { x: 0; y: 0; width: 100%; tabs: tabs-on-top; }
                         }
                     }
                     player := PlayerPage {
@@ -739,6 +833,27 @@ export component App inherits Window {
                         y: parent.height * (1 - self.lift);
                         lyrics-scale: root.lyrics-scale;
                         room: floating ? bar.height - 20px : 0px;
+                        left: nav.width;
+                        top: top.height;
+                    }
+                    // Menü ve arama çubuğu şarkı ekranı açıkken de üstte durur.
+                    nav := Rectangle {
+                        x: 0;
+                        y: 0;
+                        width: tabs-on-top ? 0px : wide-now ? 236px : 84px;
+                        height: parent.height - (floating ? bar.height : 0px);
+                        animate width { duration: Motion.normal; easing: ease-out; }
+                        property <bool> tight: Shell.player-open && root.width < 1140px;
+                        property <bool> wide-now: Shell.wide && !tight;
+                        if !tabs-on-top : SideNav { width: 100%; height: 100%; wide: nav.wide-now; tight: nav.tight; under: floating ? bar.height : 0px; }
+                    }
+                    top := TopBar {
+                        x: nav.width;
+                        y: 0;
+                        width: parent.width - nav.width;
+                        tabs: tabs-on-top;
+                        release => { keys.focus(); }
+                        room: nav.height - 57px - 12px;
                     }
                 }
                 bar := PlayerBar { y: parent.height - self.height; }

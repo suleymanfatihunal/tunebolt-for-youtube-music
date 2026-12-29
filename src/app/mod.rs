@@ -132,7 +132,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         slint::set_xdg_app_id("com.unalsoftware.TuneBolt")?;
     }
     let ui = App::new()?;
-    let pool = Pool::new("kapak", 4);
+    let pool = Pool::quiet("kapak", 4);
     COVERS.with(|covers| *covers.borrow_mut() = Some(Covers::new(pool.clone())));
     connect_basics(&ui);
     prefs::show(&ui, &settings);

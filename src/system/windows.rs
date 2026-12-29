@@ -21,13 +21,16 @@ use windows::Win32::Security::Cryptography::{
 use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
-use windows::Win32::System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject};
+use windows::Win32::System::Threading::{
+    CreateEventW, GetCurrentThread, INFINITE, SetEvent, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+    THREAD_PRIORITY_HIGHEST, THREAD_PRIORITY_NORMAL, THREAD_PRIORITY_TIME_CRITICAL, WaitForSingleObject,
+};
 use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 use windows::core::{HSTRING, PCWSTR, Ref, Result, w};
 
-use super::{MediaAction, Song, taskbar};
+use super::{MediaAction, Pace, Song, taskbar};
 use crate::store::FOLDER;
 
 /// Klavyedeki medya tuşları ve Windows'un medya kartı.
@@ -258,5 +261,19 @@ fn transform(
         let copy = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
         let _ = LocalFree(Some(HLOCAL(output.pbData.cast())));
         Some(copy)
+    }
+}
+
+/// Çağıran iş parçacığının işlemcideki sırasını ayarlar.
+pub fn set_pace(pace: Pace) {
+    let priority = match pace {
+        Pace::Sound => THREAD_PRIORITY_TIME_CRITICAL,
+        Pace::High => THREAD_PRIORITY_HIGHEST,
+        Pace::Normal => THREAD_PRIORITY_NORMAL,
+        Pace::Low => THREAD_PRIORITY_BELOW_NORMAL,
+    };
+    // SAFETY: Tutamaç yalnızca çağıran iş parçacığını gösterir ve kapatılması gerekmez.
+    if let Err(error) = unsafe { SetThreadPriority(GetCurrentThread(), priority) } {
+        log::warn!("iş parçacığının sırası değişmedi: {error}");
     }
 }

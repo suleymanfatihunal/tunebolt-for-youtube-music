@@ -13,7 +13,7 @@ pub use signin::{prepare_sign_in, sign_in};
 #[cfg(windows)]
 pub use signin_window::is_sign_in_window;
 #[cfg(windows)]
-pub use windows::{MediaCard, first_instance, note_version, notify, prepare, seal, set_autostart, unseal};
+pub use windows::{MediaCard, first_instance, note_version, notify, prepare, seal, set_autostart, set_pace, unseal};
 
 #[cfg(not(windows))]
 mod other;
@@ -21,9 +21,20 @@ mod other;
 mod signin_browser;
 #[cfg(not(windows))]
 pub use other::{
-    MediaCard, first_instance, is_sign_in_window, notify, prepare, prepare_sign_in, seal, set_autostart, sign_in,
-    unseal,
+    MediaCard, first_instance, is_sign_in_window, notify, prepare, prepare_sign_in, seal, set_autostart, set_pace,
+    sign_in, unseal,
 };
+
+/// Bir iş parçacığının işlemcideki sırası. Zayıf bilgisayarda pencere baştan çizilirken ses kesilmesin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pace {
+    /// Ses kartını besleyen iş parçacığı
+    Sound,
+    /// Sesi hazırlayan
+    High,
+    Normal,
+    Low,
+}
 
 /// Medya tuşlarından ya da sistemin medya kartından gelen istek.
 #[derive(Debug, Clone, Copy, PartialEq)]

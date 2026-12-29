@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::youtube::content::{
     Account, Chip, Credit, EditablePlaylist, Item, ItemKind, LibraryState, LikeStatus, Lyrics, Owner, Page, PageHeader,
     PageLink, PlayTarget, PlaylistEdit, PlaylistOption, QueuePage, QueueTrack, Shelf, ShelfLayout, SortOption,
-    Subscription, TextRun, Track, TrackTabs,
+    Subscription, Suggestions, TextRun, Track, TrackTabs,
 };
 
 pub fn page(response: &Value) -> Page {
@@ -89,11 +89,26 @@ pub fn complete_playlist(page: &mut Page, browse_id: &str) {
     header.shuffle.get_or_insert_with(|| target(SHUFFLE));
 }
 
-pub fn suggestions(response: &Value) -> Vec<String> {
-    array(&response["contents"])
-        .flat_map(|section| array(&section["searchSuggestionsSectionRenderer"]["contents"]))
-        .filter_map(|entry| plain_text(&entry["searchSuggestionRenderer"]["suggestion"]))
-        .collect()
+/// Yazarken gelen öneriler: önce arama metinleri, sonra doğrudan açılabilen şarkı, sanatçı ve albümler.
+/// Site iki ayrı düzen gönderir: her tür kendi bölümünde ya da hepsi tek rafta karışık.
+pub fn suggestions(response: &Value) -> Suggestions {
+    let mut found = Suggestions::default();
+    let sections = array(&response["contents"]).flat_map(|entry| {
+        array(&entry["sectionListRenderer"]["contents"]).chain(std::iter::once(entry)).flat_map(|section| {
+            let split = array(&section["searchSuggestionsSectionRenderer"]["contents"]);
+            split.chain(array(&section["musicShelfRenderer"]["contents"]))
+        })
+    });
+    for entry in sections {
+        let text = ["searchSuggestionRenderer", "historySuggestionRenderer"]
+            .iter()
+            .find_map(|kind| plain_text(&entry[kind]["suggestion"]));
+        match text {
+            Some(text) => found.texts.push(text),
+            None => found.items.extend(item(entry)),
+        }
+    }
+    found
 }
 
 pub fn track_tabs(response: &Value, video_id: &str) -> TrackTabs {
@@ -819,7 +834,24 @@ mod tests {
     #[test]
     fn parses_suggestions() {
         let found = suggestions(&fixture(include_str!("../../tests/fixtures/suggestions.json")));
-        assert_eq!(found, ["mabel matiz", "mabel matiz ha leylim"]);
+        assert_eq!(found.texts, ["mabel matiz", "mabel matiz ha leylim"]);
+        assert_eq!((found.items.len(), found.items[0].kind), (1, ItemKind::Artist));
+    }
+
+    #[test]
+    fn suggestions_mixed_in_one_shelf_are_found_too() {
+        let mut response = fixture(include_str!("../../tests/fixtures/suggestions-mixed.json"));
+        let found = suggestions(&response);
+        assert_eq!(found.texts, ["tarkan", "tarkan kiss kiss"]);
+        let [artist, song] = found.items.as_slice() else { unreachable!("{found:?}") };
+        assert_eq!((artist.kind, artist.video_id.as_ref()), (ItemKind::Artist, None));
+        assert_eq!((song.kind, song.title.as_str()), (ItemKind::Track, "Simarik"));
+        assert!(song.video_id.is_some() && song.thumbnail.is_some());
+        // Oturum açıkken eski aramalar ayrı bir türle gelir.
+        let shelf = &mut response["contents"][0]["sectionListRenderer"]["contents"][0]["musicShelfRenderer"];
+        shelf["contents"][0] =
+            json!({ "historySuggestionRenderer": { "suggestion": { "runs": [{ "text": "eski arama" }] } } });
+        assert_eq!(suggestions(&response).texts, ["eski arama", "tarkan kiss kiss"]);
     }
 
     #[test]

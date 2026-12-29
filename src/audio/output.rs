@@ -8,6 +8,11 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 use rtrb::Consumer;
 
+use crate::system::{self, Pace};
+
+/// Windows'ta ses kartının önünde hazır duran ses.
+const CARD_MS: u32 = 60;
+
 /// Motor ile ses kartı arasında paylaşılan durum.
 #[derive(Default)]
 pub struct Gate {
@@ -119,7 +124,12 @@ impl SoundCard {
     ) -> Result<cpal::Stream, cpal::Error> {
         let channels = usize::from(config.channels).max(1);
         let on_lost = Arc::clone(&self.on_lost);
+        let mut started = false;
         let fill = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+            // Kartı besleyen iş parçacığını cpal açar; sırası ancak onun içinden değişir.
+            if !std::mem::replace(&mut started, true) {
+                system::set_pace(Pace::Sound);
+            }
             let frames = data.len() / channels;
             let write = |index: usize, frame: [f32; 2]| {
                 let output = &mut data[index * channels..][..channels];
@@ -154,7 +164,11 @@ impl Output for SoundCard {
             .ok_or("ses aygıtı yok")?;
         let config = device.default_output_config().map_err(|error| error.to_string())?;
         let format = config.sample_format();
-        let config = config.config();
+        let mut config = config.config();
+        // Windows'un verdiği 20 ms, yoğun bir anda yetişmeyebilir.
+        if cfg!(windows) {
+            config.buffer_size = cpal::BufferSize::Fixed(config.sample_rate / 1000 * CARD_MS);
+        }
         let tap = make(config.sample_rate);
         let stream = match format {
             SampleFormat::F32 => self.build::<f32>(&device, config, tap),

@@ -358,5 +358,7 @@
  "Check for updates automatically": "アップデートを自動で確認",
  "New versions are looked for on GitHub. Nothing about you is sent.": "新しいバージョンは GitHub で確認します。あなたに関する情報は送信されません。",
  "TuneBolt was updated to version {0}": "TuneBolt をバージョン {0} に更新しました",
- "The update couldn't be installed": "アップデートをインストールできませんでした"
+ "The update couldn't be installed": "アップデートをインストールできませんでした",
+ "YouTube didn't open {0} right now. Try again in a moment.": "YouTube が {0} を開けませんでした。しばらくしてからもう一度お試しください。",
+ "{0} is age-restricted and can't be played here": "{0} は年齢制限があるため、ここでは再生できません"
 }

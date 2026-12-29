@@ -293,6 +293,14 @@ pub struct Page {
     pub after: Option<String>,
 }
 
+/// Arama kutusuna yazarken gelen öneriler.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Suggestions {
+    pub texts: Vec<String>,
+    /// Aramadan doğrudan açılabilen şarkı, sanatçı ve albümler
+    pub items: Vec<Item>,
+}
+
 /// Sıradaki bir şarkı.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

@@ -358,5 +358,7 @@
  "Check for updates automatically": "Frissítések automatikus keresése",
  "New versions are looked for on GitHub. Nothing about you is sent.": "Az új verziókat a GitHubon keressük. Rólad semmit nem küldünk el.",
  "TuneBolt was updated to version {0}": "A TuneBolt a(z) {0} verzióra frissült",
- "The update couldn't be installed": "A frissítést nem sikerült telepíteni"
+ "The update couldn't be installed": "A frissítést nem sikerült telepíteni",
+ "YouTube didn't open {0} right now. Try again in a moment.": "A YouTube most nem nyitotta meg ezt: {0}. Próbáld újra egy kis idő múlva.",
+ "{0} is age-restricted and can't be played here": "{0} korhatáros, ezért itt nem játszható le"
 }

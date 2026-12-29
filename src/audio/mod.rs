@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use rtrb::{Producer, RingBuffer};
 
 use crate::net::{self, NetError};
+use crate::system::{self, Pace};
 use deck::{Deck, Part};
 use dsp::{Chain, Equalizer};
 pub use output::{Gate, Output, SoundCard, Tap, devices};
@@ -137,6 +138,7 @@ impl Player {
         let clock = Arc::new(Clock::default());
         let player = Self { commands: commands.clone(), clock: Arc::clone(&clock) };
         let spawned = std::thread::Builder::new().name("ses".into()).spawn(move || {
+            system::set_pace(Pace::High);
             let output = output(commands.clone());
             Engine::new(commands, clock, output, Box::new(events)).run(&inbox);
         });

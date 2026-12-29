@@ -7,12 +7,14 @@ pub use parse::clock;
 pub mod stream;
 
 use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::net::{self, Result};
 use content::{
-    Account, LikeStatus, Lyrics, Page, PlayTarget, PlaylistEdit, PlaylistOption, Privacy, QueuePage, TrackTabs,
+    Account, LikeStatus, Lyrics, Page, PlayTarget, PlaylistEdit, PlaylistOption, Privacy, QueuePage, Suggestions,
+    TrackTabs,
 };
 
 const API: &str = "https://music.youtube.com/youtubei/v1";
@@ -50,6 +52,40 @@ pub fn visitor() -> Option<String> {
 }
 
 fn request(endpoint: &str, mut body: Value) -> Result<Value> {
+    let turn = account::turn();
+    // Site geçerli bir oturumu ara sıra tanımaz; tek yanıta bakıp kullanıcıdan yeniden oturum açması istenmez.
+    let answer = match ask(endpoint, &mut body)? {
+        Answer::Known(response) => return Ok(response),
+        Answer::SignedOut(_) => {
+            std::thread::sleep(Duration::from_secs(1));
+            ask(endpoint, &mut body)?
+        }
+    };
+    match answer {
+        Answer::Known(response) => Ok(response),
+        Answer::SignedOut(response) => {
+            account::expire(turn);
+            response.map_or_else(|| ask(endpoint, &mut body)?.response(), Ok)
+        }
+    }
+}
+
+enum Answer {
+    Known(Value),
+    /// Çerezler gönderildi ama site oturumu tanımadı. 401 geldiyse yanıt yoktur.
+    SignedOut(Option<Value>),
+}
+
+impl Answer {
+    fn response(self) -> Result<Value> {
+        match self {
+            Answer::Known(response) | Answer::SignedOut(Some(response)) => Ok(response),
+            Answer::SignedOut(None) => Err(net::NetError::Status(401)),
+        }
+    }
+}
+
+fn ask(endpoint: &str, body: &mut Value) -> Result<Answer> {
     let Locale { language, country, visitor } = locale();
     body["context"] = json!({
         "client": {
@@ -69,25 +105,23 @@ fn request(endpoint: &str, mut body: Value) -> Result<Value> {
     let url = format!("{}/{endpoint}?prettyPrint=false", net::service("API", API));
     // Yanıtı kaybolan oluşturma isteği yinelenirse iki liste oluşur.
     let attempts = if endpoint == "playlist/create" { 1 } else { 3 };
-    let result = net::retry(attempts, || net::post_for_cookies::<_, Value>(&url, &headers, &body));
+    let result = net::retry(attempts, || net::post_for_cookies::<_, Value>(&url, &headers, &*body));
     if signed.is_some() && matches!(result, Err(net::NetError::Status(401))) {
-        account::expire();
-        return request(endpoint, body);
+        return Ok(Answer::SignedOut(None));
     }
     let (response, cookies) = result?;
     if signed.is_some() {
         if parse::logged_out(&response) {
-            account::expire();
-        } else {
-            account::renew(&cookies);
+            return Ok(Answer::SignedOut(Some(response)));
         }
+        account::renew(&cookies);
     }
     if visitor.is_none()
         && let Some(found) = response["responseContext"]["visitorData"].as_str()
     {
         LOCALE.lock().unwrap_or_else(PoisonError::into_inner).visitor.get_or_insert_with(|| found.into());
     }
-    Ok(response)
+    Ok(Answer::Known(response))
 }
 
 fn ensure_visitor() -> Result<()> {
@@ -111,7 +145,7 @@ pub fn search(query: &str, params: Option<&str>) -> Result<Page> {
     Ok(parse::page(&request("search", json!({ "query": query, "params": params }))?))
 }
 
-pub fn suggestions(input: &str) -> Result<Vec<String>> {
+pub fn suggestions(input: &str) -> Result<Suggestions> {
     Ok(parse::suggestions(&request("music/get_search_suggestions", json!({ "input": input }))?))
 }
 

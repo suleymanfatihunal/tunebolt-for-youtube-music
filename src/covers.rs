@@ -56,6 +56,10 @@ impl Key {
         };
         Self { url: url.into(), size, outline, round }
     }
+
+    fn unrounded(&self) -> Self {
+        Self { round: 0, ..self.clone() }
+    }
 }
 
 /// Aynı kapak her küçük boyut farkında yeniden istenmesin diye boylar basamaklıdır.
@@ -74,6 +78,8 @@ struct Held {
 pub struct Covers {
     pool: Pool,
     held: HashMap<Key, Held>,
+    /// Köşesi eski temaya göre yuvarlatılmış kapaklar; yenisi gelene kadar yerini tutar.
+    old: HashMap<Key, Image>,
     asked: HashSet<Key>,
     bytes: usize,
     clock: u64,
@@ -81,7 +87,7 @@ pub struct Covers {
 
 impl Covers {
     pub fn new(pool: Pool) -> Self {
-        Self { pool, held: HashMap::new(), asked: HashSet::new(), bytes: 0, clock: 0 }
+        Self { pool, held: HashMap::new(), old: HashMap::new(), asked: HashSet::new(), bytes: 0, clock: 0 }
     }
 
     /// Kapak hazırsa döner; değilse istenir ve gelince `arrived` çağrılır.
@@ -92,15 +98,23 @@ impl Covers {
             return held.image.clone();
         }
         if !key.url.is_empty() && self.asked.insert(key.clone()) {
+            let key = key.clone();
             self.pool.ask(move || (fetch(&key), key), move |(pixels, key)| arrived(key, pixels));
         }
-        Image::default()
+        self.old.get(&key.unrounded()).cloned().unwrap_or_default()
     }
 
-    pub fn clear(&mut self) {
-        self.held.clear();
-        self.asked.clear();
-        self.bytes = 0;
+    /// Temanın köşe yuvarlaklığı değişti: kapaklar yeniden hazırlanır, o sırada ekranda eskileri durur.
+    pub fn reshape(&mut self) {
+        let shaped = |key: &Key| matches!(key.outline, Outline::Rounded | Outline::Wide);
+        self.old =
+            self.held.extract_if(|key, _| shaped(key)).map(|(key, held)| (key.unrounded(), held.image)).collect();
+        self.asked.retain(|key| !shaped(key));
+        self.bytes = self.held.values().map(|held| held.bytes).sum();
+    }
+
+    pub fn forget_old(&mut self) {
+        self.old.clear();
     }
 
     /// Alınamayan kapak yeniden istenebilsin diye unutulur.

@@ -358,5 +358,7 @@
  "Check for updates automatically": "Αυτόματος έλεγχος για ενημερώσεις",
  "New versions are looked for on GitHub. Nothing about you is sent.": "Οι νέες εκδόσεις αναζητούνται στο GitHub. Δεν αποστέλλεται τίποτα για εσένα.",
  "TuneBolt was updated to version {0}": "Το TuneBolt ενημερώθηκε στην έκδοση {0}",
- "The update couldn't be installed": "Δεν ήταν δυνατή η εγκατάσταση της ενημέρωσης"
+ "The update couldn't be installed": "Δεν ήταν δυνατή η εγκατάσταση της ενημέρωσης",
+ "YouTube didn't open {0} right now. Try again in a moment.": "Το YouTube δεν άνοιξε το {0} αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο.",
+ "{0} is age-restricted and can't be played here": "Το {0} έχει περιορισμό ηλικίας και δεν μπορεί να αναπαραχθεί εδώ"
 }

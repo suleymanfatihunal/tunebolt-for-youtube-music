@@ -1044,7 +1044,7 @@ export component PlayerPage inherits Rectangle {
                 padding-bottom: 10px;
                 spacing: 10px;
                 HorizontalLayout { alignment: center; VideoSwitch { } }
-                if Now.video : VideoFrame { height: min(root.height * 0.45, self.width * 9 / 16); }
+                if Now.video : VideoFrame { height: min((root.height - root.top - root.room) * 0.45, self.width * 9 / 16); }
             }
             TabsColumn { lyrics-scale: root.lyrics-scale; }
         }

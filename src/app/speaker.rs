@@ -110,6 +110,15 @@ impl Speaker {
         }
     }
 
+    /// Sıradaki şarkı yaş sınırlı; araya giren sessizlik kısalsın diye tarayıcı önceden başlar.
+    pub fn warm_site(&self) {
+        if account::signed_in()
+            && let Some(site) = self.site()
+        {
+            site.warm();
+        }
+    }
+
     /// Şarkıyı YouTube'un kendi oynatıcısında açar. Oturum ya da gereken bileşen yoksa `false`.
     fn open_on_site(&self, token: u64, video: &str, at: f64, play: bool) -> bool {
         let (Some((turn, cookies)), Some(site)) = (account::cookies(), self.site()) else { return false };

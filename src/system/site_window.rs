@@ -31,7 +31,7 @@ use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetP
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWL_EXSTYLE, GWLP_USERDATA, GetClientRect,
-    GetMessageW, GetWindowLongPtrW, IDC_ARROW, IDI_APPLICATION, LoadCursorW, LoadIconW, MSG, PostMessageW,
+    GetMessageW, GetWindowLongPtrW, IDC_ARROW, IDI_APPLICATION, KillTimer, LoadCursorW, LoadIconW, MSG, PostMessageW,
     RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
     SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, WM_APP, WM_CLOSE, WM_NCCREATE, WM_SIZE,
     WM_TIMER, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_OVERLAPPEDWINDOW,
@@ -53,6 +53,9 @@ const ARGUMENTS: &str = "--autoplay-policy=no-user-gesture-required \
 const WM_ORDER: u32 = WM_APP + 1;
 const COOKIES: usize = 1;
 const COOKIES_EVERY_MS: u32 = 60_000;
+/// Site oturumu tazelemek için bir an Google'a uğrayabilir; bu süre içinde dönmesi beklenir.
+const RETURN: usize = 2;
+const RETURN_MS: u32 = 5000;
 const AWAY: i32 = -32000;
 /// Sayfanın betiğinin okuyabildiği çerezler; ötekiler yalnızca isteklerle gider.
 const READABLE: [&str; 8] =
@@ -200,6 +203,10 @@ unsafe extern "system" fn handle(window: HWND, message: u32, first: WPARAM, seco
             }
             WM_SIZE => state.fit(),
             WM_TIMER if first.0 == COOKIES => state.read_cookies(),
+            WM_TIMER if first.0 == RETURN => {
+                let _ = KillTimer(Some(window), RETURN);
+                state.returned();
+            }
             WM_CLOSE => {
                 state.leave();
                 if let Some(opening) = state.opening.take() {
@@ -242,6 +249,11 @@ impl Window {
                 let Some(opening) = opening.as_mut().filter(|opening| opening.token == token) else { return };
                 opening.state = state;
                 self.hand_state(token, state);
+            }
+            Order::Warm => {
+                if !self.begun.replace(true) {
+                    self.open_browser();
+                }
             }
             Order::Rest | Order::Close => {
                 self.leave();
@@ -311,8 +323,10 @@ impl Window {
         self.fit();
     }
 
-    /// Pencere ekranın dışına döner.
+    /// Önceki şarkının işleri biter: pencere ekranın dışına döner.
     fn leave(&self) {
+        // SAFETY: Pencere bu iş parçacığınındır.
+        let _ = unsafe { KillTimer(Some(self.handle.get()), RETURN) };
         if !self.asking.replace(false) {
             return;
         }
@@ -488,9 +502,28 @@ impl Window {
         if self.asking.get() || (good && address.starts_with(&*site())) {
             return;
         }
+        if good {
+            // SAFETY: Pencere bu iş parçacığınındır.
+            unsafe { SetTimer(Some(self.handle.get()), RETURN, RETURN_MS, None) };
+        } else {
+            Self::fail(token, "OFFLINE", address);
+        }
+    }
+
+    fn returned(&self) {
+        let Some(token) = self.opening.borrow().as_ref().map(|opening| opening.token) else { return };
+        let Some(view) = self.view.borrow().clone() else { return };
+        // SAFETY: Görünüm açık.
+        let address = unsafe { address(&view) }.unwrap_or_default();
+        if !self.asking.get() && !address.starts_with(&*site()) {
+            Self::fail(token, "ELSEWHERE", &address);
+        }
+    }
+
+    /// Adresin yalnızca sunucusu yazılır; geri kalanı oturum bilgisi taşıyabilir.
+    fn fail(token: u64, status: &str, address: &str) {
         let host = address.split('/').nth(2).unwrap_or_default();
-        say(&Word::Trouble(format!("şarkının sayfası açılamadı ({host})")));
-        let status = if good { "ELSEWHERE" } else { "OFFLINE" };
+        say(&Word::Trouble(format!("şarkının sayfası açılamadı ({status} {host})")));
         let news = PageNews::Refused { status: status.into(), reason: String::new() };
         say(&Word::Page(PageWord { token, news }));
     }

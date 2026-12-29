@@ -8,6 +8,8 @@ pub enum Order {
     Open(Box<Opening>),
     Change(u64, State),
     Rest,
+    /// Az sonra bir şarkı açılacak; tarayıcı şimdiden başlasın.
+    Warm,
     /// Yalnızca uygulamanın içinde kullanılır; sayfa bunu sürecinin bitmesiyle öğrenir.
     Close,
 }

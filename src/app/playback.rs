@@ -36,6 +36,8 @@ pub struct Playback {
     loaded: Option<Loaded>,
     /// Ara vermeden geçilecek olan
     next: Option<Loaded>,
+    /// Sıradaki şarkı yaş sınırlı çıktı.
+    limited_next: bool,
     /// Kullanıcı çalmasını istiyor mu.
     wanted: bool,
     /// Geri yüklenen oturumda kalınan yer
@@ -71,6 +73,8 @@ const KEEP_AHEAD: usize = 4;
 const GIVE_UP_AFTER: u32 = 2;
 /// Baştan bu kadar saniye geçtiyse "önceki" şarkıyı başa sarar.
 const RESTART_AFTER: f64 = 3.0;
+/// Sıradaki yaş sınırlıysa YouTube'un sayfası bu kadar saniye kala hazırlanır.
+const WARM_BEFORE: f64 = 12.0;
 const BAR_STEP: f64 = 0.24;
 /// Medya kartı gerçek yerden bu kadar saniye ayrılınca düzeltilir.
 const CARD_DRIFT: f64 = 1.0;
@@ -86,6 +90,7 @@ impl Playback {
             last_token: 0,
             loaded: None,
             next: None,
+            limited_next: false,
             wanted: false,
             resume: 0.0,
             request: 0,
@@ -360,6 +365,7 @@ impl Core {
         let loaded = self.playback.token(id);
         self.playback.loaded = Some(loaded);
         self.playback.next = None;
+        self.playback.limited_next = false;
         self.playback.resume = at;
         self.playback.asked = Instant::now();
         self.playback.started.fetch_add(1, Ordering::Relaxed);
@@ -790,6 +796,7 @@ impl Core {
             return;
         }
         self.playback.next = None;
+        self.playback.limited_next = false;
         self.player.send(Command::ClearNext);
         let Some((id, video_id)) = upcoming else { return };
         let next = self.playback.token(id);
@@ -808,6 +815,7 @@ impl Core {
                         Err(error) => {
                             log::info!("sonraki hazırlanamadı: {error:?}");
                             core.playback.next = None;
+                            core.playback.limited_next = matches!(error, StreamError::AgeLimited);
                         }
                     }
                 });
@@ -981,6 +989,11 @@ impl Core {
         self.update_clip_visibility();
         let position = self.position();
         self.correct_media(position);
+        let left = f64::from(self.now().get_duration()) - position;
+        if self.playback.limited_next && left < WARM_BEFORE {
+            self.playback.limited_next = false;
+            self.player.warm_site();
+        }
         let main = self.ui.window();
         let drawing = self.mini_open() || (main.is_visible() && !main.is_minimized());
         if drawing {

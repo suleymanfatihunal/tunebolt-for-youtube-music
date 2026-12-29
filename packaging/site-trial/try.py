@@ -61,8 +61,10 @@ def play(token, video, **change):
     confirmed = change.pop("confirmed", False)
     tell({"Open": {"token": token, "video": video, "state": {**state, **change}, "confirmed": confirmed, "cookies": cookies}})
 
-begun = time.time()
 front = user.GetForegroundWindow()
+tell("Warm")
+time.sleep(4)
+begun = time.time()
 play(1, "iyiuzun1")
 check("çaldı", wait(kind("started", 1), 60))
 print(f"    ilk açılış {time.time() - begun:.1f} sn", flush=True)

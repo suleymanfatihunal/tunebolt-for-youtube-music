@@ -44,6 +44,11 @@ impl SitePlayer {
         let _ = self.orders.send(Order::Change(token, state));
     }
 
+    /// Az sonra gerekecek; kullanılmazsa kendiliğinden kapanır.
+    pub fn warm(&self) {
+        let _ = self.orders.send(Order::Warm);
+    }
+
     /// Susturur; süreç az sonra kendiliğinden kapanır.
     pub fn rest(&self) {
         let _ = self.orders.send(Order::Rest);
@@ -101,6 +106,13 @@ fn run(orders: &Receiver<Order>, news: &News) {
                     })
                     .ok();
             }
+            Order::Warm if helper.is_none() => {
+                helper = Helper::start(Arc::clone(news))
+                    .and_then(|mut helper| helper.tell(&order).map(|()| helper))
+                    .inspect_err(|error| log::warn!("YouTube sayfası hazırlanamadı: {error}"))
+                    .ok();
+            }
+            Order::Warm => {}
             Order::Change(..) => {
                 if let Some(helper) = &mut helper {
                     let _ = helper.tell(&order);

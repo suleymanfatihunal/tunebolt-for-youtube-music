@@ -20,9 +20,14 @@ jobs:
           cargo build --release --locked --config 'profile.release.lto=false' --config 'profile.release.codegen-units=16'
           --config 'profile.release.debug-assertions=true'
       - run: bash packaging/macos.sh out target/release/tunebolt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deneme-dmg
+          path: out/TuneBolt.dmg
+          retention-days: 2
       - run: |
           mkdir served && cd served
-          ffmpeg -v error -y -f lavfi -i "sine=440:d=60" -c:a aac -b:a 128k -movflags +dash+global_sidx+empty_moov+default_base_moof -frag_duration 5000000 s
+          ffmpeg -v error -y -f lavfi -i "sine=440:d=60" -c:a aac -b:a 128k -movflags +dash+global_sidx+empty_moov+default_base_moof -frag_duration 5000000 -f mp4 s
           cat > ../serve.py <<'P'
           import http.server, re
           D = open("s", "rb").read()

@@ -5,8 +5,9 @@ use std::time::Duration;
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
 use super::{COVERS, Core, core, window};
+use crate::covers::{self, Covers};
 use crate::themes::{self, Design, Hex};
-use crate::{App, Motion, Prefs, Theme, ThemeRow, Themes, covers, lang, store};
+use crate::{App, Motion, Prefs, Theme, ThemeRow, Themes, lang, store};
 
 #[derive(Default)]
 pub struct Gallery {
@@ -107,13 +108,13 @@ impl Core {
         self.ui.global::<Prefs>().set_ambient(self.settings.ambient);
         self.ui.global::<Themes>().set_chosen(design.id.into());
         if covers::set_round(design.round) {
-            // Köşeler kapakların içine işlenir; eskileri bellekte tutmanın anlamı kalmadı.
-            COVERS.with(|covers| {
-                if let Some(covers) = covers.borrow_mut().as_mut() {
-                    covers.clear();
-                }
-            });
+            // Köşeler kapakların içine işlenir; eskileri ancak yenileri gelene kadar tutulur.
+            let covers = |work: fn(&mut Covers)| COVERS.with(|covers| covers.borrow_mut().as_mut().map(work));
+            covers(Covers::reshape);
             self.covers_changed();
+            Timer::single_shot(Duration::from_secs(4), move || {
+                covers(Covers::forget_old);
+            });
         }
         self.show_accent();
         self.paint_ambient();
@@ -185,6 +186,7 @@ impl Core {
     }
 
     pub fn choose_design(&mut self, id: &str) {
+        log::info!("tema: {id}");
         self.settings.theme = id.into();
         self.save_settings();
         self.dress();

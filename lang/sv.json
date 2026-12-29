@@ -358,5 +358,7 @@
  "Check for updates automatically": "Sök efter uppdateringar automatiskt",
  "New versions are looked for on GitHub. Nothing about you is sent.": "Nya versioner söks på GitHub. Inget om dig skickas.",
  "TuneBolt was updated to version {0}": "TuneBolt uppdaterades till version {0}",
- "The update couldn't be installed": "Uppdateringen kunde inte installeras"
+ "The update couldn't be installed": "Uppdateringen kunde inte installeras",
+ "YouTube didn't open {0} right now. Try again in a moment.": "YouTube öppnade inte {0} just nu. Försök igen om en stund.",
+ "{0} is age-restricted and can't be played here": "{0} har åldersgräns och kan inte spelas här"
 }

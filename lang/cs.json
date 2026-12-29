@@ -358,5 +358,7 @@
  "Check for updates automatically": "Vyhledávat aktualizace automaticky",
  "New versions are looked for on GitHub. Nothing about you is sent.": "Nové verze se hledají na GitHubu. Nic o vás se neodesílá.",
  "TuneBolt was updated to version {0}": "TuneBolt byl aktualizován na verzi {0}",
- "The update couldn't be installed": "Aktualizaci se nepodařilo nainstalovat"
+ "The update couldn't be installed": "Aktualizaci se nepodařilo nainstalovat",
+ "YouTube didn't open {0} right now. Try again in a moment.": "YouTube teď {0} neotevřel. Zkuste to za chvíli znovu.",
+ "{0} is age-restricted and can't be played here": "{0} má věkové omezení a nelze jej zde přehrát"
 }

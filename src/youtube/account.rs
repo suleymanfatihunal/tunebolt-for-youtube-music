@@ -19,12 +19,14 @@ pub struct SignedIn {
 #[derive(Default)]
 struct Held {
     account: Option<SignedIn>,
+    /// Her oturum açma ve kapamada artar.
+    turn: u64,
     /// Site oturumu tanımadı; kullanıcı yeniden açmalı.
     expired: bool,
 }
 
 static HELD: LazyLock<Mutex<Held>> =
-    LazyLock::new(|| Mutex::new(Held { account: store::load_account(), expired: false }));
+    LazyLock::new(|| Mutex::new(Held { account: store::load_account(), turn: 0, expired: false }));
 
 fn held<T>(work: impl FnOnce(&mut Held) -> T) -> T {
     work(&mut HELD.lock().unwrap_or_else(PoisonError::into_inner))
@@ -36,7 +38,7 @@ pub fn signed_in() -> bool {
 
 pub fn set(account: Option<SignedIn>) {
     store::save_account(account.as_ref());
-    held(|held| *held = Held { account, expired: false });
+    held(|held| *held = Held { account, turn: held.turn + 1, expired: false });
 }
 
 /// Oturumun düştüğünü bir kez bildirir.
@@ -44,9 +46,14 @@ pub fn take_expired() -> bool {
     held(|held| std::mem::take(&mut held.expired))
 }
 
-pub(super) fn expire() {
+pub(super) fn turn() -> u64 {
+    held(|held| held.turn)
+}
+
+/// Site `turn` sırasındaki oturumu tanımadı. O arada yeniden oturum açıldıysa yenisine dokunulmaz.
+pub(super) fn expire(turn: u64) {
     let dropped = held(|held| {
-        let dropped = held.account.take().is_some();
+        let dropped = held.turn == turn && held.account.take().is_some();
         held.expired |= dropped;
         dropped
     });

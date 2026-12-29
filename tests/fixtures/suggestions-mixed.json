@@ -1,0 +1,215 @@
+{
+ "contents": [
+  {
+   "sectionListRenderer": {
+    "contents": [
+     {
+      "musicShelfRenderer": {
+       "contents": [
+        {
+         "searchSuggestionRenderer": {
+          "suggestion": {
+           "runs": [
+            {
+             "text": "tarkan",
+             "bold": true
+            }
+           ]
+          },
+          "navigationEndpoint": {
+           "searchEndpoint": {
+            "query": "tarkan"
+           }
+          }
+         }
+        },
+        {
+         "searchSuggestionRenderer": {
+          "suggestion": {
+           "runs": [
+            {
+             "text": "tarkan",
+             "bold": true
+            },
+            {
+             "text": " kiss kiss"
+            }
+           ]
+          },
+          "navigationEndpoint": {
+           "searchEndpoint": {
+            "query": "tarkan kiss kiss"
+           }
+          }
+         }
+        },
+        {
+         "musicResponsiveListItemRenderer": {
+          "thumbnail": {
+           "musicThumbnailRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://yt3.googleusercontent.com/a=w60"
+              }
+             ]
+            }
+           }
+          },
+          "flexColumns": [
+           {
+            "musicResponsiveListItemFlexColumnRenderer": {
+             "text": {
+              "runs": [
+               {
+                "text": "Tarkan"
+               }
+              ]
+             },
+             "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+           },
+           {
+            "musicResponsiveListItemFlexColumnRenderer": {
+             "text": {
+              "runs": [
+               {
+                "text": "29.5M monthly audience"
+               }
+              ]
+             },
+             "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+           }
+          ],
+          "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCQm-Fc8TAF3c1hJffBPjxgw",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          },
+          "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_MEDIUM"
+         }
+        },
+        {
+         "musicResponsiveListItemRenderer": {
+          "thumbnail": {
+           "musicThumbnailRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://yt3.googleusercontent.com/a=w60"
+              }
+             ]
+            }
+           }
+          },
+          "flexColumns": [
+           {
+            "musicResponsiveListItemFlexColumnRenderer": {
+             "text": {
+              "runs": [
+               {
+                "text": "Simarik",
+                "navigationEndpoint": {
+                 "watchEndpoint": {
+                  "videoId": "pu9co0YRKHg",
+                  "watchEndpointMusicSupportedConfigs": {
+                   "watchEndpointMusicConfig": {
+                    "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                   }
+                  }
+                 }
+                }
+               }
+              ]
+             },
+             "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+           },
+           {
+            "musicResponsiveListItemFlexColumnRenderer": {
+             "text": {
+              "runs": [
+               {
+                "text": "Song"
+               },
+               {
+                "text": " • "
+               },
+               {
+                "text": "Tarkan",
+                "navigationEndpoint": {
+                 "browseEndpoint": {
+                  "browseId": "UCQm-Fc8TAF3c1hJffBPjxgw",
+                  "browseEndpointContextSupportedConfigs": {
+                   "browseEndpointContextMusicConfig": {
+                    "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "text": " • "
+               },
+               {
+                "text": "465M plays"
+               }
+              ]
+             },
+             "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+           },
+           {
+            "musicResponsiveListItemFlexColumnRenderer": {
+             "text": {
+              "runs": [
+               {
+                "text": "Arabian 2000 & 1 Nights - Vol.1",
+                "navigationEndpoint": {
+                 "browseEndpoint": {
+                  "browseId": "MPREb_c2YwmpnA2SB",
+                  "browseEndpointContextSupportedConfigs": {
+                   "browseEndpointContextMusicConfig": {
+                    "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                   }
+                  }
+                 }
+                }
+               }
+              ]
+             },
+             "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+            }
+           }
+          ],
+          "playlistItemData": {
+           "videoId": "pu9co0YRKHg"
+          },
+          "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+          "navigationEndpoint": {
+           "watchEndpoint": {
+            "videoId": "pu9co0YRKHg",
+            "watchEndpointMusicSupportedConfigs": {
+             "watchEndpointMusicConfig": {
+              "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+             }
+            }
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

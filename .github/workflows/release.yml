@@ -97,7 +97,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Kurulum dosyası gerçek Windows'ta: ilk kurulum, 0.1'in üstüne güncelleme, açılış ve kaldırma.
+  # Kurulum dosyası gerçek Windows'ta: ilk kurulum, yayındaki sürümün üstüne güncelleme, açılış ve kaldırma.
   try:
     needs: [check, windows]
     runs-on: windows-latest

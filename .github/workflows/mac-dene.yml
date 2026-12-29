@@ -12,16 +12,43 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [macos-26, macos-15]
+        system: [macos-26, macos-15, macos-15-intel]
     runs-on: ${{ matrix.system }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: deneme-dmg
-          run-id: 52587489350
+          name: dmg
+          run-id: 52574942360
           github-token: ${{ github.token }}
-      - run: bash packaging/try-mac.sh TuneBolt.dmg p
-      - if: always()
-        run: for f in p/komutlar.png; do sips -s format jpeg -s formatOptions 85 "$f" --out "${f%.png}.jpg" > /dev/null; echo "RESIM $(basename "$f" .png)"; base64 -b 4000 -i "${f%.png}.jpg"; echo "BITTI"; done
+      - run: |
+          cat > keys.swift <<'S'
+          import CoreGraphics
+          import ApplicationServices
+          import Foundation
+          print("izin", AXIsProcessTrusted())
+          let source = CGEventSource(stateID: .hidSystemState)
+          func key(_ code: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
+              let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)!
+              event.flags = flags
+              event.post(tap: .cghidEventTap)
+              usleep(60000)
+          }
+          let command = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | 0x8)
+          for part in CommandLine.arguments.dropFirst() {
+              if part.hasPrefix("cmd+") {
+                  let code = CGKeyCode(part.dropFirst(4))!
+                  key(55, true, command); key(code, true, command); key(code, false, command); key(55, false, [])
+              } else { let code = CGKeyCode(part)!; key(code, true, []); key(code, false, []) }
+          }
+          S
+          swiftc keys.swift -o keys
+          hdiutil attach -nobrowse -readonly -mountpoint /Volumes/TuneBolt TuneBolt.dmg > /dev/null
+          cp -R /Volumes/TuneBolt/TuneBolt.app /Applications/
+          mkdir -p p d; echo '{"muted":true,"updates":false}' > d/settings.json
+          open --env TUNEBOLT_DATA="$PWD/d" /Applications/TuneBolt.app; sleep 8
+          ./keys 44 0 11 8; sleep 2; screencapture -x p/arama.png
+          ./keys 53; sleep 1; ./keys cmd+40; sleep 2; screencapture -x p/komut.png
+          ./keys 53; sleep 1
+          osascript -e 'tell application "System Events" to keystroke "k" using command down'; sleep 2; screencapture -x p/komut2.png
+          for f in p/*.png; do sips -Z 1100 -s format jpeg -s formatOptions 75 "$f" --out "${f%.png}.jpg" > /dev/null; echo "RESIM $(basename "$f" .png)"; base64 -b 4000 -i "${f%.png}.jpg"; echo "BITTI"; done

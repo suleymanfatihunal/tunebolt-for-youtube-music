@@ -176,7 +176,7 @@ jobs:
   publish-mac:
     needs: [check, mac, publish]
     if: >-
-      !cancelled() && github.ref == 'refs/heads/main' && needs.mac.result == 'success' &&
+      !cancelled() && github.ref == 'refs/heads/main' && needs.mac.outputs.ready == 'true' && needs.mac.outputs.broken != 'true' &&
       (needs.publish.result == 'success' || needs.check.outputs.needed == 'false')
     runs-on: ubuntu-latest
     permissions:

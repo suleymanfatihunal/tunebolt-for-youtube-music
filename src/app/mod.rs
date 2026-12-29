@@ -129,6 +129,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         system::prepare(include_bytes!("../../assets/128x128.png"));
     }
     window::prepare(settings.appearance, settings.graphics)?;
+    #[cfg(target_os = "macos")]
+    system::answer_dock(reopen, settle);
     if cfg!(target_os = "linux") {
         // Masaüstü, pencereyi bu adla kurulu simge ve adla eşleştirir.
         slint::set_xdg_app_id("com.unalsoftware.TuneBolt")?;
@@ -234,6 +236,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
         });
     }
     slint::run_event_loop_until_quit()?;
+    settle();
+    ui.hide()?;
+    core(Core::finish_update);
+    Ok(())
+}
+
+/// Kapanmadan önce yarım kalan ne varsa bitirilir.
+fn settle() {
     core(Core::save_session);
     core(Core::settle_now);
     core(|core| {
@@ -242,9 +252,6 @@ pub fn run() -> Result<(), slint::PlatformError> {
             std::thread::sleep(Duration::from_millis(300));
         }
     });
-    ui.hide()?;
-    core(Core::finish_update);
-    Ok(())
 }
 
 /// Her pencerenin kendi genel nesneleri vardır; ortak olanlar burada bağlanır.

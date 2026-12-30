@@ -36,7 +36,7 @@ pub struct Playback {
     loaded: Option<Loaded>,
     /// Ara vermeden geçilecek olan
     next: Option<Loaded>,
-    /// Sıradaki şarkı yaş sınırlı çıktı.
+    /// Sıradaki şarkıyı YouTube'un kendi oynatıcısı çalacak.
     limited_next: bool,
     /// Kullanıcı çalmasını istiyor mu.
     wanted: bool,
@@ -49,6 +49,14 @@ pub struct Playback {
     failures: u32,
     /// Üst üste çalınamayanların ilki; vazgeçilince ona dönülür.
     first_broken: Option<u64>,
+    /// Adresi son zamanlarda geri çevrilen şarkı, kaç kez yenilendiği ve ilkinin anı.
+    renewals: (u64, u32, Instant),
+    /// Sesin gelmesi bekleniyorsa ne zamandan beri
+    waiting: Option<Instant>,
+    /// En son duyulan yükleme; aynı şarkı YouTube'un oynatıcısında sürerse yeniden bildirilmez.
+    heard: u64,
+    /// Çalan şarkının gerisi alınamıyor; elde kalan ses bitince ne yapılacağına bakılır.
+    dried: Option<Dried>,
     tabs: Option<(String, TrackTabs)>,
     pub words: Words,
     related_of: String,
@@ -69,11 +77,17 @@ struct Loaded {
     entry: u64,
 }
 
+/// Gerisi neden alınamadı; adres birkaç kez üst üste geri çevrildiyse neden yoktur.
+type Dried = Option<StreamError>;
+
 const KEEP_AHEAD: usize = 4;
 const GIVE_UP_AFTER: u32 = 2;
+/// Bir şarkının adresi bu süre içinde en çok bu kadar yenilenir; fazlası YouTube'un sınırına takılır.
+const RENEWALS: u32 = 3;
+const RENEWALS_WITHIN: Duration = Duration::from_secs(60);
 /// Baştan bu kadar saniye geçtiyse "önceki" şarkıyı başa sarar.
 const RESTART_AFTER: f64 = 3.0;
-/// Sıradaki yaş sınırlıysa YouTube'un sayfası bu kadar saniye kala hazırlanır.
+/// Sıradakini YouTube'un oynatıcısı çalacaksa onun sayfası bu kadar saniye kala hazırlanır.
 const WARM_BEFORE: f64 = 12.0;
 const BAR_STEP: f64 = 0.24;
 /// Medya kartı gerçek yerden bu kadar saniye ayrılınca düzeltilir.
@@ -98,6 +112,10 @@ impl Playback {
             autoplay: None,
             failures: 0,
             first_broken: None,
+            renewals: (0, 0, Instant::now()),
+            waiting: None,
+            heard: 0,
+            dried: None,
             tabs: None,
             words: Words::default(),
             related_of: String::new(),
@@ -127,6 +145,14 @@ impl Playback {
 
     fn track(&self) -> Option<&QueueTrack> {
         self.queue.current().map(|entry| &entry.track)
+    }
+}
+
+/// YouTube şarkıyı oturumsuz vermek istemiyor; hesap açıksa kendi oynatıcısı çalar.
+fn reluctant(result: &Result<Stream, StreamError>) -> bool {
+    match result {
+        Ok(stream) => stream.shaky,
+        Err(error) => !matches!(error, StreamError::Net(_) | StreamError::AgeLimited),
     }
 }
 
@@ -365,6 +391,7 @@ impl Core {
         let loaded = self.playback.token(id);
         self.playback.loaded = Some(loaded);
         self.playback.next = None;
+        self.playback.dried = None;
         self.playback.limited_next = false;
         self.playback.resume = at;
         self.playback.asked = Instant::now();
@@ -388,6 +415,9 @@ impl Core {
         if self.playback.loaded != Some(loaded) {
             return;
         }
+        if reluctant(&result) && self.hand_over(loaded.token) {
+            return;
+        }
         match result {
             Ok(stream) => {
                 self.know_duration(stream.duration);
@@ -405,11 +435,10 @@ impl Core {
             Err(StreamError::Doubted) => self.skip_doubted(),
             Err(StreamError::AgeLimited) if self.drop_clip() => self.start(self.playback.resume),
             Err(StreamError::AgeLimited) => {
-                let Some(track) = self.playback.track() else { return };
-                let (video, title) = (track.video_id.clone(), track.title.clone());
-                if self.leave_to_site(loaded.token, &video, self.playback.resume, self.playback.wanted) {
+                if self.hand_over(loaded.token) {
                     return;
                 }
+                let title = self.playback.track().map(|track| track.title.clone()).unwrap_or_default();
                 let text = if cfg!(windows) && !account::signed_in() {
                     "{0} is age-restricted. Sign in to play it."
                 } else {
@@ -421,8 +450,17 @@ impl Core {
         }
     }
 
+    /// Geçerli şarkıyı bulunduğu yerden YouTube'un kendi oynatıcısına bırakır. Oturum yoksa `false`.
+    fn hand_over(&mut self, token: u64) -> bool {
+        let at = self.position();
+        self.playback.asked = Instant::now();
+        let Some(video) = self.playback.track().map(|track| track.video_id.clone()) else { return false };
+        self.leave_to_site(token, &video, at, self.playback.wanted)
+    }
+
     /// Bağlantı ya da aygıt sorunu: şarkı yerinde kalır, "çal" kaldığı yerden yeniden dener.
     pub fn interrupt(&mut self, reason: String) {
+        log::warn!("çalma durdu: {reason}");
         self.lose_song(self.position());
         self.toast(reason);
     }
@@ -432,15 +470,20 @@ impl Core {
         self.playback.resume = at;
         self.playback.loaded = None;
         self.playback.next = None;
+        self.playback.dried = None;
         self.playback.wanted = false;
         self.player.send(Command::Stop);
         self.now().set_buffering(false);
         self.show_playing();
     }
 
+    fn retry_later(&self) -> String {
+        let title = self.playback.track().map(|track| track.title.as_str()).unwrap_or_default();
+        lang::with("YouTube didn't open {0} right now. Try again in a moment.", title)
+    }
+
     pub fn skip_doubted(&mut self) {
-        let title = self.playback.track().map(|track| track.title.clone()).unwrap_or_default();
-        self.skip_broken(lang::with("YouTube didn't open {0} right now. Try again in a moment.", &title));
+        self.skip_broken(self.retry_later());
     }
 
     pub fn skip_broken(&mut self, reason: String) {
@@ -484,6 +527,7 @@ impl Core {
                 if let Some(next) = self.playback.next.filter(|next| next.token == token) {
                     self.playback.loaded = Some(next);
                     self.playback.next = None;
+                    self.playback.dried = None;
                     self.playback.queue.select(next.entry);
                     self.playback.asked = Instant::now();
                     self.show_song();
@@ -496,13 +540,21 @@ impl Core {
                 self.now().set_buffering(false);
                 self.update_media_state();
                 self.announce();
-                self.notify_song();
+                if std::mem::replace(&mut self.playback.heard, token) != token {
+                    self.notify_song();
+                }
                 self.save_session();
                 self.follow_clip();
                 self.prepare_next();
                 self.extend_queue();
             }
-            Event::Buffering(waiting) => self.now().set_buffering(waiting),
+            Event::Buffering(waiting) => {
+                self.note_wait(waiting);
+                self.now().set_buffering(waiting);
+                if waiting {
+                    self.cut_short();
+                }
+            }
             Event::Ended(token) if current == Some(token) => self.go_on(false),
             Event::Expired(token) => self.renew(token),
             Event::Failed(token, failure) => self.failed(token, failure),
@@ -532,24 +584,77 @@ impl Core {
         }
     }
 
+    /// Adres geri çevrildi: yenisi istenir ve şarkı kaldığı yerden sürer.
     fn renew(&mut self, token: u64) {
         let known = [self.playback.loaded, self.playback.next].into_iter().flatten().find(|l| l.token == token);
         let entry = known.and_then(|known| self.playback.queue.entries().iter().find(|entry| entry.id == known.entry));
         let Some(video_id) = entry.map(|entry| entry.track.video_id.clone()) else { return };
+        let current = self.playback.token_now() == Some(token);
+        let mut spent = false;
+        if current {
+            let (of, count, since) = &mut self.playback.renewals;
+            if *of != token || since.elapsed() > RENEWALS_WITHIN {
+                (*of, *count, *since) = (token, 0, Instant::now());
+            }
+            *count += 1;
+            spent = *count > RENEWALS;
+        }
+        stream::reject(&video_id);
+        if spent {
+            return self.dry(token, None);
+        }
         let wanted = self.playback.still_wanted();
-        let ask = move || {
-            stream::forget(&video_id);
-            stream::resolve(&video_id, wanted)
-        };
+        let ask = move || stream::resolve(&video_id, wanted);
         self.playback.streams.ask(ask, move |result| {
             core(|core| match result {
+                // Sıradaki için ısrar edilmez, sırası gelince yeniden sorulur.
+                Ok(stream)
+                    if stream.shaky && (core.player.site_ready() || core.playback.token_now() != Some(token)) =>
+                {
+                    core.dry(token, None);
+                }
                 Ok(stream) => core.player.send(Command::Replace { token, source: stream.audio }),
                 Err(error) => {
                     log::warn!("adres yenilenemedi: {error:?}");
-                    core.failed(token, Failure::Stream);
+                    core.dry(token, Some(error));
                 }
             });
         });
+    }
+
+    /// Şarkının gerisi alınamıyor. Elde kalan ses çalınmaya devam eder.
+    fn dry(&mut self, token: u64, reason: Dried) {
+        if self.playback.token_now() != Some(token) {
+            self.failed(token, Failure::Stream);
+            self.playback.limited_next = self.player.site_ready();
+            return;
+        }
+        self.player.warm_site();
+        self.playback.dried = Some(reason);
+        if self.playback.waiting.is_some() {
+            self.cut_short();
+        }
+    }
+
+    /// Eldeki ses de bitti: gerisini YouTube'un oynatıcısı çalar. O da yoksa şarkı kaldığı yerde bekler;
+    /// sıradakiler aynı yanıtı alacağından geçilmez.
+    fn cut_short(&mut self) {
+        let Some(reason) = self.playback.dried.take() else { return };
+        if self.playback.token_now().is_some_and(|token| self.hand_over(token)) {
+            return;
+        }
+        self.interrupt(match reason {
+            Some(StreamError::Net(error)) => explain(&error),
+            Some(StreamError::Refused(reason)) if !reason.is_empty() => reason,
+            _ => self.retry_later(),
+        });
+    }
+
+    fn note_wait(&mut self, waiting: bool) {
+        let since = std::mem::replace(&mut self.playback.waiting, waiting.then(Instant::now));
+        if let Some(waited) = since.map(|since| since.elapsed()).filter(|waited| !waiting && waited.as_secs() >= 1) {
+            log::warn!("ses {} ms beklendi", waited.as_millis());
+        }
     }
 
     /// Şarkı bitti ya da geçildi.
@@ -665,6 +770,8 @@ impl Core {
             return self.now().set_position(self.position() as f32);
         }
         self.playback.resume = seconds;
+        // Baştaki ses hâlâ alınabilir; alınamazsa adres yeniden sorulur.
+        self.playback.dried = None;
         self.now().set_position(seconds as f32);
         if self.playback.loaded.is_some() {
             self.player.send(Command::Seek(seconds));
@@ -807,6 +914,11 @@ impl Core {
             move |result| {
                 core(|core| {
                     if core.playback.next != Some(next) {
+                        return;
+                    }
+                    if reluctant(&result) && core.player.site_ready() {
+                        core.playback.next = None;
+                        core.playback.limited_next = true;
                         return;
                     }
                     match result {

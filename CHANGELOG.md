@@ -2,6 +2,13 @@
 
 The notes of each version appear in the GitHub release.
 
+## 1.0.3
+
+- Songs no longer freeze partway. YouTube sometimes stops sending a song before it ends; TuneBolt kept asking for it until YouTube refused every song for a while. It now carries on from another address without a break
+- When you are signed in on Windows, YouTube's own player takes over the songs YouTube doesn't give any other way, from the second they stopped at
+- If a song really can't go on, it plays what has already arrived, stays at that second and tells you why instead of skipping through the queue
+- A connection that goes quiet is replaced after six seconds, before the sound runs out
+
 ## 1.0.2
 
 - Age-restricted songs play when you are signed in on Windows. YouTube's own player plays them out of sight, so YouTube decides by your account. If it asks you to confirm first, its page opens and you answer there. The equalizer and the video don't work with these songs, and accounts without Premium may hear ads

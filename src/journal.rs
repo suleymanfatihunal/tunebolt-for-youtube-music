@@ -48,6 +48,7 @@ pub fn start() {
     if log::set_boxed_logger(Box::new(journal)).is_ok() {
         log::set_max_level(if cfg!(debug_assertions) { LevelFilter::Debug } else { LevelFilter::Info });
     }
+    log::info!("{} {}", crate::net::AGENT_NAME, std::env::consts::OS);
     let usual = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |fault| {
         // İletinin kendisi şarkı adı gibi bir metin taşıyabilir; yalnızca yeri yazılır.

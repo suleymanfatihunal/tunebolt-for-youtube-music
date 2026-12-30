@@ -198,6 +198,19 @@ fn last_song_ends_and_pause_holds_the_position() {
 }
 
 #[test]
+fn a_replacement_from_another_file_goes_on_from_the_same_place() {
+    let mut rig = Rig::new();
+    rig.player.send(Command::Load { token: 8, source: rig.source("/dead?clen=1"), start: 2.0 });
+    rig.player.send(Command::Play);
+    assert!(rig.wait(&Event::Expired(8)));
+    let (one, two) = (rig.source("/a?itag=140&clen=1&lmt=5"), rig.source("/a?itag=140&clen=2&lmt=5"));
+    assert!(one.same_file(&one) && !one.same_file(&two));
+    rig.player.send(Command::Replace { token: 8, source: two });
+    assert!(rig.listen(0.5).iter().any(|sample| sample.abs() > 0.01));
+    assert!((2.0..3.0).contains(&rig.seconds()), "{}", rig.seconds());
+}
+
+#[test]
 fn expired_address_is_replaced_and_playback_goes_on() {
     let mut rig = Rig::new();
     rig.player.send(Command::Load { token: 3, source: rig.source("/dead"), start: 7.0 });

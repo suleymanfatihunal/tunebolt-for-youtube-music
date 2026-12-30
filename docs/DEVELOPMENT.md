@@ -45,7 +45,7 @@ Discord and Last.fm need keys of your own at build time. Without them the two se
 | `src/audio/` | Decoding, equalizer, speed and pitch, output, on its own thread |
 | `src/youtube/` | Client for the YouTube Music service: pages, playlists, streams |
 | `src/system/` | Media controls, notifications, sign-in window, start with the system |
-| `src/system/site*` | YouTube's own page for age-restricted songs, in a separate process; `src/app/speaker.rs` chooses between it and `src/audio/` |
+| `src/system/site*` | YouTube's own page for age-restricted songs and songs YouTube won't give otherwise, in a separate process; `src/app/speaker.rs` chooses between it and `src/audio/` |
 | `src/room.rs` | Listening together |
 | `src/services/` | ListenBrainz, Last.fm, Discord |
 | `src/update.rs` | Finding, checking and installing a new version |

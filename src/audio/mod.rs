@@ -36,6 +36,16 @@ pub struct Source {
     pub gain: f32,
 }
 
+impl Source {
+    /// Adresler aynı dosyanın mı; dizindeki yerler ancak öyleyse geçerlidir.
+    fn same_file(&self, other: &Self) -> bool {
+        let field =
+            |url: &str, name: &str| url.split(['?', '&']).find_map(|part| part.strip_prefix(name).map(String::from));
+        let same = |name: &str| field(&self.url, name) == field(&other.url, name);
+        self.header_end == other.header_end && same("itag=") && same("clen=") && same("lmt=")
+    }
+}
+
 #[derive(Debug)]
 pub enum Command {
     Load {
@@ -312,8 +322,15 @@ impl Engine {
             Command::Replace { token, source } => {
                 let decks = [self.deck.as_mut(), self.next.as_mut()];
                 if let Some(deck) = decks.into_iter().flatten().find(|deck| deck.token == token) {
-                    deck.source = source;
-                    deck.forget_request();
+                    if deck.source.same_file(&source) {
+                        deck.source = source;
+                        deck.forget_request();
+                    } else {
+                        // Öteki istemci başka bir kayıt verdi: elindeki dizin ona uymaz.
+                        let generation = deck.generation + 1;
+                        *deck = Deck::new(token, source, deck.reached(), self.rate, self.pitch);
+                        deck.generation = generation;
+                    }
                 }
             }
             Command::Play => self.set_playing(true),
@@ -561,7 +578,10 @@ impl Engine {
             let (token, generation, source) = (deck.token, deck.generation, deck.source.clone());
             let commands = self.commands.clone();
             let work = move || {
-                let result = net::retry(4, || net::get_range(&source.url, request.start, request.end, &source.agent));
+                let result = net::retry(4, || {
+                    let part = net::get_range(&source.url, request.start, request.end, &source.agent);
+                    part.inspect_err(|error| log::info!("ses parçası gelmedi: {error}"))
+                });
                 let _ = commands.send(Command::Fetched { token, generation, part: request.part, result });
             };
             if let Err(error) = std::thread::Builder::new().name("akış".into()).spawn(work) {

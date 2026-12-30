@@ -81,10 +81,13 @@ pub fn post_form<T: DeserializeOwned>(url: &str, fields: &[(String, String)]) ->
     Ok(AGENT.post(url).send_form(fields)?.body_mut().read_json()?)
 }
 
+/// Akış parçasının yanıtı bu sürede başlamazsa yeni bağlantı denenir; şarkının önündeki ses bitmeden yetişir.
+const PART_STARTS_WITHIN: Duration = Duration::from_secs(6);
+
 /// `start..=end` baytlarını ister. Sunucu aralığı yok sayarsa fazlası atılır.
 pub fn get_range(url: &str, start: u64, end: u64, agent: &str) -> Result<Vec<u8>> {
-    let mut response =
-        AGENT.get(url).header("Range", format!("bytes={start}-{end}")).header("User-Agent", agent).call()?;
+    let request = AGENT.get(url).config().timeout_recv_response(Some(PART_STARTS_WITHIN)).build();
+    let mut response = request.header("Range", format!("bytes={start}-{end}")).header("User-Agent", agent).call()?;
     let wanted = (end - start + 1) as usize;
     if response.status().as_u16() == 206 {
         let body = response.body_mut().with_config().limit(wanted as u64 + 1).read_to_vec()?;

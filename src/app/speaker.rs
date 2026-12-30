@@ -1,4 +1,4 @@
-//! Sesin geldiği yer: kendi motorumuz ya da yaş sınırlı şarkıda YouTube'un kendi oynatıcısı.
+//! Sesin geldiği yer: kendi motorumuz ya da oturumsuz verilmeyen şarkıda YouTube'un kendi oynatıcısı.
 
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
@@ -110,13 +110,18 @@ impl Speaker {
         }
     }
 
-    /// Sıradaki şarkı yaş sınırlı; araya giren sessizlik kısalsın diye tarayıcı önceden başlar.
+    /// Sıradakini YouTube'un oynatıcısı çalacak; araya giren sessizlik kısalsın diye tarayıcı önceden başlar.
     pub fn warm_site(&self) {
-        if account::signed_in()
+        if self.site_ready()
             && let Some(site) = self.site()
         {
             site.warm();
         }
+    }
+
+    /// Şarkı gerekirse YouTube'un oynatıcısına bırakılabilir mi.
+    pub fn site_ready(&self) -> bool {
+        account::signed_in() && self.site().is_some()
     }
 
     /// Şarkıyı YouTube'un kendi oynatıcısında açar. Oturum ya da gereken bileşen yoksa `false`.
@@ -155,11 +160,12 @@ impl Open {
 }
 
 impl Core {
-    /// Yaş sınırlı şarkı: kimin dinleyebileceğine YouTube karar versin diye onun oynatıcısına bırakılır.
+    /// Yaş sınırlı ya da oturumsuz verilmeyen şarkı: kimin dinleyebileceğine YouTube karar versin diye onun
+    /// oynatıcısına bırakılır.
     pub fn leave_to_site(&mut self, token: u64, video: &str, at: f64, play: bool) -> bool {
         let opened = self.player.open_on_site(token, video, at, play);
         if opened {
-            log::info!("yaş sınırlı şarkı YouTube'un oynatıcısında açılıyor");
+            log::info!("şarkı YouTube'un oynatıcısında açılıyor");
             self.now().set_buffering(play);
         }
         opened

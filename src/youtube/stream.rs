@@ -2,7 +2,7 @@
 //! korumalı bir akış gelirse çalınmaz.
 
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -53,6 +53,8 @@ pub struct Stream {
     /// H.264 görüntü; yalnızca kliplerde anlamlıdır.
     pub video: Vec<VideoStream>,
     pub duration: f64,
+    /// Bu adresi veren istemcininkiler az önce yarıda geri çevrildi; bu da kesilebilir.
+    pub shaky: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,8 +137,19 @@ struct Details {
     length_seconds: String,
 }
 
-type Cache = Mutex<HashMap<String, (Instant, Stream)>>;
+struct Kept {
+    until: Instant,
+    client: usize,
+    stream: Stream,
+}
+
+type Cache = Mutex<HashMap<String, Kept>>;
 static CACHE: LazyLock<Cache> = LazyLock::new(Cache::default);
+
+/// Adresi süresi dolmadan geri çevrilen istemciler ve ne zamana kadar sona bırakılacakları.
+type Shunned = [Option<Instant>; CLIENTS.len()];
+static SHUNNED: Mutex<Shunned> = Mutex::new([None; CLIENTS.len()]);
+const SHUN: Duration = Duration::from_secs(30 * 60);
 
 /// Doğrulama istenince aynı isteğin yinelenmesinden önceki beklemeler (ms).
 const WAITS: [u64; 3] = [700, 1500, 3000];
@@ -154,7 +167,7 @@ pub fn resolve(video_id: &str, wanted: impl Fn() -> bool) -> Result<Stream, Stre
             header_end,
             height: 720,
         });
-        return Ok(Stream { audio, video: video.into_iter().collect(), duration: 0.0 });
+        return Ok(Stream { audio, video: video.into_iter().collect(), duration: 0.0, shaky: false });
     }
     resolve_real(video_id, wanted)
 }
@@ -166,9 +179,8 @@ fn sample(name: &str) -> Option<(String, u64)> {
 }
 
 fn resolve_real(video_id: &str, wanted: impl Fn() -> bool) -> Result<Stream, StreamError> {
-    let cached = CACHE.lock().unwrap_or_else(PoisonError::into_inner).get(video_id).cloned();
-    if let Some((_, stream)) = cached.filter(|(until, _)| *until > Instant::now()) {
-        return Ok(stream);
+    if let Some(kept) = cache().get(video_id).filter(|kept| kept.until > Instant::now()) {
+        return Ok(kept.stream.clone());
     }
     // Oturumsuz kimlik olmadan YouTube akış vermiyor; açılışta ilk şarkı ana sayfadan önce istenebilir.
     super::ensure_visitor().map_err(StreamError::Net)?;
@@ -196,16 +208,39 @@ fn insist<T>(
     ask()
 }
 
+fn cache() -> MutexGuard<'static, HashMap<String, Kept>> {
+    CACHE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn shunned() -> MutexGuard<'static, Shunned> {
+    SHUNNED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 fn ask_all(video_id: &str) -> Result<Stream, StreamError> {
+    let now = Instant::now();
+    let late = shunned().map(|until| until.is_some_and(|until| until > now));
+    let (client, mut stream, lifetime) = pick(late, |client| ask(&CLIENTS[client], video_id))?;
+    stream.shaky = late[client];
+    // Kesilebilecek adres saklanmaz: birazdan sağlamı alınabilir.
+    if !stream.shaky {
+        let mut cache = cache();
+        cache.retain(|_, kept| kept.until > now);
+        cache.insert(video_id.into(), Kept { until: now + lifetime, client, stream: stream.clone() });
+    }
+    Ok(stream)
+}
+
+/// Adresi veren ilk istemciyi seçer; `late` olanlar en sona kalır.
+fn pick<T>(
+    late: [bool; CLIENTS.len()],
+    mut ask: impl FnMut(usize) -> Result<(T, Duration), StreamError>,
+) -> Result<(usize, T, Duration), StreamError> {
+    let mut order = [0, 1];
+    order.sort_by_key(|client| late[*client]);
     let mut failure = StreamError::NoStream;
-    for client in &CLIENTS {
-        match ask(client, video_id) {
-            Ok((stream, lifetime)) => {
-                let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-                cache.retain(|_, (until, _)| *until > Instant::now());
-                cache.insert(video_id.into(), (Instant::now() + lifetime, stream.clone()));
-                return Ok(stream);
-            }
+    for client in order {
+        match ask(client) {
+            Ok((stream, lifetime)) => return Ok((client, stream, lifetime)),
             Err(error @ StreamError::Net(NetError::Offline)) => return Err(error),
             // İlk istemcinin nedeni daha açıklayıcı; ikincisi yalnızca yedektir.
             Err(error) if failure == StreamError::NoStream => failure = error,
@@ -215,9 +250,21 @@ fn ask_all(video_id: &str) -> Result<Stream, StreamError> {
     Err(failure)
 }
 
-/// Sunucu adresi geri çevirdi; bir dahaki sefere yenisi istensin.
+/// Sunucu adresi geri çevirdi. Süresi dolmadan geri çevrildiyse onu veren istemci bir süre sona bırakılır;
+/// hep aynısı sorulursa yanıt değişmez, YouTube da bir süre sonra hiçbir şarkıyı vermez.
+pub fn reject(video_id: &str) {
+    let Some(kept) = cache().remove(video_id).filter(|kept| kept.until > Instant::now()) else { return };
+    let url = &kept.stream.audio.url;
+    let network = if url.contains("ip=") && url.contains("%3A") { "IPv6" } else { "IPv4" };
+    let limited = if url.contains("52227522") { ", kısıtlama denemesinde" } else { "" };
+    log::warn!("{} adresi geri çevrildi ({network}{limited})", CLIENTS[kept.client].name);
+    shunned()[kept.client] = Some(Instant::now() + SHUN);
+    cache().retain(|_, other| other.client != kept.client);
+}
+
+/// Akış bozuk çıktı; bir dahaki sefere adresi yeniden istensin.
 pub fn forget(video_id: &str) {
-    CACHE.lock().unwrap_or_else(PoisonError::into_inner).remove(video_id);
+    cache().remove(video_id);
 }
 
 fn ask(client: &Client, video_id: &str) -> Result<(Stream, Duration), StreamError> {
@@ -258,7 +305,10 @@ fn choose(response: Response, agent: &str) -> Result<Stream, StreamError> {
         "AGE_VERIFICATION_REQUIRED" | "AGE_CHECK_REQUIRED" => return Err(StreamError::AgeLimited),
         "LOGIN_REQUIRED" if age != 0 => return Err(StreamError::AgeLimited),
         "LOGIN_REQUIRED" => return Err(StreamError::Doubted),
-        _ => return Err(StreamError::Refused(reason)),
+        _ => {
+            log::info!("YouTube vermedi: {status}");
+            return Err(StreamError::Refused(reason));
+        }
     }
     let open =
         |format: &&Format| format.url.is_some() && format.index_range.is_some() && format.drm_families.is_empty();
@@ -286,6 +336,7 @@ fn choose(response: Response, agent: &str) -> Result<Stream, StreamError> {
         audio: Source { url, agent: agent.into(), header_end, gain: (-loudness).clamp(-24.0, 6.0) },
         video,
         duration: response.video_details.length_seconds.parse().unwrap_or(0.0),
+        shaky: false,
     })
 }
 
@@ -346,6 +397,24 @@ mod tests {
         assert_eq!(choose(response(doubted), "a"), Err(StreamError::Doubted));
         let aged = json!({ "playabilityStatus": { "status": "LOGIN_REQUIRED", "desktopLegacyAgeGateReason": 1 } });
         assert_eq!(choose(response(aged), "a"), Err(StreamError::AgeLimited));
+    }
+
+    #[test]
+    fn a_client_whose_addresses_are_turned_back_is_asked_last() {
+        let choose = |late, answers: [Result<u8, StreamError>; 2]| {
+            let mut asked = Vec::new();
+            let found = pick(late, |client| {
+                asked.push(client);
+                answers[client].clone().map(|stream| (stream, Duration::ZERO))
+            });
+            (found.map(|(client, stream, _)| (client, stream)), asked)
+        };
+        let refused = |reason: &str| Err(StreamError::Refused(reason.into()));
+        assert_eq!(choose([false, false], [Ok(1), Ok(2)]), (Ok((0, 1)), vec![0]));
+        assert_eq!(choose([true, false], [Ok(1), Ok(2)]), (Ok((1, 2)), vec![1]));
+        assert_eq!(choose([true, false], [Ok(1), refused("b")]), (Ok((0, 1)), vec![1, 0]));
+        assert_eq!(choose([true, true], [Ok(1), Ok(2)]), (Ok((0, 1)), vec![0]));
+        assert_eq!(choose([false, false], [refused("a"), refused("b")]).0, Err(StreamError::Refused("a".into())));
     }
 
     #[test]

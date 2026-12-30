@@ -1,0 +1,77 @@
+# TuneBolt.dmg: Apple ve Intel işlemciler için derlenir, birleştirilir, iki tür Mac'te kurulup açılır.
+name: Mac
+
+on:
+  workflow_call:
+    outputs:
+      ready:
+        description: .dmg derlendiği makinede denendi
+        value: ${{ jobs.build.outputs.ready }}
+      broken:
+        description: Öteki işlemcide açılmadı
+        value: ${{ jobs.try.outputs.broken }}
+  workflow_dispatch:
+  push:
+    branches: ["dev/**"]
+    paths: ["packaging/macos.sh", "packaging/try-mac.sh", "packaging/dmg/**", "packaging/Info.plist", "src/system/dock.rs", "assets/icon.icns", ".github/workflows/mac.yml"]
+
+permissions:
+  contents: read
+
+env:
+  RUST: 1.100.1
+
+jobs:
+  # GitHub'da boş Mac zor bulunuyor; derleme, paketleme ve ilk deneme bu yüzden tek makinede sırayla yapılır.
+  # Intel makine yavaştır (bir saat) ama Apple işlemcili olandan daha kolay bulunur, ikisi için de derler.
+  build:
+    runs-on: macos-15-intel
+    outputs:
+      ready: ${{ steps.tried.outcome == 'success' }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          rustup toolchain install "$RUST" --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+          rustup default "$RUST"
+      - run: cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - run: bash packaging/macos.sh out target/{aarch64,x86_64}-apple-darwin/release/tunebolt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dmg
+          path: out/TuneBolt.dmg
+          if-no-files-found: error
+          retention-days: 7
+      - id: tried
+        run: bash packaging/try-mac.sh out/TuneBolt.dmg pictures
+        timeout-minutes: 10
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-intel
+          path: pictures
+          retention-days: 3
+
+  # Makine bulunmazsa yayın beklemez; bulunup da deneme geçmezse yayınlanmaz.
+  try:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    outputs:
+      broken: ${{ steps.failed.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dmg
+      - run: bash packaging/try-mac.sh TuneBolt.dmg pictures
+      - id: failed
+        if: failure()
+        run: echo "Apple işlemcili Mac'te deneme geçmedi"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-apple
+          path: pictures
+          retention-days: 3

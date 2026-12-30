@@ -22,7 +22,17 @@ makensis -DVERSION=1.0.0 -DPROGRAM="$PWD/target/x86_64-pc-windows-gnu/release/tu
 
 A normal build with Visual Studio's tools works too.
 
-`packaging/linux.sh` makes the `.deb` and the `.tar.gz`, `packaging/macos.sh` makes `TuneBolt.app`.
+`packaging/linux.sh` makes the `.deb` and the `.tar.gz`.
+
+**The Mac file** is made on a Mac. Two builds, for Apple and Intel processors, become one app:
+
+```
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --release --target aarch64-apple-darwin --target x86_64-apple-darwin
+packaging/macos.sh out target/{aarch64,x86_64}-apple-darwin/release/tunebolt   # out/TuneBolt.dmg
+```
+
+`packaging/try-mac.sh TuneBolt.dmg pictures` installs it and goes through opening, closing, the Dock and quitting. The "Mac" workflow does all of this on GitHub's Macs, and the "Release" workflow adds the result to the release. If no Mac was free at that time, run "Release" again by hand; it only adds the missing file.
 
 Discord and Last.fm need keys of your own at build time. Without them the two services stay hidden: `TUNEBOLT_DISCORD_APP`, `TUNEBOLT_LASTFM_KEY`, `TUNEBOLT_LASTFM_SECRET`.
 

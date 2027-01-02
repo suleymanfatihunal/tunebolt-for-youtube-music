@@ -66,6 +66,7 @@ Opens
 
 # Tüm kullanıcılar: kendi kopyasının yerine geçer, sonraki kurulum da orada kalır.
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run TuneBolt "`"$($me.folder)\TuneBolt.exe`" --tray"
 Run $Setup "/S /ALLUSERS"
 Installed $all $me 2

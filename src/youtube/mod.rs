@@ -7,7 +7,6 @@ pub use parse::clock;
 pub mod stream;
 
 use std::sync::{LazyLock, Mutex, PoisonError};
-use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -52,22 +51,31 @@ pub fn visitor() -> Option<String> {
 }
 
 fn request(endpoint: &str, mut body: Value) -> Result<Value> {
-    let turn = account::turn();
-    // Site geçerli bir oturumu ara sıra tanımaz; tek yanıta bakıp kullanıcıdan yeniden oturum açması istenmez.
-    let answer = match ask(endpoint, &mut body)? {
-        Answer::Known(response) => return Ok(response),
-        Answer::SignedOut(_) => {
-            std::thread::sleep(Duration::from_secs(1));
-            ask(endpoint, &mut body)?
-        }
-    };
-    match answer {
-        Answer::Known(response) => Ok(response),
-        Answer::SignedOut(response) => {
-            account::expire(turn);
-            response.map_or_else(|| ask(endpoint, &mut body)?.response(), Ok)
-        }
+    let asked = account::moment();
+    if let Answer::Known(response) = ask(endpoint, &mut body)? {
+        return Ok(response);
     }
+    // Site geçerli bir oturumu da ara sıra tanımaz; kullanıcıdan hemen yeniden oturum açması istenmez.
+    account::freshen(asked);
+    let response = match ask(endpoint, &mut body)? {
+        Answer::Known(response) => return Ok(response),
+        Answer::SignedOut(response) => response,
+    };
+    let code = if response.is_some() { "oturumsuz yanıt" } else { "401" };
+    log::warn!("site oturumu tanımıyor: {endpoint}, {code}");
+    // Her uç güvenilir yanıt vermez; son sözü hesap menüsü söyler.
+    if account::headers().is_some_and(|(_, headers)| matches!(knows(&headers), Ok(false))) {
+        account::expire(asked);
+    }
+    response.map_or_else(|| ask(endpoint, &mut body)?.response(), Ok)
+}
+
+/// Site bu oturumun hesabını tanıyor mu.
+fn knows(headers: &[(&str, String)]) -> Result<bool> {
+    Ok(match ask_as("account/account_menu", &mut json!({}), Some(headers))?.0 {
+        Answer::Known(_) => true,
+        Answer::SignedOut(response) => response.as_ref().and_then(parse::account).is_some(),
+    })
 }
 
 enum Answer {
@@ -86,6 +94,16 @@ impl Answer {
 }
 
 fn ask(endpoint: &str, body: &mut Value) -> Result<Answer> {
+    let signed = account::headers();
+    let (answer, cookies) = ask_as(endpoint, body, signed.as_ref().map(|(_, headers)| headers.as_slice()))?;
+    if let (Some((turn, _)), Answer::Known(_)) = (signed, &answer) {
+        account::renew(turn, &cookies);
+    }
+    Ok(answer)
+}
+
+/// Verilen oturumla ya da oturumsuz sorar; sitenin yenilediği çerezleri de verir.
+fn ask_as(endpoint: &str, body: &mut Value, signed: Option<&[(&str, String)]>) -> Result<(Answer, Vec<String>)> {
     let Locale { language, country, visitor } = locale();
     body["context"] = json!({
         "client": {
@@ -100,28 +118,24 @@ fn ask(endpoint: &str, body: &mut Value) -> Result<Answer> {
     if let Some(visitor) = &visitor {
         headers.push(("X-Goog-Visitor-Id", visitor));
     }
-    let signed = account::headers();
-    headers.extend(signed.iter().flatten().map(|(name, value)| (*name, value.as_str())));
+    headers.extend(signed.iter().copied().flatten().map(|(name, value)| (*name, value.as_str())));
     let url = format!("{}/{endpoint}?prettyPrint=false", net::service("API", API));
     // Yanıtı kaybolan oluşturma isteği yinelenirse iki liste oluşur.
     let attempts = if endpoint == "playlist/create" { 1 } else { 3 };
     let result = net::retry(attempts, || net::post_for_cookies::<_, Value>(&url, &headers, &*body));
     if signed.is_some() && matches!(result, Err(net::NetError::Status(401))) {
-        return Ok(Answer::SignedOut(None));
+        return Ok((Answer::SignedOut(None), Vec::new()));
     }
     let (response, cookies) = result?;
-    if signed.is_some() {
-        if parse::logged_out(&response) {
-            return Ok(Answer::SignedOut(Some(response)));
-        }
-        account::renew(&cookies);
+    if signed.is_some() && parse::logged_out(&response) {
+        return Ok((Answer::SignedOut(Some(response)), Vec::new()));
     }
     if visitor.is_none()
         && let Some(found) = response["responseContext"]["visitorData"].as_str()
     {
         LOCALE.lock().unwrap_or_else(PoisonError::into_inner).visitor.get_or_insert_with(|| found.into());
     }
-    Ok(Answer::Known(response))
+    Ok((Answer::Known(response), cookies))
 }
 
 fn ensure_visitor() -> Result<()> {
@@ -189,7 +203,7 @@ pub fn remember(video_id: &str) -> Result<()> {
     let player = request("player", json!({ "videoId": video_id }))?;
     let address = player["playbackTracking"]["videostatsPlaybackUrl"]["baseUrl"].as_str();
     let address = address.filter(|address| address.starts_with("https://")).ok_or(net::NetError::Unexpected)?;
-    let Some(signed) = account::headers() else { return Ok(()) };
+    let Some((_, signed)) = account::headers() else { return Ok(()) };
     let headers: Vec<(&str, &str)> = signed.iter().map(|(name, value)| (*name, value.as_str())).collect();
     let playback: String = std::iter::repeat_with(fastrand::alphanumeric).take(16).collect();
     net::visit(&format!("{address}&ver=2&c=WEB_REMIX&cpn={playback}"), &headers)

@@ -359,6 +359,7 @@
  "New versions are looked for on GitHub. Nothing about you is sent.": "Versi baru dicari di GitHub. Tidak ada informasi tentang Anda yang dikirim.",
  "TuneBolt was updated to version {0}": "TuneBolt diperbarui ke versi {0}",
  "The update couldn't be installed": "Pembaruan tidak dapat dipasang",
+ "The update needs administrator permission": "Pembaruan memerlukan izin administrator",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube tidak membuka {0} saat ini. Coba lagi sebentar lagi.",
  "{0} is age-restricted and can't be played here": "{0} dibatasi usia dan tidak dapat diputar di sini",
  "{0} is age-restricted. Sign in to play it.": "{0} dibatasi usia. Login untuk memutarnya.",

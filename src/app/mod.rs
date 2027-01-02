@@ -187,6 +187,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         settings,
     };
     state.dress();
+    state.player.send(audio::Command::Device(state.settings.device.clone()));
     state.apply_sound();
     state.restore();
     state.open_section(0);
@@ -220,6 +221,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     if trial::on() {
         trial::schedule();
     } else {
+        youtube::account::look_after(|| {
+            let _ = slint::invoke_from_event_loop(|| core(Core::account_returned));
+        });
         // İlk görüntüyü geciktirmesin diye pencereden sonra.
         Timer::single_shot(Duration::from_millis(1), || {
             core(|core| {
@@ -412,7 +416,6 @@ impl Core {
 
     fn apply_sound(&self) {
         let settings = &self.settings;
-        self.player.send(audio::Command::Device(settings.device.clone()));
         self.player.send(audio::Command::Volume(if settings.muted { 0.0 } else { settings.volume }));
         self.send_speed();
         self.player.send(audio::Command::Normalize(settings.normalize));

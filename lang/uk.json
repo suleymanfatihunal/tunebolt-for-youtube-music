@@ -359,6 +359,7 @@
  "New versions are looked for on GitHub. Nothing about you is sent.": "Нові версії шукаються на GitHub. Нічого про вас не надсилається.",
  "TuneBolt was updated to version {0}": "TuneBolt оновлено до версії {0}",
  "The update couldn't be installed": "Не вдалося встановити оновлення",
+ "The update needs administrator permission": "Для оновлення потрібен дозвіл адміністратора",
  "YouTube didn't open {0} right now. Try again in a moment.": "YouTube зараз не відкрив {0}. Спробуйте ще раз трохи згодом.",
  "{0} is age-restricted and can't be played here": "{0} має вікове обмеження, тут це не відтворити",
  "{0} is age-restricted. Sign in to play it.": "{0}: є вікове обмеження. Увійдіть, щоб слухати.",

@@ -63,6 +63,9 @@ pub enum UpdateError {
     /// İmza, dosyaya ya da sürüme uymuyor.
     Signature,
     Disk(io::Error),
+    /// Program tüm kullanıcılar için kurulu ve yönetici izni verilmedi.
+    #[cfg_attr(not(windows), expect(dead_code, reason = "yalnızca Windows'ta sorulur"))]
+    Denied,
 }
 
 impl fmt::Display for UpdateError {
@@ -71,6 +74,7 @@ impl fmt::Display for UpdateError {
             Self::Net(error) => error.fmt(f),
             Self::Signature => f.write_str("imza doğrulanamadı"),
             Self::Disk(error) => error.fmt(f),
+            Self::Denied => f.write_str("yönetici izni verilmedi"),
         }
     }
 }
@@ -128,8 +132,90 @@ fn beside() -> io::Result<(PathBuf, PathBuf, PathBuf)> {
     Ok((program, new, old))
 }
 
+/// Doğrulanmış yeni programı kurar. Program klasörüne yalnızca yönetici yazabiliyorsa Windows izin sorar.
+pub fn install(content: &[u8], file: &File, version: &str) -> Result<(), UpdateError> {
+    match replace(content) {
+        #[cfg(windows)]
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            elevated::ask(content, &file.signature, version)
+        }
+        result => {
+            let _ = (file, version);
+            result.map_err(UpdateError::Disk)
+        }
+    }
+}
+
+/// Tüm kullanıcılar için kurulu programın güncellenmesi. Klasöre yazmak için bu program kendini yönetici olarak bir
+/// kez daha açar; o kopya dosyayı imzasıyla baştan doğrular, kullanıcının klasöründe duran hiçbir şeye güvenmez.
+#[cfg(windows)]
+mod elevated {
+    use std::path::Path;
+
+    use serde::Serialize;
+
+    use super::*;
+    use crate::{store, system};
+
+    const REPLACE: &str = "--replace";
+    const PROGRAM: &str = "TuneBolt.new";
+    const PAPERS: &str = "TuneBolt.json";
+
+    #[derive(Serialize, Deserialize)]
+    struct Papers {
+        version: String,
+        signature: String,
+    }
+
+    pub fn ask(content: &[u8], signature: &str, version: &str) -> Result<(), UpdateError> {
+        let folder = store::FOLDER.join("update");
+        let papers = Papers { version: version.into(), signature: signature.into() };
+        let hand = || {
+            fs::create_dir_all(&folder)?;
+            fs::write(folder.join(PROGRAM), content)?;
+            fs::write(folder.join(PAPERS), serde_json::to_vec(&papers)?)?;
+            system::run_elevated(&beside()?.0, &format!("{REPLACE} \"{}\"", folder.display()))
+        };
+        let result = hand();
+        let _ = fs::remove_dir_all(&folder);
+        match result.map_err(UpdateError::Disk)? {
+            Some(0) => Ok(()),
+            Some(code) => Err(UpdateError::Disk(io::Error::other(format!("yetkili kopya {code} ile bitti")))),
+            None => Err(UpdateError::Denied),
+        }
+    }
+
+    /// Program yetkili kopya olarak açıldıysa işini yapar ve çıkış kodunu verir.
+    pub fn serve() -> Option<i32> {
+        let mut arguments = env::args_os().skip(1);
+        if arguments.next()? != REPLACE {
+            return None;
+        }
+        let done = arguments.next().and_then(|folder| take(Path::new(&folder)));
+        Some(i32::from(done.is_none()))
+    }
+
+    fn take(folder: &Path) -> Option<()> {
+        let papers: Papers = serde_json::from_slice(&fs::read(folder.join(PAPERS)).ok()?).ok()?;
+        let mut content = Vec::new();
+        fs::File::open(folder.join(PROGRAM)).ok()?.take(LARGEST).read_to_end(&mut content).ok()?;
+        // Eski bir sürümü geri koydurmak da olmaz.
+        if numbers(&papers.version)? <= numbers(CURRENT)? {
+            return None;
+        }
+        verify(&content, &papers.signature, &papers.version, &net::service("UPDATE_KEY", KEY))?;
+        replace(&content).ok()?;
+        system::note_version(&papers.version);
+        // Eski dosya hâlâ çalışıyor; kullanıcının kendisi de sonradan silemez.
+        system::delete_at_restart(&beside().ok()?.2);
+        Some(())
+    }
+}
+#[cfg(windows)]
+pub use elevated::serve as serve_elevated;
+
 /// Yeni programı çalışanın yerine koyar. Çalışan dosya silinemez ama adı değiştirilebilir.
-pub fn replace(content: &[u8]) -> io::Result<()> {
+fn replace(content: &[u8]) -> io::Result<()> {
     let (program, new, old) = beside()?;
     fs::write(&new, content)?;
     fs::set_permissions(&new, fs::metadata(&program)?.permissions())?;

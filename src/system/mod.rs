@@ -19,7 +19,10 @@ pub use signin_window::is_sign_in_window;
 #[cfg(windows)]
 pub use site_window::is_site_window;
 #[cfg(windows)]
-pub use windows::{MediaCard, first_instance, note_version, notify, prepare, seal, set_autostart, set_pace, unseal};
+pub use windows::{
+    MediaCard, delete_at_restart, first_instance, note_version, notify, prepare, run_elevated, seal, set_autostart,
+    set_pace, unseal,
+};
 
 #[cfg(not(windows))]
 mod other;

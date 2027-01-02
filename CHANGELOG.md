@@ -2,6 +2,14 @@
 
 The notes of each version appear in the GitHub release.
 
+## 1.0.4
+
+- Sing mode, the equalizer, the speed and the other sound settings change while the song keeps playing. Before, every change closed the sound device and downloaded the song again
+- Moving within the part of a song that has already arrived doesn't download it again
+- TuneBolt now renews your sign-in by itself, as YouTube's own page does, and no longer loses the renewed one. This should end being signed out after not using it for a while
+- If YouTube doesn't recognise your sign-in, TuneBolt keeps it and tries again later instead of deleting it right away
+- Windows setup asks whether to install only for you or for all users of the computer, and whether to add a desktop shortcut. When it is installed for all users, Windows asks for administrator permission before an update
+
 ## 1.0.3
 
 - Songs no longer freeze partway. YouTube sometimes stops sending a song before it ends; TuneBolt kept asking for it until YouTube refused every song for a while. It now carries on from another address without a break

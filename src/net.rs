@@ -112,9 +112,19 @@ pub fn post_for_cookies<B: Serialize, T: DeserializeOwned>(
         request = request.header(*name, *value);
     }
     let mut response = request.send_json(body)?;
-    let cookies = response.headers().get_all("set-cookie").iter();
-    let cookies = cookies.filter_map(|cookie| Some(cookie.to_str().ok()?.to_owned())).collect();
+    let cookies = set_cookies(&response);
     Ok((response.body_mut().with_config().limit(32 << 20).read_json()?, cookies))
+}
+
+/// Yalnızca sunucunun yenilediği çerezler gereken istek
+pub fn post_for_cookies_only(url: &str, headers: &[(&str, &str)], body: &str) -> Result<Vec<String>> {
+    let request = headers.iter().fold(AGENT.post(url), |request, (name, value)| request.header(*name, *value));
+    Ok(set_cookies(&request.send(body)?))
+}
+
+fn set_cookies(response: &ureq::http::Response<ureq::Body>) -> Vec<String> {
+    let cookies = response.headers().get_all("set-cookie").iter();
+    cookies.filter_map(|cookie| Some(cookie.to_str().ok()?.to_owned())).collect()
 }
 
 /// Kısa kesintilerde birkaç kez dener. Sunucunun kesin yanıtları (403 gibi) yeniden denenmez.

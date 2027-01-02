@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 pub const BANDS: [f32; 10] = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
 /// Bir bandın en çok ne kadar açılıp kısılabileceği (dB).
 pub const BAND_RANGE: f32 = 12.0;
+/// Solistin sesi bütün aralığı bu kadar saniyede kısılır ya da açılır.
+const VOCALS_FADE: f32 = 0.08;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -63,6 +65,8 @@ pub struct Chain {
     preamp: f32,
     equalizer: bool,
     vocals: f32,
+    /// `vocals` buna yumuşakça varır; açıp kapatmak ya da kaydırmak "tık" sesi çıkarmaz.
+    wanted_vocals: f32,
     low: Biquad,
     high: Biquad,
 }
@@ -77,6 +81,7 @@ impl Chain {
             preamp: 1.0,
             equalizer: false,
             vocals: 1.0,
+            wanted_vocals: 1.0,
             low: Biquad::default(),
             high: Biquad::default(),
         };
@@ -97,15 +102,17 @@ impl Chain {
 
     /// 1: şarkı olduğu gibi, 0: ortadaki ses (çoğunlukla solist) en kısık.
     pub fn set_vocals(&mut self, level: f32) {
-        self.vocals = level.clamp(0.0, 1.0);
+        self.wanted_vocals = level.clamp(0.0, 1.0);
     }
 
     pub fn process(&mut self, samples: &mut [f32], gain: f32) {
-        let sing = self.vocals < 0.999;
+        let sing = self.vocals.min(self.wanted_vocals) < 0.999;
+        let step = 1.0 / (self.rate * VOCALS_FADE);
         let gain = if self.equalizer { gain * self.preamp } else { gain };
         for frame in samples.as_chunks_mut::<2>().0 {
             if sing {
                 // Solist genelde iki kanalda eşittir. Bas ve tizler kalsın diye yalnızca orta bant kısılır.
+                self.vocals += (self.wanted_vocals - self.vocals).clamp(-step, step);
                 let middle = (frame[0] + frame[1]) * 0.5;
                 let low = self.low.run(0, middle);
                 let below = self.high.run(0, middle);
@@ -269,6 +276,25 @@ mod tests {
         };
         assert!(reduced(1.0) < 0.35, "{}", reduced(1.0));
         assert!((reduced(-1.0) - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn sing_mode_comes_and_goes_without_a_click() {
+        let mut chain = Chain::new(48000);
+        let input = tone(1000.0, 48000.0, 48000, 1.0);
+        let steepest = |samples: &[f32]| {
+            let left: Vec<f32> = samples.iter().step_by(2).copied().collect();
+            left.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0.0, f32::max)
+        };
+        for wanted in [0.0, 1.0] {
+            // Süzgeçler otursun diye önce bir parça çalınır; açılış dalganın tepesine denk gelir.
+            chain.process(&mut input[..24_024].to_vec(), 1.0);
+            chain.set_vocals(wanted);
+            let mut output = input[24_024..].to_vec();
+            chain.process(&mut output, 1.0);
+            assert!(steepest(&output) < steepest(&input) * 1.05, "{wanted}: {}", steepest(&output));
+        }
+        assert!((chain.vocals - 1.0).abs() < 1e-6);
     }
 
     #[test]

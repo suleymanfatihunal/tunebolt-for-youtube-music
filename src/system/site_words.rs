@@ -17,6 +17,8 @@ pub enum Order {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Opening {
     pub token: u64,
+    /// Oturumun sırası; çerezler yalnızca aynı oturuma geri yazılır.
+    pub turn: u64,
     pub video: String,
     pub state: State,
     /// Kullanıcı bu çalışmada YouTube'un içerik uyarısını onayladı.
@@ -44,7 +46,7 @@ pub enum Word {
     Note(String),
     Trouble(String),
     Page(PageWord),
-    /// Site oturumun çerezlerini yenilemiş olabilir.
+    /// Site bu sıradaki oturumun çerezlerini yeniledi.
     Cookies(u64, Vec<(String, String)>),
     /// Kullanıcı YouTube'un sorusunu yanıtlamadan pencereyi kapattı.
     Closed(u64),
@@ -86,7 +88,6 @@ pub enum PageNews {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SiteNews {
     Page(PageNews),
-    Cookies(Vec<(String, String)>),
     Closed,
     /// Sayfa açılamadı ya da süreci bitti.
     Lost,

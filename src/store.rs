@@ -1,7 +1,7 @@
 //! Ayarlar ve son oturum. Uygulama klasöründe JSON olarak durur; yarım kalan yazma eskisini bozmaz.
 
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -198,20 +198,30 @@ pub fn save_themes<T: Serialize>(themes: &T) {
 
 /// Oturum ve hizmet anahtarları yalnızca bu bilgisayar kullanıcısının açabileceği biçimde saklanır.
 fn load_secret<T: DeserializeOwned>(name: &str) -> Option<T> {
-    let sealed = fs::read(FOLDER.join(name)).ok()?;
-    serde_json::from_slice(&system::unseal(&sealed)?).ok()
+    let sealed = match fs::read(FOLDER.join(name)) {
+        Ok(sealed) => sealed,
+        Err(error) if error.kind() == ErrorKind::NotFound => return None,
+        Err(error) => {
+            log::warn!("{name} okunamadı: {error}");
+            return None;
+        }
+    };
+    let content = system::unseal(&sealed).and_then(|content| serde_json::from_slice(&content).ok());
+    if content.is_none() {
+        log::warn!("{name} açılamadı");
+    }
+    content
 }
 
 fn save_secret<T: Serialize>(name: &str, content: Option<&T>) {
     let path = FOLDER.join(name);
-    let sealed = content.and_then(|content| system::seal(&serde_json::to_vec(content).ok()?));
-    let result = match sealed {
-        Some(sealed) => write(&path, &sealed),
-        None => fs::remove_file(&path),
+    let Some(content) = content else {
+        let _ = fs::remove_file(&path);
+        return;
     };
-    if let Err(error) = result
-        && content.is_some()
-    {
+    // Şifrelenemezse eldeki dosya durur; bir sonraki yazma düzeltebilir.
+    let Some(sealed) = serde_json::to_vec(content).ok().and_then(|content| system::seal(&content)) else { return };
+    if let Err(error) = write(&path, &sealed) {
         log::warn!("{name} saklanamadı: {error}");
     }
 }

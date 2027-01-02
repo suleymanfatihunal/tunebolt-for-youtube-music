@@ -2,6 +2,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -10,12 +11,13 @@ use super::*;
 const TONE: &[u8] = include_bytes!("../../tests/fixtures/tone.mp4");
 const RATE: u32 = 48000;
 
-/// Aralık isteklerine yanıt verir; `/dead` hep 403 döner.
-fn serve() -> std::io::Result<String> {
+/// Aralık isteklerine yanıt verir ve onları sayar; `/dead` hep 403 döner.
+fn serve(count: Arc<AtomicUsize>) -> std::io::Result<String> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let address = format!("http://{}", listener.local_addr()?);
     std::thread::spawn(move || {
         for mut stream in listener.incoming().flatten() {
+            count.fetch_add(1, Ordering::Relaxed);
             let mut buffer = [0; 2048];
             let length = stream.read(&mut buffer).unwrap_or(0);
             let head = String::from_utf8_lossy(&buffer[..length]).to_lowercase();
@@ -45,6 +47,7 @@ struct Rig {
     taps: Receiver<Tap>,
     tap: Option<Tap>,
     url: String,
+    requests: Arc<AtomicUsize>,
 }
 
 impl Rig {
@@ -57,7 +60,9 @@ impl Rig {
             },
             |_| Box::new(Speaker(taps)),
         );
-        Self { player, events: inbox, taps: opened, tap: None, url: serve().unwrap_or_default() }
+        let requests = Arc::new(AtomicUsize::new(0));
+        let url = serve(Arc::clone(&requests)).unwrap_or_default();
+        Self { player, events: inbox, taps: opened, tap: None, url, requests }
     }
 
     fn source(&self, path: &str) -> Source {
@@ -153,6 +158,69 @@ fn plays_seeks_and_moves_to_the_next_song_without_a_gap() {
     assert!(quiet <= 8, "arada {} ms sessizlik", quiet * 10);
     assert!(rig.wait(&Event::Started(2)));
     assert!((rig.seconds() - 0.5).abs() < 0.15, "{}", rig.seconds());
+}
+
+/// Sessiz geçen en uzun süre (ms).
+fn longest_silence(samples: &[f32]) -> usize {
+    let quiet = samples.chunks(48).map(|chunk| chunk.iter().all(|sample| sample.abs() < 1e-3));
+    quiet.fold((0, 0), |(longest, now), quiet| (longest.max(now), if quiet { now + 1 } else { 0 })).0
+}
+
+#[test]
+fn sound_settings_never_interrupt_the_song() {
+    let mut rig = Rig::new();
+    rig.player.send(Command::Load { token: 1, source: rig.source("/a"), start: 0.0 });
+    rig.player.send(Command::Play);
+    rig.listen(1.0);
+    let requests = rig.requests.load(Ordering::Relaxed);
+    for level in [0.1, 1.0, 0.4, 0.0] {
+        rig.player.send(Command::Vocals(level));
+        rig.player.send(Command::Equalizer(Equalizer::default()));
+        rig.player.send(Command::Normalize(true));
+        rig.player.send(Command::Device(None));
+        let heard = rig.listen(0.3);
+        assert!(longest_silence(&heard) < 5, "{level}: {} ms sessizlik", longest_silence(&heard));
+    }
+    assert!((rig.seconds() - 2.2).abs() < 0.05, "{}", rig.seconds());
+    assert!(rig.taps.try_recv().is_err(), "kart yeniden açıldı");
+    assert_eq!(rig.requests.load(Ordering::Relaxed), requests);
+}
+
+#[test]
+fn what_was_downloaded_is_used_again() {
+    let mut rig = Rig::new();
+    rig.player.send(Command::Load { token: 1, source: rig.source("/a"), start: 0.0 });
+    rig.player.send(Command::Preload { token: 2, source: rig.source("/b") });
+    rig.player.send(Command::Play);
+    rig.listen(1.0);
+    std::thread::sleep(Duration::from_millis(200));
+    let requests = rig.requests.load(Ordering::Relaxed);
+    // İleri, biraz geri, hız ve aygıt değişimi: hepsi eldeki sesle sürer.
+    for (wanted, tone) in [(8.0, 880.0), (7.0, 880.0), (9.3, 880.0)] {
+        rig.player.send(Command::Seek(wanted));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(close(frequency(&rig.listen(0.5)), tone), "{wanted}");
+        assert!((rig.seconds() - wanted - 0.5).abs() < 0.05, "{wanted}: {}", rig.seconds());
+    }
+    rig.player.send(Command::Speed(1.25, 1.25));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(close(frequency(&rig.listen(0.5)), 1100.0));
+    rig.player.send(Command::Device(Some("öteki".into())));
+    rig.tap = None;
+    assert!(close(frequency(&rig.listen(0.3)), 1100.0));
+    assert_eq!(rig.requests.load(Ordering::Relaxed), requests);
+}
+
+#[test]
+fn what_was_not_downloaded_is_asked_for() {
+    let mut rig = Rig::new();
+    rig.player.send(Command::Load { token: 1, source: rig.source("/a"), start: 10.5 });
+    rig.player.send(Command::Play);
+    assert!(close(frequency(&rig.listen(0.5)), 880.0));
+    rig.player.send(Command::Seek(1.0));
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(close(frequency(&rig.listen(0.5)), 440.0));
+    assert!((rig.seconds() - 1.5).abs() < 0.05, "{}", rig.seconds());
 }
 
 #[test]
@@ -267,6 +335,7 @@ fn a_part_of_the_song_repeats() {
     rig.listen(5.0);
     assert!((0.9..2.7).contains(&rig.seconds()), "{}", rig.seconds());
     rig.player.send(Command::Loop(None));
+    std::thread::sleep(Duration::from_millis(150));
     rig.listen(2.5);
     assert!(rig.seconds() > 2.9, "{}", rig.seconds());
 }

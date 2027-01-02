@@ -32,6 +32,10 @@ fn main() -> Result<(), slint::PlatformError> {
     if system::is_sign_in_window() || system::is_site_window() {
         return Ok(());
     }
+    #[cfg(windows)]
+    if let Some(code) = update::serve_elevated() {
+        std::process::exit(code);
+    }
     if !update::after_old(|| system::first_instance(app::reopen)) {
         return Ok(());
     }

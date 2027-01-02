@@ -61,7 +61,7 @@ Most YouTube Music desktop apps are the website in a browser window. TuneBolt is
 
 ## Install
 
-**Windows 10 and 11.** Run [TuneBolt-setup.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe). It needs no administrator rights. If you would rather not install anything, [TuneBolt.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) is the whole app in one file.
+**Windows 10 and 11.** Run [TuneBolt-setup.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt-setup.exe). You choose whether it is installed only for you, which needs no administrator rights, or for all users of the computer, and whether it adds a desktop shortcut. If you would rather not install anything, [TuneBolt.exe](https://github.com/suleymanfatihunal/tunebolt-for-youtube-music/releases/latest/download/TuneBolt.exe) is the whole app in one file.
 
 Windows may say **"Windows protected your PC"**, because the files have no paid code signing certificate. Choose **More info**, then **Run anyway**.
 

@@ -19,6 +19,8 @@ pub const HELPER: &str = "--site-player";
 const IDLE: Duration = Duration::from_secs(30);
 
 type News = Arc<dyn Fn(u64, SiteNews) + Send + Sync>;
+/// Yenilenen çerezler, çalan şarkı değişmiş olsa da oturuma yazılır.
+type Keep = fn(u64, Vec<(String, String)>);
 
 /// Sayfanın uzaktan kumandası; süreci kendi iş parçacığı açar ve kapatır.
 pub struct SitePlayer {
@@ -27,11 +29,11 @@ pub struct SitePlayer {
 
 impl SitePlayer {
     /// Sayfayı açacak bileşen kurulu değilse yoktur.
-    pub fn new(news: impl Fn(u64, SiteNews) + Send + Sync + 'static) -> Option<Self> {
+    pub fn new(keep: Keep, news: impl Fn(u64, SiteNews) + Send + Sync + 'static) -> Option<Self> {
         helper()?;
         let (orders, inbox) = mpsc::channel();
         let started =
-            std::thread::Builder::new().name("site".into()).spawn(move || run(&inbox, &(Arc::new(news) as News)));
+            std::thread::Builder::new().name("site".into()).spawn(move || run(&inbox, keep, &(Arc::new(news) as News)));
         started.inspect_err(|error| log::error!("site iş parçacığı: {error}")).ok()?;
         Some(Self { orders })
     }
@@ -77,7 +79,7 @@ fn helper() -> Option<Command> {
     None
 }
 
-fn run(orders: &Receiver<Order>, news: &News) {
+fn run(orders: &Receiver<Order>, keep: Keep, news: &News) {
     let mut helper: Option<Helper> = None;
     let mut resting = true;
     loop {
@@ -98,7 +100,7 @@ fn run(orders: &Receiver<Order>, news: &News) {
                 if sent {
                     continue;
                 }
-                helper = Helper::start(Arc::clone(news))
+                helper = Helper::start(keep, Arc::clone(news))
                     .and_then(|mut helper| helper.tell(&order).map(|()| helper))
                     .inspect_err(|error| {
                         log::warn!("YouTube sayfası açılamadı: {error}");
@@ -107,7 +109,7 @@ fn run(orders: &Receiver<Order>, news: &News) {
                     .ok();
             }
             Order::Warm if helper.is_none() => {
-                helper = Helper::start(Arc::clone(news))
+                helper = Helper::start(keep, Arc::clone(news))
                     .and_then(|mut helper| helper.tell(&order).map(|()| helper))
                     .inspect_err(|error| log::warn!("YouTube sayfası hazırlanamadı: {error}"))
                     .ok();
@@ -147,7 +149,7 @@ impl Drop for Helper {
 }
 
 impl Helper {
-    fn start(news: News) -> Result<Self> {
+    fn start(keep: Keep, news: News) -> Result<Self> {
         let mut process = helper()
             .ok_or(ErrorKind::NotFound)?
             .stdin(Stdio::piped())
@@ -165,7 +167,7 @@ impl Helper {
                 match serde_json::from_str(&line) {
                     Ok(Word::Note(text)) => log::info!("YouTube sayfası: {text}"),
                     Ok(Word::Trouble(text)) => log::warn!("YouTube sayfası: {text}"),
-                    Ok(Word::Cookies(token, cookies)) => news(token, SiteNews::Cookies(cookies)),
+                    Ok(Word::Cookies(turn, cookies)) => keep(turn, cookies),
                     Ok(Word::Closed(token)) => news(token, SiteNews::Closed),
                     Ok(Word::Page(PageWord { token, news: word })) => news(token, SiteNews::Page(word)),
                     // İçinde çerez olabilir; kendisi yazılmaz.

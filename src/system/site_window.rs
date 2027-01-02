@@ -52,7 +52,7 @@ const ARGUMENTS: &str = "--autoplay-policy=no-user-gesture-required \
     --disable-features=HardwareMediaKeyHandling,MediaSessionService,CalculateNativeWinOcclusion";
 const WM_ORDER: u32 = WM_APP + 1;
 const COOKIES: usize = 1;
-const COOKIES_EVERY_MS: u32 = 60_000;
+const COOKIES_EVERY_MS: u32 = 5000;
 /// Site oturumu tazelemek için bir an Google'a uğrayabilir; bu süre içinde dönmesi beklenir.
 const RETURN: usize = 2;
 const RETURN_MS: u32 = 5000;
@@ -100,6 +100,8 @@ struct Window {
     begun: Cell<bool>,
     /// YouTube'un sorusu ekranda
     asking: Cell<bool>,
+    /// Uygulamanın son verdiği ve tarayıcıda son görülen çerezler
+    given_cookies: RefCell<Vec<(String, String)>>,
     told_cookies: RefCell<Vec<(String, String)>>,
 }
 
@@ -122,6 +124,7 @@ fn run() -> Result<()> {
         script: RefCell::default(),
         begun: Cell::default(),
         asking: Cell::default(),
+        given_cookies: RefCell::default(),
         told_cookies: RefCell::default(),
     });
     // SAFETY: Bütün çağrılar pencerenin iş parçacığında; `state` ileti döngüsü bitene kadar yaşar.
@@ -448,7 +451,7 @@ impl Window {
         let (script, page) = {
             let opening = self.opening.borrow();
             let Some(opening) = &*opening else { return Ok(()) };
-            put_cookies(&view, &opening.cookies)?;
+            self.give_cookies(&view, &opening.cookies)?;
             let Opening { token, state, confirmed, .. } = *opening;
             let handed = Handed { token, video: &opening.video, state, confirmed };
             let handed = serde_json::to_string(&handed).map_err(|_| Error::empty())?;
@@ -528,18 +531,33 @@ impl Window {
         say(&Word::Page(PageWord { token, news }));
     }
 
+    /// Site, çerezleri tarayıcıda yenilemiş olabilir; yalnızca uygulamanın son verdiğinden beri değiştirdikleri konur.
+    fn give_cookies(&self, view: &ICoreWebView2, cookies: &[(String, String)]) -> Result<()> {
+        let (given, told) = (self.given_cookies.borrow(), self.told_cookies.borrow());
+        let known = |cookie: &&(String, String)| given.contains(cookie) || told.contains(cookie);
+        let fresh: Vec<_> = cookies.iter().filter(|cookie| !known(cookie)).collect();
+        drop((given, told));
+        put_cookies(view, &fresh)?;
+        *self.given_cookies.borrow_mut() = cookies.to_vec();
+        Ok(())
+    }
+
     /// Site çerezlerini yenilemişse uygulama da yenilerini kullanmalı; yoksa saklanan oturum bir süre sonra düşer.
     fn read_cookies(self: &Rc<Self>) {
-        let Some(token) = self.opening.borrow().as_ref().map(|opening| opening.token) else { return };
+        let Some(turn) = self.opening.borrow().as_ref().map(|opening| opening.turn) else { return };
         let Some(view) = self.view.borrow().clone() else { return };
         let state = Rc::clone(self);
         let read = move |_: Result<()>, list: Option<ICoreWebView2CookieList>| {
             let Some(list) = list else { return Ok(()) };
             let cookies = list_cookies(&list)?;
-            if !cookies.is_empty() && *state.told_cookies.borrow() != cookies {
-                state.told_cookies.borrow_mut().clone_from(&cookies);
-                say(&Word::Cookies(token, cookies));
+            let known = |cookie: &(String, String)| {
+                [&state.given_cookies, &state.told_cookies].iter().any(|old| old.borrow().contains(cookie))
+            };
+            let fresh: Vec<_> = cookies.iter().filter(|cookie| !known(cookie)).cloned().collect();
+            if !fresh.is_empty() {
+                say(&Word::Cookies(turn, fresh));
             }
+            *state.told_cookies.borrow_mut() = cookies;
             Ok(())
         };
         let handler = GetCookiesCompletedHandler::create(Box::new(read));
@@ -562,7 +580,7 @@ fn site() -> std::borrow::Cow<'static, str> {
     net::service("SITE", SITE)
 }
 
-fn put_cookies(view: &ICoreWebView2, cookies: &[(String, String)]) -> Result<()> {
+fn put_cookies(view: &ICoreWebView2, cookies: &[&(String, String)]) -> Result<()> {
     // Deneme sunucusunun adresi bir alan adı değildir.
     let domain = if &*site() == SITE { w!(".youtube.com") } else { w!("127.0.0.1") };
     // SAFETY: Görünüm açık; dizeler çağrı boyunca yaşar.

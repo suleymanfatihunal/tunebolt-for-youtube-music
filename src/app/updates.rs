@@ -93,7 +93,7 @@ impl Core {
         };
         let work = move || {
             let content = update::download(&file, &release.version, progress)?;
-            update::replace(&content).map_err(UpdateError::Disk)
+            update::install(&content, &file, &release.version)
         };
         self.api.ask(work, |result| {
             core(|core| match result {
@@ -104,7 +104,10 @@ impl Core {
                 Err(error) => {
                     log::error!("güncelleme kurulamadı: {error}");
                     core.update_state(UpdateState::Available);
-                    core.toast(lang::t("The update couldn't be installed"));
+                    core.toast(match error {
+                        UpdateError::Denied => lang::t("The update needs administrator permission"),
+                        _ => lang::t("The update couldn't be installed"),
+                    });
                     // Program klasörüne yazılamıyorsa kullanıcı yeni sürümü sayfadan kendisi alabilir.
                     if matches!(error, UpdateError::Disk(_)) {
                         core.open_in_browser(update::PAGE);

@@ -16,6 +16,8 @@ use super::mp4::{self, Codec, Init, Sample};
 const GROUP: u64 = 400 << 10;
 /// Çözülmeyi bekleyen ses bundan (saniye) azsa yenisi istenir.
 const AHEAD: f64 = 25.0;
+/// Çözücü, atlanan yerden önce bu kadar paket görünce doğru sese oturur.
+const WARM_UP: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
@@ -33,7 +35,9 @@ pub struct Request {
 
 struct Block {
     data: Vec<u8>,
-    samples: VecDeque<Sample>,
+    samples: Vec<Sample>,
+    /// Sırası gelen paket
+    next: usize,
 }
 
 pub struct Deck {
@@ -44,7 +48,10 @@ pub struct Deck {
     resampler: Resampler,
     output_rate: u32,
     pitch: f32,
+    /// Alınan parçalar. Çalınan son parça da tutulur: az geriye dönmek yeniden indirmeyi gerektirmez.
     blocks: VecDeque<Block>,
+    /// `blocks` içinde çalınmakta olan
+    current: usize,
     next_segment: usize,
     waiting: Option<Part>,
     /// Sarmadan önceki isteğin geç gelen yanıtını ayırt eder.
@@ -67,6 +74,7 @@ impl Deck {
             output_rate,
             pitch,
             blocks: VecDeque::new(),
+            current: 0,
             next_segment: 0,
             waiting: None,
             generation: 0,
@@ -98,20 +106,41 @@ impl Deck {
 
     pub fn seek(&mut self, seconds: f64, output_rate: u32) {
         self.output_rate = output_rate;
-        self.generation += 1;
-        self.waiting = None;
-        self.blocks.clear();
         self.resampler = Resampler::new(1.0);
         self.update_ratio();
         self.skip_until = seconds.max(0.0);
         if let Some(init) = &self.init {
             self.skip_until = self.skip_until.min((init.duration() - 0.1).max(0.0));
-            self.next_segment = init.segment_at(self.skip_until);
         }
         self.reached = self.skip_until;
         if let Some(decoder) = &mut self.decoder {
             decoder.reset();
         }
+        if self.go_within() {
+            return;
+        }
+        self.generation += 1;
+        self.waiting = None;
+        self.blocks.clear();
+        self.current = 0;
+        self.next_segment = self.init.as_ref().map_or(0, |init| init.segment_at(self.skip_until));
+    }
+
+    /// İstenen yer eldeki parçalardaysa oraya geçer; süren istek de geçerli kalır.
+    fn go_within(&mut self) -> bool {
+        let Some(init) = &self.init else { return false };
+        let time = (self.skip_until * f64::from(init.timescale)).round() as u64;
+        let begins = |block: &Block| block.samples.first().is_some_and(|sample| sample.decode_time <= time);
+        let Some(found) = self.blocks.iter().rposition(begins) else { return false };
+        if init.segments.get(self.next_segment).is_some_and(|missing| missing.start <= time) {
+            return false;
+        }
+        for (index, block) in self.blocks.iter_mut().enumerate().skip(found) {
+            let before = block.samples.partition_point(|sample| sample.decode_time <= time);
+            block.next = if index == found { before.saturating_sub(1 + WARM_UP) } else { 0 };
+        }
+        self.current = found;
+        true
     }
 
     /// Şimdi istenmesi gereken veri.
@@ -129,7 +158,7 @@ impl Deck {
         }
         let mut last = self.next_segment;
         let mut end = first.offset + u64::from(first.size);
-        while !self.blocks.is_empty() {
+        while self.current < self.blocks.len() {
             let Some(next) = init.segments.get(last + 1) else { break };
             if next.offset + u64::from(next.size) - first.offset > GROUP {
                 break;
@@ -166,7 +195,7 @@ impl Deck {
             Part::Segments(_, last) => {
                 let init = self.init.as_ref().ok_or("başlık yok")?;
                 let samples = mp4::parse_segment(init, &data).ok_or("akış parçası okunamadı")?;
-                self.blocks.push_back(Block { data, samples: samples.into() });
+                self.blocks.push_back(Block { data, samples, next: 0 });
                 self.next_segment = last + 1;
             }
         }
@@ -174,21 +203,23 @@ impl Deck {
     }
 
     fn buffered(&self) -> f64 {
-        let (Some(init), Some(block)) = (&self.init, self.blocks.front()) else { return 0.0 };
-        let Some(sample) = block.samples.front() else { return 0.0 };
+        let (Some(init), Some(block)) = (&self.init, self.blocks.get(self.current)) else { return 0.0 };
+        let Some(sample) = block.samples.get(block.next) else { return 0.0 };
         let end = init.segments.get(self.next_segment).map_or_else(|| init.duration(), |next| init.seconds(next.start));
         end - init.seconds(sample.decode_time)
     }
 
     pub fn finished(&self) -> bool {
-        self.blocks.is_empty() && self.init.as_ref().is_some_and(|init| self.next_segment >= init.segments.len())
+        self.current >= self.blocks.len()
+            && self.init.as_ref().is_some_and(|init| self.next_segment >= init.segments.len())
     }
 
     /// Sıradaki ses paketini çözer. Veri henüz gelmediyse `None`; `output` boş dönebilir.
     pub fn decode(&mut self, output: &mut Vec<f32>) -> Option<()> {
         let (init, decoder) = (self.init.as_ref()?, self.decoder.as_mut()?);
-        let block = self.blocks.front_mut()?;
-        let sample = block.samples.pop_front()?;
+        let block = self.blocks.get_mut(self.current)?;
+        let sample = block.samples.get(block.next)?;
+        block.next += 1;
         let packet = Packet::new(0, Timestamp::ZERO, Duration::ZERO, &block.data[sample.data.clone()]);
         let time = init.seconds(sample.decode_time);
         self.reached = self.reached.max(time);
@@ -200,8 +231,12 @@ impl Deck {
                 self.scratch = self.scratch.iter().flat_map(|sample| [*sample; 2]).collect();
             }
         }
-        if block.samples.is_empty() {
-            self.blocks.pop_front();
+        if block.next >= block.samples.len() {
+            self.current += 1;
+            while self.current > 1 {
+                self.blocks.pop_front();
+                self.current -= 1;
+            }
         }
         let missing = ((self.skip_until - time) * f64::from(init.timescale)).round();
         let skip = if missing > 0.0 { (missing as usize * 2).min(self.scratch.len()) } else { 0 };

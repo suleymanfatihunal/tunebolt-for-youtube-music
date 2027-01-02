@@ -96,6 +96,14 @@ impl Core {
         }
     }
 
+    /// Site, bir süredir tanımadığı oturumu yeniden tanıdı.
+    pub fn account_returned(&mut self) {
+        self.account_moved();
+        self.show_account();
+        self.forget_pages();
+        self.look_at_rating();
+    }
+
     fn sign_in(&mut self) {
         if self.account().get_waiting() {
             return;
@@ -111,11 +119,8 @@ impl Core {
         self.account().set_waiting(false);
         match result {
             SignIn::Done { agent, cookies } => {
-                account::set(Some(SignedIn { agent, cookies }));
-                self.account_moved();
-                self.show_account();
-                self.forget_pages();
-                self.look_at_rating();
+                account::set(Some(SignedIn { agent, cookies, ..SignedIn::default() }));
+                self.account_returned();
             }
             SignIn::Closed => {}
             SignIn::Broken => self.toast(lang::t("The sign-in window closed unexpectedly. Please try again.")),

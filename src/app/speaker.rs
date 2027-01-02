@@ -28,8 +28,6 @@ struct Stage {
 /// YouTube'un oynatıcısındaki şarkı
 struct Open {
     token: u64,
-    /// Oturumun sırası; çerezler yalnızca aynı oturuma geri yazılır.
-    turn: u64,
     at: f64,
     /// `at` bu anda bildirildi; şarkı ilerlemiyorsa yoktur.
     since: Option<Instant>,
@@ -48,7 +46,7 @@ impl Speaker {
     fn site(&self) -> Option<&SitePlayer> {
         self.site
             .get_or_init(|| {
-                SitePlayer::new(|token, news| {
+                SitePlayer::new(account::keep, |token, news| {
                     let _ = slint::invoke_from_event_loop(move || core(|core| core.on_site(token, news)));
                 })
             })
@@ -71,6 +69,7 @@ impl Speaker {
                     && let Some(site) = self.site()
                 {
                     site.rest();
+                    account::lend(false);
                 }
             }
             _ => {}
@@ -129,11 +128,12 @@ impl Speaker {
         let (Some((turn, cookies)), Some(site)) = (account::cookies(), self.site()) else { return false };
         self.motor.send(Command::Stop);
         let stage = &mut *self.stage.borrow_mut();
-        stage.open = Some(Open { token, turn, at, since: None, asked: false, ad: false, waiting: true });
+        stage.open = Some(Open { token, at, since: None, asked: false, ad: false, waiting: true });
         stage.state = State { play, seek: (stage.state.seek.0 + 1, at), ..stage.state };
         stage.looped = None;
         let (state, confirmed) = (stage.state, stage.confirmed);
-        site.open(Opening { token, video: video.into(), state, confirmed, cookies });
+        account::lend(true);
+        site.open(Opening { token, turn, video: video.into(), state, confirmed, cookies });
         true
     }
 
@@ -146,6 +146,7 @@ impl Speaker {
     pub fn forget_site(&self) -> bool {
         if let Some(Some(site)) = self.site.get() {
             site.close();
+            account::lend(false);
         }
         let stage = &mut *self.stage.borrow_mut();
         stage.confirmed = false;
@@ -182,10 +183,10 @@ impl Core {
     fn on_site(&mut self, token: u64, news: SiteNews) {
         let open = {
             let stage = self.player.stage.borrow();
-            stage.open.as_ref().filter(|open| open.token == token).map(|open| (open.turn, open.asked, open.ad))
+            stage.open.as_ref().filter(|open| open.token == token).map(|open| (open.asked, open.ad))
         };
         // Şarkı bu arada değişmiş olabilir.
-        let Some((turn, asked, in_ad)) = open else { return };
+        let Some((asked, in_ad)) = open else { return };
         match news {
             SiteNews::Page(PageNews::Started { of }) => {
                 if asked {
@@ -214,7 +215,6 @@ impl Core {
                 _ => self.skip_broken(reason),
             },
             SiteNews::Page(PageNews::Hello) => {}
-            SiteNews::Cookies(cookies) => account::keep(turn, cookies),
             SiteNews::Closed => self.lose_song(self.position()),
             SiteNews::Lost => self.skip_doubted(),
         }

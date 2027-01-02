@@ -128,7 +128,7 @@ impl Core {
     pub fn prefs_changed(&mut self) {
         let prefs = self.ui.global::<Prefs>();
         let settings = &mut self.settings;
-        let synced = settings.synced_lyrics;
+        let (synced, autoplay) = (settings.synced_lyrics, settings.autoplay);
         settings.appearance = match prefs.get_appearance() {
             1 => Appearance::Light,
             2 => Appearance::System,
@@ -152,7 +152,9 @@ impl Core {
         self.apply_sound();
         self.dress();
         self.save_settings();
-        self.extend_queue();
+        if autoplay != self.settings.autoplay {
+            self.extend_queue();
+        }
         if synced != self.settings.synced_lyrics {
             self.lyrics_setting_changed();
         }

@@ -59,7 +59,7 @@ state = {"play": True, "volume": 0.25, "speed": 1.0, "keepPitch": True, "seek": 
 cookies = [["SAPISID", "abc"], ["__Secure-3PAPISID", "abc"], ["SID", "x"], ["SIDCC", "eski"], ["LOGIN_INFO", "y"], ["__Host-A", "z"]]
 def play(token, video, **change):
     confirmed = change.pop("confirmed", False)
-    tell({"Open": {"token": token, "video": video, "state": {**state, **change}, "confirmed": confirmed, "cookies": cookies}})
+    tell({"Open": {"token": token, "turn": 9, "video": video, "state": {**state, **change}, "confirmed": confirmed, "cookies": cookies}})
 
 front = user.GetForegroundWindow()
 tell("Warm")
@@ -70,7 +70,7 @@ check("çaldı", wait(kind("started", 1), 60))
 print(f"    ilk açılış {time.time() - begun:.1f} sn", flush=True)
 sent = seen.get(timeout=5)
 check("oturum sayfaya gitti", all(name in sent for name in ("SAPISID", "SID", "LOGIN_INFO")), sent)
-check("yenilenen çerez geldi", wait(lambda w: "Cookies" in w and ["SIDCC", "yeni"] in w["Cookies"][1]), heard[-3:])
+check("yenilenen çerez geldi", wait(lambda w: "Cookies" in w and w["Cookies"] == [9, [["SIDCC", "yeni"]]]), heard[-3:])
 box = window()
 check("pencere ekranın dışında, odak almadı", box and box[1] < -10000 and user.GetForegroundWindow() == front, box)
 check("görünmeyen sayfada ilerliyor", wait(place(1, lambda p: p["moving"] and p["at"] > 5)), heard[-2:])

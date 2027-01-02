@@ -380,8 +380,10 @@ impl Engine {
             }
             Command::Normalize(normalize) => self.normalize = normalize,
             Command::Device(device) => {
-                self.device = device;
-                self.reopen();
+                if self.device != device {
+                    self.device = device;
+                    self.reopen();
+                }
             }
             Command::DeviceLost => self.reopen(),
             Command::Fetched { token, generation, part, result } => self.receive(token, generation, part, result),

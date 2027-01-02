@@ -13,21 +13,29 @@ use windows::Media::{
 };
 use windows::Storage::Streams::RandomAccessStreamReference;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
-use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_ALREADY_EXISTS, ERROR_CANCELLED, GetLastError, HWND, WAIT_OBJECT_0,
+};
 use windows::Win32::Foundation::{HLOCAL, LocalFree};
 use windows::Win32::Security::Cryptography::{
     CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
 };
+use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
 use windows::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
+    RegSetKeyValueW,
 };
 use windows::Win32::System::Threading::{
-    CreateEventW, GetCurrentThread, INFINITE, SetEvent, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
-    THREAD_PRIORITY_HIGHEST, THREAD_PRIORITY_NORMAL, THREAD_PRIORITY_TIME_CRITICAL, WaitForSingleObject,
+    CreateEventW, GetCurrentThread, GetExitCodeProcess, INFINITE, SetEvent, SetThreadPriority,
+    THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_HIGHEST, THREAD_PRIORITY_NORMAL, THREAD_PRIORITY_TIME_CRITICAL,
+    WaitForSingleObject,
 };
 use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
-use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
-use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+use windows::Win32::UI::Shell::{
+    SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, SetCurrentProcessExplicitAppUserModelID,
+    ShellExecuteExW,
+};
+use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, SW_HIDE};
 use windows::core::{HSTRING, PCWSTR, Ref, Result, w};
 
 use super::{MediaAction, Pace, Song, taskbar};
@@ -131,30 +139,65 @@ pub fn prepare(icon: &[u8]) {
         let _ = std::fs::create_dir_all(&*FOLDER).and_then(|()| std::fs::write(&picture, icon));
     }
     let key = w!("Software\\Classes\\AppUserModelId\\TuneBolt");
-    write_registry(key, w!("DisplayName"), "TuneBolt");
-    write_registry(key, w!("IconUri"), &picture.display().to_string());
+    write_registry(HKEY_CURRENT_USER, key, w!("DisplayName"), "TuneBolt");
+    write_registry(HKEY_CURRENT_USER, key, w!("IconUri"), &picture.display().to_string());
     // SAFETY: Ad geçerli, sıfırla biten bir dizedir.
     if let Err(error) = unsafe { SetCurrentProcessExplicitAppUserModelID(IDENTITY) } {
         log::warn!("uygulama kimliği: {error}");
     }
 }
 
-/// Kurulum dosyasıyla kurulduysa "Yüklü uygulamalar" listesindeki sürüm de yenilenir.
+/// Kurulum dosyasıyla kurulduysa "Yüklü uygulamalar" listesindeki sürüm de yenilenir. Tüm kullanıcılar için
+/// kurulu olanınkini ancak yetkili kopya yazabilir.
 pub fn note_version(version: &str) {
     let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TuneBolt for YouTube Music");
-    let mut place = [0u16; 520];
-    let mut size = size_of_val(&place) as u32;
-    // SAFETY: Alan ve boyu birbirine uyar; değer yoksa hata döner.
-    let found = unsafe {
-        let into = Some(place.as_mut_ptr().cast());
-        RegGetValueW(HKEY_CURRENT_USER, key, w!("InstallLocation"), RRF_RT_REG_SZ, None, into, Some(&mut size))
-    };
-    let place = String::from_utf16_lossy(&place);
-    let place = Path::new(place.trim_end_matches('\0').trim_matches('"'));
     let here = std::env::current_exe().ok();
-    if found.is_ok() && here.is_some_and(|here| here.parent() == Some(place)) {
-        write_registry(key, w!("DisplayVersion"), version);
+    for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+        let mut place = [0u16; 520];
+        let mut size = size_of_val(&place) as u32;
+        // SAFETY: Alan ve boyu birbirine uyar; değer yoksa hata döner.
+        let found = unsafe {
+            let into = Some(place.as_mut_ptr().cast());
+            RegGetValueW(root, key, w!("InstallLocation"), RRF_RT_REG_SZ, None, into, Some(&mut size))
+        };
+        let place = String::from_utf16_lossy(&place);
+        let place = Path::new(place.trim_end_matches('\0').trim_matches('"'));
+        if found.is_ok() && here.as_ref().is_some_and(|here| here.parent() == Some(place)) {
+            write_registry(root, key, w!("DisplayVersion"), version);
+        }
     }
+}
+
+/// Programı yönetici olarak açar ve bitmesini bekler. Çıkış kodunu, kullanıcı izin vermediyse `None` verir.
+pub fn run_elevated(program: &Path, arguments: &str) -> std::io::Result<Option<u32>> {
+    let (program, arguments) = (HSTRING::from(program), HSTRING::from(arguments));
+    let mut asked = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(program.as_ptr()),
+        lpParameters: PCWSTR(arguments.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
+    // SAFETY: Dizeler çağrı boyunca yaşar; süreç tutamağı bir kez kapatılır.
+    unsafe {
+        if let Err(error) = ShellExecuteExW(&mut asked) {
+            return if error.code() == ERROR_CANCELLED.to_hresult() { Ok(None) } else { Err(error.into()) };
+        }
+        WaitForSingleObject(asked.hProcess, INFINITE);
+        let mut code = 1;
+        let result = GetExitCodeProcess(asked.hProcess, &mut code);
+        let _ = CloseHandle(asked.hProcess);
+        result?;
+        Ok(Some(code))
+    }
+}
+
+/// Kullanımdaki dosyayı Windows bir dahaki açılışında siler; yalnızca yönetici isteyebilir.
+pub fn delete_at_restart(file: &Path) {
+    // SAFETY: Ad çağrı boyunca yaşar.
+    let _ = unsafe { MoveFileExW(&HSTRING::from(file), None, MOVEFILE_DELAY_UNTIL_REBOOT) };
 }
 
 /// Sessiz bildirim; ses müziğin üstüne binmez.
@@ -182,13 +225,10 @@ pub fn notify(title: &str, text: &str, picture: Option<&Path>) {
     }
 }
 
-fn write_registry(key: PCWSTR, name: PCWSTR, value: &str) -> bool {
+fn write_registry(root: HKEY, key: PCWSTR, name: PCWSTR, value: &str) -> bool {
     let value: Vec<u16> = value.encode_utf16().chain([0]).collect();
     // SAFETY: Uzunluk, sondaki sıfırla birlikte bayt cinsindendir.
-    unsafe {
-        RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_SZ.0, Some(value.as_ptr().cast()), (value.len() * 2) as u32)
-    }
-    .is_ok()
+    unsafe { RegSetKeyValueW(root, key, name, REG_SZ.0, Some(value.as_ptr().cast()), (value.len() * 2) as u32) }.is_ok()
 }
 
 /// Uygulama zaten açıksa onun penceresini öne getirir ve `false` döner.
@@ -231,7 +271,7 @@ pub fn set_autostart(on: bool) -> bool {
         return true;
     }
     let Ok(program) = std::env::current_exe() else { return false };
-    write_registry(key, name, &format!("\"{}\" --tray", program.display()))
+    write_registry(HKEY_CURRENT_USER, key, name, &format!("\"{}\" --tray", program.display()))
 }
 
 /// Windows'un kullanıcı hesabına bağlı şifrelemesi: dosya başka hesapta ya da bilgisayarda açılmaz.
